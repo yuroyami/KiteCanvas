@@ -1,0 +1,169 @@
+/* Copyright 2026 yuroyami. Apache License, Version 2.0 (see LICENSE). */
+
+package io.github.yuroyami.kitecanvas.pixels
+
+import kotlin.math.floor
+import kotlin.test.Test
+import kotlin.test.assertContentEquals
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertNotSame
+import kotlin.test.assertSame
+
+class ConvertTest {
+
+    // Stored channels as (a, r, g, b). Red, green and blue differ in each pixel,
+    // and some colour channels are larger than alpha.
+    private val pattern = listOf(
+        intArrayOf(0, 200, 100, 50),
+        intArrayOf(1, 1, 0, 255),
+        intArrayOf(127, 10, 127, 90),
+        intArrayOf(128, 64, 129, 255),
+        intArrayOf(254, 253, 3, 128),
+        intArrayOf(255, 17, 34, 51),
+    )
+    private val width = 3
+    private val height = 2
+
+    @Test
+    fun allPairsMatchTheReference() {
+        for (srcLayout in PixelLayout.entries) for (srcAlpha in AlphaKind.entries) {
+            for (dstLayout in PixelLayout.entries) for (dstAlpha in AlphaKind.entries) {
+                val source = encode(pattern, srcLayout, srcAlpha)
+                val expected = encode(pattern.map { reference(it, srcAlpha, dstAlpha) }, dstLayout, dstAlpha)
+                // convertInto, not converted: converted returns the source when nothing changes.
+                val actual = encode(pattern.map { intArrayOf(0, 0, 0, 0) }, dstLayout, dstAlpha)
+                source.convertInto(actual)
+                val name = "$srcLayout $srcAlpha to $dstLayout $dstAlpha"
+                assertEquals(dstLayout, actual.layout, name)
+                assertEquals(dstAlpha, actual.alpha, name)
+                if (dstLayout == PixelLayout.ArgbInt) {
+                    assertContentEquals(expected.ints, actual.ints, name)
+                } else {
+                    assertContentEquals(expected.bytes, actual.bytes, name)
+                }
+            }
+        }
+    }
+
+    @Test
+    fun mulDiv255RoundsHalfUp() {
+        for (c in 0..255) for (a in 0..255) {
+            assertEquals((2 * c * a + 255) / 510, mulDiv255(c, a), "c = $c, a = $a")
+        }
+    }
+
+    @Test
+    fun convertedReturnsThisWhenNothingChanges() {
+        val source = encode(pattern, PixelLayout.RgbaBytes, AlphaKind.Straight)
+        assertSame(source, source.converted(PixelLayout.RgbaBytes, AlphaKind.Straight))
+
+        val swapped = source.converted(PixelLayout.BgraBytes, AlphaKind.Straight)
+        assertNotSame(source.bytes, swapped.bytes)
+        val premultiplied = source.converted(PixelLayout.RgbaBytes, AlphaKind.Premultiplied)
+        assertNotSame(source.bytes, premultiplied.bytes)
+        assertEquals(width * 4, premultiplied.rowStride)
+        assertEquals(width, source.converted(PixelLayout.ArgbInt, AlphaKind.Straight).rowStride)
+    }
+
+    @Test
+    fun differentRowStridesConvertAndKeepPadding() {
+        val sentinelByte: Byte = 0x5A
+        val sentinelInt = 0x5A5A5A5A
+        // Source: RGBA bytes with 5 bytes of padding per row.
+        val srcStride = width * 4 + 5
+        val srcBytes = ByteArray(srcStride * height) { 0x77 }
+        for (y in 0..<height) for (x in 0..<width) {
+            val (a, r, g, b) = pattern[y * width + x].toList()
+            val i = y * srcStride + x * 4
+            srcBytes[i] = r.toByte(); srcBytes[i + 1] = g.toByte(); srcBytes[i + 2] = b.toByte(); srcBytes[i + 3] = a.toByte()
+        }
+        val source = PixelBuffer.ofBytes(srcBytes, width, height, PixelLayout.RgbaBytes, AlphaKind.Straight, srcStride)
+
+        // Int target with 3 ints of padding per row.
+        val intStride = width + 3
+        val ints = IntArray(intStride * height) { sentinelInt }
+        source.convertInto(PixelBuffer.ofInts(ints, width, height, AlphaKind.Straight, intStride))
+        for (y in 0..<height) for (x in 0..<intStride) {
+            val value = ints[y * intStride + x]
+            if (x < width) assertEquals(source.argbAt(x, y), value, "($x, $y)") else assertEquals(sentinelInt, value, "padding ($x, $y)")
+        }
+
+        // Byte target with 7 bytes of padding per row.
+        val byteStride = width * 4 + 7
+        val bytes = ByteArray(byteStride * height) { sentinelByte }
+        val target = PixelBuffer.ofBytes(bytes, width, height, PixelLayout.BgraBytes, AlphaKind.Straight, byteStride)
+        source.convertInto(target)
+        for (y in 0..<height) {
+            for (x in 0..<width) assertEquals(source.argbAt(x, y), target.argbAt(x, y), "($x, $y)")
+            for (i in width * 4..<byteStride) assertEquals(sentinelByte, bytes[y * byteStride + i], "padding $i of row $y")
+        }
+    }
+
+    @Test
+    fun inPlaceEqualsTheCopyingPath() {
+        for (alpha in listOf(AlphaKind.Straight, AlphaKind.Premultiplied)) {
+            val source = encode(pattern, PixelLayout.RgbaBytes, AlphaKind.Straight)
+            val copied = source.converted(PixelLayout.BgraBytes, alpha)
+            val inPlace = PixelBuffer.ofBytes(source.bytes, width, height, PixelLayout.BgraBytes, alpha)
+            source.convertInto(inPlace)
+            assertContentEquals(copied.bytes, inPlace.bytes, "to $alpha")
+        }
+    }
+
+    @Test
+    fun inPlaceWithDifferentRowStrideThrows() {
+        val bytes = ByteArray(64)
+        val source = PixelBuffer.ofBytes(bytes, 2, 2, PixelLayout.RgbaBytes, AlphaKind.Straight, 8)
+        val target = PixelBuffer.ofBytes(bytes, 2, 2, PixelLayout.BgraBytes, AlphaKind.Straight, 12)
+        assertFailsWith<IllegalArgumentException> { source.convertInto(target) }
+
+        val ints = IntArray(16)
+        val intSource = PixelBuffer.ofInts(ints, 2, 2, AlphaKind.Straight, 2)
+        val intTarget = PixelBuffer.ofInts(ints, 2, 2, AlphaKind.Premultiplied, 3)
+        assertFailsWith<IllegalArgumentException> { intSource.convertInto(intTarget) }
+    }
+
+    @Test
+    fun sizeMismatchThrows() {
+        val source = PixelBuffer.ofInts(IntArray(6), 3, 2, AlphaKind.Straight)
+        assertFailsWith<IllegalArgumentException> { source.convertInto(PixelBuffer.ofInts(IntArray(6), 2, 3, AlphaKind.Straight)) }
+        assertFailsWith<IllegalArgumentException> {
+            source.convertInto(PixelBuffer.ofBytes(ByteArray(32), 3, 1, PixelLayout.RgbaBytes, AlphaKind.Straight))
+        }
+    }
+
+    /** The stored (a, r, g, b) in the target, from the alpha rules, written apart from the code under test. */
+    private fun reference(stored: IntArray, from: AlphaKind, to: AlphaKind): IntArray {
+        val (a, r, g, b) = stored.toList()
+        // An opaque target always stores alpha 255, also from an opaque source.
+        if (from == to) return if (to == AlphaKind.Opaque) intArrayOf(255, r, g, b) else stored
+        // Straight colour and alpha as the source means them.
+        val straightA = if (from == AlphaKind.Opaque) 255 else a
+        val colour = if (from == AlphaKind.Premultiplied) listOf(r, g, b).map { slowUnpremultiply(it, a) } else listOf(r, g, b)
+        return when (to) {
+            AlphaKind.Opaque -> intArrayOf(255, colour[0], colour[1], colour[2])
+            AlphaKind.Straight -> intArrayOf(straightA, colour[0], colour[1], colour[2])
+            AlphaKind.Premultiplied -> intArrayOf(straightA, slowMul(colour[0], straightA), slowMul(colour[1], straightA), slowMul(colour[2], straightA))
+        }
+    }
+
+    private fun slowMul(c: Int, a: Int): Int = floor(c * a / 255.0 + 0.5).toInt()
+
+    private fun slowUnpremultiply(c: Int, a: Int): Int = if (a == 0) 0 else minOf(floor(c * 255.0 / a + 0.5).toInt(), 255)
+
+    /** Writes stored (a, r, g, b) pixels into a new buffer with no padding. */
+    private fun encode(pixels: List<IntArray>, layout: PixelLayout, alpha: AlphaKind): PixelBuffer {
+        if (layout == PixelLayout.ArgbInt) {
+            val ints = IntArray(pixels.size) { val (a, r, g, b) = pixels[it].toList(); (a shl 24) or (r shl 16) or (g shl 8) or b }
+            return PixelBuffer.ofInts(ints, width, height, alpha)
+        }
+        val bytes = ByteArray(pixels.size * 4)
+        for ((n, p) in pixels.withIndex()) {
+            val (a, r, g, b) = p.toList()
+            val order = if (layout == PixelLayout.RgbaBytes) listOf(r, g, b, a) else listOf(b, g, r, a)
+            for (k in 0..3) bytes[n * 4 + k] = order[k].toByte()
+        }
+        return PixelBuffer.ofBytes(bytes, width, height, layout, alpha)
+    }
+}

@@ -1,0 +1,137 @@
+/* Copyright 2026 yuroyami. Apache License, Version 2.0 (see LICENSE). */
+
+package io.github.yuroyami.kitecanvas.pixels
+
+/**
+ * Returns the pixels of this buffer in [layout] with [alpha].
+ *
+ * When the layout and the alpha kind already match, it returns this buffer and allocates nothing.
+ * Otherwise it allocates one new array with no row padding and fills it with [convertInto].
+ * Throws [IllegalArgumentException] when the new array would hold more than `Int.MAX_VALUE` elements.
+ */
+public fun PixelBuffer.converted(layout: PixelLayout, alpha: AlphaKind): PixelBuffer {
+    if (layout == this.layout && alpha == this.alpha) return this
+    val pixels = width.toLong() * height
+    val target = if (layout == PixelLayout.ArgbInt) {
+        require(pixels <= Int.MAX_VALUE) { "A ${width}x$height buffer does not fit in one IntArray" }
+        PixelBuffer.ofInts(IntArray(pixels.toInt()), width, height, alpha)
+    } else {
+        require(pixels * 4 <= Int.MAX_VALUE) { "A ${width}x$height buffer does not fit in one ByteArray" }
+        PixelBuffer.ofBytes(ByteArray((pixels * 4).toInt()), width, height, layout, alpha)
+    }
+    convertInto(target)
+    return target
+}
+
+/**
+ * Converts the pixels of this buffer into [target], in the layout and alpha kind of [target].
+ *
+ * It allocates nothing. Each buffer is read and written with its own `rowStride`,
+ * and the padding at the end of each row of [target] is not written.
+ * [target] can wrap the same array as this buffer, so the conversion runs in place.
+ * An opaque [target] gets alpha 255 in every pixel.
+ * Throws [IllegalArgumentException] when the width or the height differ,
+ * or when the two buffers wrap the same array with a different `rowStride`.
+ */
+public fun PixelBuffer.convertInto(target: PixelBuffer) {
+    require(target.width == width && target.height == height) {
+        "Target is ${target.width}x${target.height}, but the source is ${width}x$height"
+    }
+    val srcInts = if (layout == PixelLayout.ArgbInt) ints else null
+    val srcBytes = if (layout == PixelLayout.ArgbInt) null else bytes
+    val dstInts = if (target.layout == PixelLayout.ArgbInt) target.ints else null
+    val dstBytes = if (target.layout == PixelLayout.ArgbInt) null else target.bytes
+    val sameArray = (srcInts != null && srcInts === dstInts) || (srcBytes != null && srcBytes === dstBytes)
+    if (sameArray) {
+        require(rowStride == target.rowStride) {
+            "In place needs the same rowStride, but the source has $rowStride and the target ${target.rowStride}"
+        }
+    }
+
+    val op = alphaOp(alpha, target.alpha)
+    val srcLayout = layout
+    val dstLayout = target.layout
+    val srcStep = if (srcLayout == PixelLayout.ArgbInt) 1 else 4
+    val dstStep = if (dstLayout == PixelLayout.ArgbInt) 1 else 4
+    for (y in 0..<height) {
+        var si = y * rowStride
+        var di = y * target.rowStride
+        for (x in 0..<width) {
+            // The read packs all four channels into one Int, so an in-place write is safe.
+            val p = applyAlphaOp(readArgb(srcLayout, srcInts, srcBytes, si), op)
+            writeArgb(dstLayout, dstInts, dstBytes, di, p)
+            si += srcStep
+            di += dstStep
+        }
+    }
+}
+
+private const val OP_COPY = 0
+private const val OP_SET_OPAQUE = 1
+private const val OP_PREMULTIPLY = 2
+private const val OP_UNPREMULTIPLY = 3
+private const val OP_UNPREMULTIPLY_OPAQUE = 4
+
+private fun alphaOp(from: AlphaKind, to: AlphaKind): Int = when {
+    // An opaque source has no real alpha, so every target gets 255, an opaque target too.
+    from == AlphaKind.Opaque -> OP_SET_OPAQUE
+    from == to -> OP_COPY
+    from == AlphaKind.Straight -> if (to == AlphaKind.Premultiplied) OP_PREMULTIPLY else OP_SET_OPAQUE
+    else -> if (to == AlphaKind.Straight) OP_UNPREMULTIPLY else OP_UNPREMULTIPLY_OPAQUE
+}
+
+/** Reads the stored channels at [i] as `0xAARRGGBB`. */
+@Suppress("NOTHING_TO_INLINE")
+private inline fun readArgb(layout: PixelLayout, ints: IntArray?, bytes: ByteArray?, i: Int): Int = when (layout) {
+    PixelLayout.ArgbInt -> ints!![i]
+    PixelLayout.RgbaBytes -> {
+        val bs = bytes!!
+        pack(bs[i + 3].toInt() and 0xFF, bs[i].toInt() and 0xFF, bs[i + 1].toInt() and 0xFF, bs[i + 2].toInt() and 0xFF)
+    }
+    PixelLayout.BgraBytes -> {
+        val bs = bytes!!
+        pack(bs[i + 3].toInt() and 0xFF, bs[i + 2].toInt() and 0xFF, bs[i + 1].toInt() and 0xFF, bs[i].toInt() and 0xFF)
+    }
+}
+
+/** Writes `0xAARRGGBB` pixel [p] at [i]. */
+@Suppress("NOTHING_TO_INLINE")
+private inline fun writeArgb(layout: PixelLayout, ints: IntArray?, bytes: ByteArray?, i: Int, p: Int) {
+    when (layout) {
+        PixelLayout.ArgbInt -> ints!![i] = p
+        PixelLayout.RgbaBytes -> {
+            val bs = bytes!!
+            bs[i] = (p shr 16).toByte()
+            bs[i + 1] = (p shr 8).toByte()
+            bs[i + 2] = p.toByte()
+            bs[i + 3] = (p ushr 24).toByte()
+        }
+        PixelLayout.BgraBytes -> {
+            val bs = bytes!!
+            bs[i] = p.toByte()
+            bs[i + 1] = (p shr 8).toByte()
+            bs[i + 2] = (p shr 16).toByte()
+            bs[i + 3] = (p ushr 24).toByte()
+        }
+    }
+}
+
+@Suppress("NOTHING_TO_INLINE")
+private inline fun applyAlphaOp(p: Int, op: Int): Int {
+    if (op == OP_COPY) return p
+    if (op == OP_SET_OPAQUE) return p or OPAQUE_BITS
+    val a = p ushr 24
+    val r = (p shr 16) and 0xFF
+    val g = (p shr 8) and 0xFF
+    val b = p and 0xFF
+    return when (op) {
+        OP_PREMULTIPLY -> pack(a, mulDiv255(r, a), mulDiv255(g, a), mulDiv255(b, a))
+        OP_UNPREMULTIPLY -> pack(a, unpremultiply(r, a), unpremultiply(g, a), unpremultiply(b, a))
+        else -> pack(255, unpremultiply(r, a), unpremultiply(g, a), unpremultiply(b, a))
+    }
+}
+
+private const val OPAQUE_BITS: Int = -0x1000000
+
+@Suppress("NOTHING_TO_INLINE")
+private inline fun pack(a: Int, r: Int, g: Int, b: Int): Int = (a shl 24) or (r shl 16) or (g shl 8) or b
