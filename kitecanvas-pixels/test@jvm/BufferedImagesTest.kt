@@ -1,0 +1,126 @@
+/* Copyright 2026 yuroyami. Apache License, Version 2.0 (see LICENSE). */
+
+package io.github.yuroyami.kitecanvas.pixels
+
+import io.github.yuroyami.kitecanvas.pixels.testkit.TestPattern
+import io.github.yuroyami.kitecanvas.pixels.testkit.assertSamePixels
+import io.github.yuroyami.kitecanvas.pixels.testkit.checkerboard
+import io.github.yuroyami.kitecanvas.pixels.testkit.sourceOver
+import java.awt.image.BufferedImage
+import java.awt.image.DataBufferInt
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNotSame
+import kotlin.test.assertSame
+
+class BufferedImagesTest {
+
+    private val imageTypes = mapOf(
+        AlphaKind.Straight to BufferedImage.TYPE_INT_ARGB,
+        AlphaKind.Premultiplied to BufferedImage.TYPE_INT_ARGB_PRE,
+        AlphaKind.Opaque to BufferedImage.TYPE_INT_RGB,
+    )
+
+    private fun BufferedImage.intArray(): IntArray = (raster.dataBuffer as DataBufferInt).data
+
+    @Test
+    fun patternSurvivesARoundTripForEveryLayoutAndAlphaKind() {
+        for (layout in PixelLayout.entries) for (alpha in AlphaKind.entries) {
+            val back = TestPattern.create(layout, alpha).toBufferedImage().toPixelBuffer()
+            assertSamePixels(TestPattern.create(layout, alpha), back, tolerance = 0)
+        }
+    }
+
+    @Test
+    fun intBufferIsWrappedWithNoCopy() {
+        for (alpha in AlphaKind.entries) {
+            val buffer = TestPattern.create(PixelLayout.ArgbInt, alpha)
+            val image = buffer.toBufferedImage()
+            assertSame(buffer.ints, image.intArray(), "$alpha")
+            assertEquals(imageTypes.getValue(alpha), image.type, "$alpha")
+        }
+    }
+
+    @Test
+    fun rowStrideLargerThanTheRowGivesTheRightPixels() {
+        val width = 3
+        val height = 2
+        val stride = 5
+        val array = IntArray(stride * height) { 0x80000000.toInt() or (it * 0x010203) }
+        val buffer = PixelBuffer.ofInts(array, width, height, AlphaKind.Straight, rowStride = stride)
+        val image = buffer.toBufferedImage()
+        assertEquals(width, image.width)
+        assertEquals(height, image.height)
+        for (y in 0..<height) for (x in 0..<width) {
+            assertEquals(buffer.argbAt(x, y), image.getRGB(x, y), "pixel ($x, $y)")
+        }
+    }
+
+    @Test
+    fun straightPatternDrawsOverACheckerboardLikeSourceOver() = drawsLikeSourceOver(AlphaKind.Straight)
+
+    @Test
+    fun premultipliedPatternDrawsOverACheckerboardLikeSourceOver() = drawsLikeSourceOver(AlphaKind.Premultiplied)
+
+    private fun drawsLikeSourceOver(alpha: AlphaKind) {
+        val pattern = TestPattern.create(PixelLayout.ArgbInt, alpha)
+        val expected = sourceOver(pattern, checkerboard(TestPattern.WIDTH, TestPattern.HEIGHT))
+        val target = checkerboard(TestPattern.WIDTH, TestPattern.HEIGHT).toBufferedImage()
+        val g = target.createGraphics()
+        try {
+            g.drawImage(pattern.toBufferedImage(), 0, 0, null)
+        } finally {
+            g.dispose()
+        }
+        assertSamePixels(expected, target.toPixelBuffer(), tolerance = 1)
+    }
+
+    @Test
+    fun threeByteBgrImageIsCopiedAsOpaque() {
+        val expected = TestPattern.create(PixelLayout.ArgbInt, AlphaKind.Opaque)
+        val image = BufferedImage(TestPattern.WIDTH, TestPattern.HEIGHT, BufferedImage.TYPE_3BYTE_BGR)
+        fill(image, expected)
+        val buffer = image.toPixelBuffer()
+        assertEquals(AlphaKind.Opaque, buffer.alpha)
+        assertSamePixels(expected, buffer, tolerance = 0)
+    }
+
+    @Test
+    fun fourByteAbgrImageIsCopiedAsStraight() {
+        val expected = TestPattern.create(PixelLayout.ArgbInt, AlphaKind.Straight)
+        val image = BufferedImage(TestPattern.WIDTH, TestPattern.HEIGHT, BufferedImage.TYPE_4BYTE_ABGR)
+        fill(image, expected)
+        val buffer = image.toPixelBuffer()
+        assertEquals(AlphaKind.Straight, buffer.alpha)
+        assertSamePixels(expected, buffer, tolerance = 0)
+    }
+
+    private fun fill(image: BufferedImage, pixels: PixelBuffer) {
+        for (y in 0..<pixels.height) for (x in 0..<pixels.width) image.setRGB(x, y, pixels.argbAt(x, y))
+    }
+
+    @Test
+    fun subImageGivesItsOwnPixels() {
+        val pattern = TestPattern.create(PixelLayout.ArgbInt, AlphaKind.Straight)
+        val parent = pattern.toBufferedImage()
+        val buffer = parent.getSubimage(2, 1, 3, 2).toPixelBuffer()
+        assertEquals(3, buffer.width)
+        assertEquals(2, buffer.height)
+        assertEquals(AlphaKind.Straight, buffer.alpha)
+        assertNotSame(parent.intArray(), buffer.ints)
+        for (y in 0..<2) for (x in 0..<3) {
+            assertEquals(pattern.argbAt(x + 2, y + 1), buffer.argbAt(x, y), "pixel ($x, $y)")
+        }
+    }
+
+    @Test
+    fun intImageIsWrappedWithNoCopy() {
+        for ((alpha, type) in imageTypes) {
+            val image = BufferedImage(4, 3, type)
+            val buffer = image.toPixelBuffer()
+            assertSame(image.intArray(), buffer.ints, "$alpha")
+            assertEquals(alpha, buffer.alpha)
+            assertEquals(4, buffer.rowStride)
+        }
+    }
+}

@@ -28,6 +28,16 @@ product:
 apply:
   - //library.module-template.yaml
 
+# The test pattern, the checkerboard and the pixel comparison for the pattern tests.
+test-dependencies:
+  - //kitecanvas-pixels-testkit
+
+# The BufferedImage tests draw with Graphics2D and need no display.
+test-settings@jvm:
+  jvm:
+    test:
+      freeJvmArgs: [ -Djava.awt.headless=true ]
+
 settings:
   android:
     namespace: io.github.yuroyami.kitecanvas.pixels
