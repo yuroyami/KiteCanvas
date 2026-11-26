@@ -1,0 +1,81 @@
+# Shows a KiteCanvas surface in Compose.
+# Every target that Compose Multiplatform ships for. It publishes no Intel Apple variants.
+product:
+  type: kmp/lib
+  platforms:
+    - jvm
+    - android
+    - js
+    - wasmJs
+    - iosArm64
+    - iosSimulatorArm64
+    - macosArm64
+
+apply:
+  - //library.module-template.yaml
+  - //compose.module-template.yaml
+
+dependencies:
+  - //kitecanvas-surface: exported
+  - $compose.foundation
+  - $compose.ui
+
+settings:
+  android:
+    namespace: io.github.yuroyami.kitecanvas.surface.compose
+  publishing:
+    pom:
+      name: KiteCanvas Surface Compose
+      description: >-
+        A Compose Multiplatform host for KiteCanvas surfaces.
+
+# Pin the klib name to "io.github.yuroyami:kitecanvas-surface-compose", the group and artifact name.
+# Set it per platform: on @native, it also renames the klibs of shared native code,
+# which must keep their own names.
+settings@js:
+  kotlin:
+    freeCompilerArgs: [ -Xir-module-name=io.github.yuroyami:kitecanvas-surface-compose ]
+
+settings@wasmJs:
+  kotlin:
+    freeCompilerArgs: [ -Xir-module-name=io.github.yuroyami:kitecanvas-surface-compose ]
+
+settings@iosArm64:
+  kotlin:
+    freeCompilerArgs: [ -module-name=io.github.yuroyami:kitecanvas-surface-compose, -Xshort-module-name=kitecanvas-surface-compose ]
+
+settings@iosSimulatorArm64:
+  kotlin:
+    freeCompilerArgs: [ -module-name=io.github.yuroyami:kitecanvas-surface-compose, -Xshort-module-name=kitecanvas-surface-compose ]
+
+settings@macosArm64:
+  kotlin:
+    freeCompilerArgs: [ -module-name=io.github.yuroyami:kitecanvas-surface-compose, -Xshort-module-name=kitecanvas-surface-compose ]
+
+# Tests compile into their own klib, which needs a different name. The test blocks name the
+# same platforms as the blocks above, so the toolchain applies them last.
+test-settings@js:
+  kotlin:
+    freeCompilerArgs: [ -Xir-module-name=kitecanvas-surface-compose_test ]
+
+test-settings@wasmJs:
+  kotlin:
+    freeCompilerArgs: [ -Xir-module-name=kitecanvas-surface-compose_test ]
+
+test-settings@iosArm64:
+  kotlin:
+    freeCompilerArgs: [ -module-name=kitecanvas-surface-compose_test, -Xshort-module-name=kitecanvas-surface-compose_test ]
+
+test-settings@iosSimulatorArm64:
+  kotlin:
+    freeCompilerArgs: [ -module-name=kitecanvas-surface-compose_test, -Xshort-module-name=kitecanvas-surface-compose_test ]
+
+test-settings@macosArm64:
+  kotlin:
+    freeCompilerArgs: [ -module-name=kitecanvas-surface-compose_test, -Xshort-module-name=kitecanvas-surface-compose_test ]
+
+plugins:
+  abi-check:
+    enabled: true
+    # `./kotlin check klibAbi` needs a `./kotlin build` of each of these platforms first.
+    klibPlatforms: [ js, wasmJs, iosArm64, iosSimulatorArm64, macosArm64 ]

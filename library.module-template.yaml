@@ -1,0 +1,55 @@
+# Settings that every published KiteCanvas module shares. Each module.yaml applies this file
+# and adds its own platforms, dependencies, Android namespace and POM text.
+
+# `./kotlin publish mavenLocal -m <module>` puts a build into ~/.m2 for tests in other projects.
+repositories:
+  - url: mavenLocal
+    publish: true
+    resolve: false
+
+settings:
+  kotlin:
+    # Keep abi-tools in build-plugins/abi-check/module.yaml at the same version.
+    version: 2.4.21
+    explicitApi: strict
+  jvm:
+    jdk:
+      version: 21
+    # JVM 11 bytecode, so the libraries run on JDK 11 and later.
+    release: 11
+  publishing:
+    enabled: true
+    group: io.github.yuroyami
+    version: 0.1.0
+    pom:
+      url: https://github.com/yuroyami/KiteCanvas
+      licenses:
+        - name: The Apache License, Version 2.0
+          url: https://www.apache.org/licenses/LICENSE-2.0.txt
+      developers:
+        - id: yuroyami
+          name: yuroyami
+          url: https://github.com/yuroyami
+      scm:
+        url: https://github.com/yuroyami/KiteCanvas
+        connection: scm:git:git://github.com/yuroyami/KiteCanvas.git
+        developerConnection: scm:git:ssh://git@github.com/yuroyami/KiteCanvas.git
+    signArtifacts: true
+    publishSources: true
+    mavenCentral:
+      enabled: true
+      # The publish workflow reads this too. auto: Central publishes the release after its checks.
+      publishingMode: auto
+
+# Applies only to the modules that build for Android.
+settings@android:
+  android:
+    compileSdk:
+      apiLevel: 37
+      minorApiLevel: 2
+    minSdk: 21
+
+# -Xexport-kdoc keeps the KDoc in the native klibs.
+settings@native:
+  kotlin:
+    freeCompilerArgs: [ -Xexport-kdoc ]

@@ -1,0 +1,13 @@
+[versions] #######################################################################################
+# The Kotlin version is in library.module-template.yaml, the Compose version in compose.module-template.yaml.
+# The Skiko version that Compose Multiplatform 1.13.0-rc01 depends on.
+skiko = "0.156.1"
+# The toolchain has no $compose entry for ui-graphics, so it is set here. Keep it at the Compose version.
+composeUiGraphics = "1.13.0-rc01"
+
+[libraries] ######################################################################################
+# kitecanvas-pixels-skia.
+skiko = { module = "org.jetbrains.skiko:skiko", version.ref = "skiko" }
+
+# kitecanvas-pixels-compose.
+compose-ui-graphics = { module = "org.jetbrains.compose.ui:ui-graphics", version.ref = "composeUiGraphics" }

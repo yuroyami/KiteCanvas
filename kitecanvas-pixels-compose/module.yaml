@@ -1,0 +1,87 @@
+# Converts KiteCanvas pixel buffers to Compose ImageBitmap and back.
+# Every target that Compose Multiplatform ships for. It publishes no Intel Apple variants.
+product:
+  type: kmp/lib
+  platforms:
+    - jvm
+    - android
+    - js
+    - wasmJs
+    - iosArm64
+    - iosSimulatorArm64
+    - macosArm64
+
+apply:
+  - //library.module-template.yaml
+  - //compose.module-template.yaml
+
+# The Skia conversion serves every platform except Android.
+aliases:
+  - skiko: [ jvm, js, wasmJs, iosArm64, iosSimulatorArm64, macosArm64 ]
+
+dependencies:
+  - //kitecanvas-pixels: exported
+  - $libs.compose.ui.graphics
+
+dependencies@skiko:
+  - //kitecanvas-pixels-skia
+
+settings:
+  android:
+    namespace: io.github.yuroyami.kitecanvas.pixels.compose
+  publishing:
+    pom:
+      name: KiteCanvas Pixels Compose
+      description: >-
+        Conversions between KiteCanvas pixel buffers and Compose Multiplatform ImageBitmap.
+
+# Pin the klib name to "io.github.yuroyami:kitecanvas-pixels-compose", the group and artifact name.
+# Set it per platform: on @native, it also renames the klibs of shared native code,
+# which must keep their own names.
+settings@js:
+  kotlin:
+    freeCompilerArgs: [ -Xir-module-name=io.github.yuroyami:kitecanvas-pixels-compose ]
+
+settings@wasmJs:
+  kotlin:
+    freeCompilerArgs: [ -Xir-module-name=io.github.yuroyami:kitecanvas-pixels-compose ]
+
+settings@iosArm64:
+  kotlin:
+    freeCompilerArgs: [ -module-name=io.github.yuroyami:kitecanvas-pixels-compose, -Xshort-module-name=kitecanvas-pixels-compose ]
+
+settings@iosSimulatorArm64:
+  kotlin:
+    freeCompilerArgs: [ -module-name=io.github.yuroyami:kitecanvas-pixels-compose, -Xshort-module-name=kitecanvas-pixels-compose ]
+
+settings@macosArm64:
+  kotlin:
+    freeCompilerArgs: [ -module-name=io.github.yuroyami:kitecanvas-pixels-compose, -Xshort-module-name=kitecanvas-pixels-compose ]
+
+# Tests compile into their own klib, which needs a different name. The test blocks name the
+# same platforms as the blocks above, so the toolchain applies them last.
+test-settings@js:
+  kotlin:
+    freeCompilerArgs: [ -Xir-module-name=kitecanvas-pixels-compose_test ]
+
+test-settings@wasmJs:
+  kotlin:
+    freeCompilerArgs: [ -Xir-module-name=kitecanvas-pixels-compose_test ]
+
+test-settings@iosArm64:
+  kotlin:
+    freeCompilerArgs: [ -module-name=kitecanvas-pixels-compose_test, -Xshort-module-name=kitecanvas-pixels-compose_test ]
+
+test-settings@iosSimulatorArm64:
+  kotlin:
+    freeCompilerArgs: [ -module-name=kitecanvas-pixels-compose_test, -Xshort-module-name=kitecanvas-pixels-compose_test ]
+
+test-settings@macosArm64:
+  kotlin:
+    freeCompilerArgs: [ -module-name=kitecanvas-pixels-compose_test, -Xshort-module-name=kitecanvas-pixels-compose_test ]
+
+plugins:
+  abi-check:
+    enabled: true
+    # `./kotlin check klibAbi` needs a `./kotlin build` of each of these platforms first.
+    klibPlatforms: [ js, wasmJs, iosArm64, iosSimulatorArm64, macosArm64 ]

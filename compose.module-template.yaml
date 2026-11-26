@@ -1,0 +1,6 @@
+# The Compose Multiplatform version of kitecanvas-pixels-compose and kitecanvas-surface-compose.
+# The $compose.* libraries follow it. Keep composeUiGraphics in libs.versions.toml at the same version.
+settings:
+  compose:
+    enabled: true
+    version: 1.13.0-rc01

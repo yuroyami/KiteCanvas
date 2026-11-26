@@ -1,0 +1,12 @@
+modules:
+  - build-plugins/abi-check
+  - kitecanvas-pixels
+  - kitecanvas-pixels-compose
+  - kitecanvas-pixels-skia
+  - kitecanvas-pixels-testkit
+  - kitecanvas-surface
+  - kitecanvas-surface-compose
+  - kitecanvas-vector
+
+plugins:
+  - //build-plugins/abi-check

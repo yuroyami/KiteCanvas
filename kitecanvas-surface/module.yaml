@@ -1,0 +1,83 @@
+# The surface layer: hosts a native surface that a player or an engine draws into.
+product:
+  type: kmp/lib
+  platforms:
+    - android
+    - jvm
+    - iosArm64
+    - iosSimulatorArm64
+    - iosX64
+    - macosArm64
+    - js
+    - wasmJs
+
+apply:
+  - //library.module-template.yaml
+
+settings:
+  android:
+    namespace: io.github.yuroyami.kitecanvas.surface
+  publishing:
+    pom:
+      name: KiteCanvas Surface
+      description: >-
+        Hosts a native video or GPU surface and reports its life cycle. Depends on kotlin-stdlib only.
+
+# Pin the klib name to "io.github.yuroyami:kitecanvas-surface", the group and artifact name.
+# Set it per platform: on @native, it also renames the klibs of shared native code,
+# which must keep their own names.
+settings@iosArm64:
+  kotlin:
+    freeCompilerArgs: [ -module-name=io.github.yuroyami:kitecanvas-surface, -Xshort-module-name=kitecanvas-surface ]
+
+settings@iosSimulatorArm64:
+  kotlin:
+    freeCompilerArgs: [ -module-name=io.github.yuroyami:kitecanvas-surface, -Xshort-module-name=kitecanvas-surface ]
+
+settings@iosX64:
+  kotlin:
+    freeCompilerArgs: [ -module-name=io.github.yuroyami:kitecanvas-surface, -Xshort-module-name=kitecanvas-surface ]
+
+settings@macosArm64:
+  kotlin:
+    freeCompilerArgs: [ -module-name=io.github.yuroyami:kitecanvas-surface, -Xshort-module-name=kitecanvas-surface ]
+
+settings@js:
+  kotlin:
+    freeCompilerArgs: [ -Xir-module-name=io.github.yuroyami:kitecanvas-surface ]
+
+settings@wasmJs:
+  kotlin:
+    freeCompilerArgs: [ -Xir-module-name=io.github.yuroyami:kitecanvas-surface ]
+
+# Tests compile into their own klib, which needs a different name. The test blocks name the
+# same platforms as the blocks above, so the toolchain applies them last.
+test-settings@iosArm64:
+  kotlin:
+    freeCompilerArgs: [ -module-name=kitecanvas-surface_test, -Xshort-module-name=kitecanvas-surface_test ]
+
+test-settings@iosSimulatorArm64:
+  kotlin:
+    freeCompilerArgs: [ -module-name=kitecanvas-surface_test, -Xshort-module-name=kitecanvas-surface_test ]
+
+test-settings@iosX64:
+  kotlin:
+    freeCompilerArgs: [ -module-name=kitecanvas-surface_test, -Xshort-module-name=kitecanvas-surface_test ]
+
+test-settings@macosArm64:
+  kotlin:
+    freeCompilerArgs: [ -module-name=kitecanvas-surface_test, -Xshort-module-name=kitecanvas-surface_test ]
+
+test-settings@js:
+  kotlin:
+    freeCompilerArgs: [ -Xir-module-name=kitecanvas-surface_test ]
+
+test-settings@wasmJs:
+  kotlin:
+    freeCompilerArgs: [ -Xir-module-name=kitecanvas-surface_test ]
+
+plugins:
+  abi-check:
+    enabled: true
+    # `./kotlin check klibAbi` needs a `./kotlin build` of each of these platforms first.
+    klibPlatforms: [ iosArm64, iosSimulatorArm64, iosX64, macosArm64, js, wasmJs ]

@@ -1,0 +1,121 @@
+# Converts KiteCanvas pixel buffers to Skia images and back, on every platform that Skiko ships for.
+# It has no Android platform: Compose on Android draws an android.graphics.Bitmap.
+product:
+  type: kmp/lib
+  platforms:
+    - jvm
+    - js
+    - wasmJs
+    - iosArm64
+    - iosSimulatorArm64
+    - iosX64
+    - macosArm64
+    - tvosArm64
+    - tvosSimulatorArm64
+    - linuxX64
+    - linuxArm64
+
+apply:
+  - //library.module-template.yaml
+
+dependencies:
+  - //kitecanvas-pixels: exported
+  - $libs.skiko
+
+settings:
+  publishing:
+    pom:
+      name: KiteCanvas Pixels Skia
+      description: >-
+        Conversions between KiteCanvas pixel buffers and Skia images, through Skiko.
+
+# Pin the klib name to "io.github.yuroyami:kitecanvas-pixels-skia", the group and artifact name.
+# Set it per platform: on @native, it also renames the klibs of shared native code,
+# which must keep their own names.
+settings@js:
+  kotlin:
+    freeCompilerArgs: [ -Xir-module-name=io.github.yuroyami:kitecanvas-pixels-skia ]
+
+settings@wasmJs:
+  kotlin:
+    freeCompilerArgs: [ -Xir-module-name=io.github.yuroyami:kitecanvas-pixels-skia ]
+
+settings@iosArm64:
+  kotlin:
+    freeCompilerArgs: [ -module-name=io.github.yuroyami:kitecanvas-pixels-skia, -Xshort-module-name=kitecanvas-pixels-skia ]
+
+settings@iosSimulatorArm64:
+  kotlin:
+    freeCompilerArgs: [ -module-name=io.github.yuroyami:kitecanvas-pixels-skia, -Xshort-module-name=kitecanvas-pixels-skia ]
+
+settings@iosX64:
+  kotlin:
+    freeCompilerArgs: [ -module-name=io.github.yuroyami:kitecanvas-pixels-skia, -Xshort-module-name=kitecanvas-pixels-skia ]
+
+settings@macosArm64:
+  kotlin:
+    freeCompilerArgs: [ -module-name=io.github.yuroyami:kitecanvas-pixels-skia, -Xshort-module-name=kitecanvas-pixels-skia ]
+
+settings@tvosArm64:
+  kotlin:
+    freeCompilerArgs: [ -module-name=io.github.yuroyami:kitecanvas-pixels-skia, -Xshort-module-name=kitecanvas-pixels-skia ]
+
+settings@tvosSimulatorArm64:
+  kotlin:
+    freeCompilerArgs: [ -module-name=io.github.yuroyami:kitecanvas-pixels-skia, -Xshort-module-name=kitecanvas-pixels-skia ]
+
+settings@linuxX64:
+  kotlin:
+    freeCompilerArgs: [ -module-name=io.github.yuroyami:kitecanvas-pixels-skia, -Xshort-module-name=kitecanvas-pixels-skia ]
+
+settings@linuxArm64:
+  kotlin:
+    freeCompilerArgs: [ -module-name=io.github.yuroyami:kitecanvas-pixels-skia, -Xshort-module-name=kitecanvas-pixels-skia ]
+
+# Tests compile into their own klib, which needs a different name. The test blocks name the
+# same platforms as the blocks above, so the toolchain applies them last.
+test-settings@js:
+  kotlin:
+    freeCompilerArgs: [ -Xir-module-name=kitecanvas-pixels-skia_test ]
+
+test-settings@wasmJs:
+  kotlin:
+    freeCompilerArgs: [ -Xir-module-name=kitecanvas-pixels-skia_test ]
+
+test-settings@iosArm64:
+  kotlin:
+    freeCompilerArgs: [ -module-name=kitecanvas-pixels-skia_test, -Xshort-module-name=kitecanvas-pixels-skia_test ]
+
+test-settings@iosSimulatorArm64:
+  kotlin:
+    freeCompilerArgs: [ -module-name=kitecanvas-pixels-skia_test, -Xshort-module-name=kitecanvas-pixels-skia_test ]
+
+test-settings@iosX64:
+  kotlin:
+    freeCompilerArgs: [ -module-name=kitecanvas-pixels-skia_test, -Xshort-module-name=kitecanvas-pixels-skia_test ]
+
+test-settings@macosArm64:
+  kotlin:
+    freeCompilerArgs: [ -module-name=kitecanvas-pixels-skia_test, -Xshort-module-name=kitecanvas-pixels-skia_test ]
+
+test-settings@tvosArm64:
+  kotlin:
+    freeCompilerArgs: [ -module-name=kitecanvas-pixels-skia_test, -Xshort-module-name=kitecanvas-pixels-skia_test ]
+
+test-settings@tvosSimulatorArm64:
+  kotlin:
+    freeCompilerArgs: [ -module-name=kitecanvas-pixels-skia_test, -Xshort-module-name=kitecanvas-pixels-skia_test ]
+
+test-settings@linuxX64:
+  kotlin:
+    freeCompilerArgs: [ -module-name=kitecanvas-pixels-skia_test, -Xshort-module-name=kitecanvas-pixels-skia_test ]
+
+test-settings@linuxArm64:
+  kotlin:
+    freeCompilerArgs: [ -module-name=kitecanvas-pixels-skia_test, -Xshort-module-name=kitecanvas-pixels-skia_test ]
+
+plugins:
+  abi-check:
+    enabled: true
+    # `./kotlin check klibAbi` needs a `./kotlin build` of each of these platforms first.
+    klibPlatforms: [ js, wasmJs, iosArm64, iosSimulatorArm64, iosX64, macosArm64, tvosArm64, tvosSimulatorArm64, linuxX64, linuxArm64 ]
