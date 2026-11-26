@@ -1,0 +1,155 @@
+/* Copyright 2026 yuroyami. Apache License, Version 2.0 (see LICENSE). */
+
+package io.github.yuroyami.kitecanvas.pixels
+
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertSame
+
+class PixelBufferTest {
+
+    // One pixel with a = 0x80, r = 0x40, g = 0x20, b = 0x10.
+    private val argb = 0x80402010.toInt()
+    private val rgba = byteArrayOf(0x40, 0x20, 0x10, 0x80.toByte())
+    private val bgra = byteArrayOf(0x10, 0x20, 0x40, 0x80.toByte())
+
+    // Unpremultiplied by hand: (c * 255 + 64) / 128 gives 0x80, 0x40, 0x20.
+    private val unpremultiplied = 0x80804020.toInt()
+    private val opaque = 0xFF402010.toInt()
+
+    @Test
+    fun negativeSizesThrow() {
+        assertFailsWith<IllegalArgumentException> { PixelBuffer.ofInts(IntArray(4), -1, 2, AlphaKind.Straight, 2) }
+        assertFailsWith<IllegalArgumentException> { PixelBuffer.ofInts(IntArray(4), 2, -1, AlphaKind.Straight) }
+        assertFailsWith<IllegalArgumentException> {
+            PixelBuffer.ofBytes(ByteArray(16), -1, 2, PixelLayout.RgbaBytes, AlphaKind.Straight, 8)
+        }
+        assertFailsWith<IllegalArgumentException> {
+            PixelBuffer.ofBytes(ByteArray(16), 2, -1, PixelLayout.RgbaBytes, AlphaKind.Straight)
+        }
+        assertFailsWith<IllegalArgumentException> { PixelBuffer.ofInts(IntArray(0), 0, 0, AlphaKind.Straight, -1) }
+    }
+
+    @Test
+    fun shortArrayThrows() {
+        assertFailsWith<IllegalArgumentException> { PixelBuffer.ofInts(IntArray(5), 2, 3, AlphaKind.Straight) }
+        assertFailsWith<IllegalArgumentException> {
+            PixelBuffer.ofBytes(ByteArray(23), 2, 3, PixelLayout.BgraBytes, AlphaKind.Opaque)
+        }
+        // With a stride of 4, three rows of 2 need 4 * 2 + 2 = 10 ints.
+        assertFailsWith<IllegalArgumentException> { PixelBuffer.ofInts(IntArray(9), 2, 3, AlphaKind.Straight, 4) }
+        PixelBuffer.ofInts(IntArray(10), 2, 3, AlphaKind.Straight, 4)
+    }
+
+    @Test
+    fun sizeCheckDoesNotOverflow() {
+        assertFailsWith<IllegalArgumentException> {
+            PixelBuffer.ofInts(IntArray(8), 1, Int.MAX_VALUE, AlphaKind.Straight, Int.MAX_VALUE)
+        }
+    }
+
+    @Test
+    fun smallRowStrideThrows() {
+        assertFailsWith<IllegalArgumentException> { PixelBuffer.ofInts(IntArray(16), 4, 2, AlphaKind.Straight, 3) }
+        assertFailsWith<IllegalArgumentException> {
+            PixelBuffer.ofBytes(ByteArray(64), 4, 2, PixelLayout.RgbaBytes, AlphaKind.Straight, 15)
+        }
+    }
+
+    @Test
+    fun ofBytesRejectsArgbInt() {
+        assertFailsWith<IllegalArgumentException> {
+            PixelBuffer.ofBytes(ByteArray(4), 1, 1, PixelLayout.ArgbInt, AlphaKind.Straight)
+        }
+    }
+
+    @Test
+    fun accessorsReturnTheWrappedArray() {
+        val ints = IntArray(4)
+        val intBuffer = PixelBuffer.ofInts(ints, 2, 2, AlphaKind.Straight)
+        assertSame(ints, intBuffer.ints)
+        assertFailsWith<IllegalStateException> { intBuffer.bytes }
+
+        val bytes = ByteArray(16)
+        val byteBuffer = PixelBuffer.ofBytes(bytes, 2, 2, PixelLayout.RgbaBytes, AlphaKind.Straight)
+        assertSame(bytes, byteBuffer.bytes)
+        assertFailsWith<IllegalStateException> { byteBuffer.ints }
+    }
+
+    @Test
+    fun argbIntForEachAlphaKind() {
+        assertEquals(argb, PixelBuffer.ofInts(intArrayOf(argb), 1, 1, AlphaKind.Straight).argbAt(0, 0))
+        assertEquals(unpremultiplied, PixelBuffer.ofInts(intArrayOf(argb), 1, 1, AlphaKind.Premultiplied).argbAt(0, 0))
+        assertEquals(opaque, PixelBuffer.ofInts(intArrayOf(argb), 1, 1, AlphaKind.Opaque).argbAt(0, 0))
+    }
+
+    @Test
+    fun rgbaBytesForEachAlphaKind() {
+        assertEquals(argb, bytesBuffer(rgba, PixelLayout.RgbaBytes, AlphaKind.Straight).argbAt(0, 0))
+        assertEquals(unpremultiplied, bytesBuffer(rgba, PixelLayout.RgbaBytes, AlphaKind.Premultiplied).argbAt(0, 0))
+        assertEquals(opaque, bytesBuffer(rgba, PixelLayout.RgbaBytes, AlphaKind.Opaque).argbAt(0, 0))
+    }
+
+    @Test
+    fun bgraBytesForEachAlphaKind() {
+        assertEquals(argb, bytesBuffer(bgra, PixelLayout.BgraBytes, AlphaKind.Straight).argbAt(0, 0))
+        assertEquals(unpremultiplied, bytesBuffer(bgra, PixelLayout.BgraBytes, AlphaKind.Premultiplied).argbAt(0, 0))
+        assertEquals(opaque, bytesBuffer(bgra, PixelLayout.BgraBytes, AlphaKind.Opaque).argbAt(0, 0))
+    }
+
+    @Test
+    fun unpremultiplyRoundsAndCaps() {
+        // Alpha 0 gives 0 in every channel.
+        assertEquals(0, PixelBuffer.ofInts(intArrayOf(0x00FFFFFF), 1, 1, AlphaKind.Premultiplied).argbAt(0, 0))
+        // (1 * 255 + 64) / 128 = 2, where truncation would give 1.
+        assertEquals(0x80020202.toInt(), PixelBuffer.ofInts(intArrayOf(0x80010101.toInt()), 1, 1, AlphaKind.Premultiplied).argbAt(0, 0))
+        // A channel larger than alpha caps at 255.
+        assertEquals(0x64FFFFFF, PixelBuffer.ofInts(intArrayOf(0x64C8C8C8), 1, 1, AlphaKind.Premultiplied).argbAt(0, 0))
+    }
+
+    @Test
+    fun opaqueIgnoresStoredAlpha() {
+        assertEquals(0xFF112233.toInt(), PixelBuffer.ofInts(intArrayOf(0x00112233), 1, 1, AlphaKind.Opaque).argbAt(0, 0))
+    }
+
+    @Test
+    fun largeRowStrideReadsTheRightPixels() {
+        // Two rows of 2 pixels, a stride of 3 ints. Index 2 is padding.
+        val ints = intArrayOf(1, 2, -1, 3, 4)
+        val intBuffer = PixelBuffer.ofInts(ints, 2, 2, AlphaKind.Straight, 3)
+        assertEquals(listOf(1, 2, 3, 4), listOf(intBuffer.argbAt(0, 0), intBuffer.argbAt(1, 0), intBuffer.argbAt(0, 1), intBuffer.argbAt(1, 1)))
+
+        // Two rows of 1 pixel, a stride of 6 bytes. Bytes 4 and 5 are padding.
+        val bytes = byteArrayOf(0x11, 0x22, 0x33, 0x44, 0x7F, 0x7F, 0x55, 0x66, 0x77, 0x88.toByte())
+        val byteBuffer = PixelBuffer.ofBytes(bytes, 1, 2, PixelLayout.RgbaBytes, AlphaKind.Straight, 6)
+        assertEquals(0x44112233, byteBuffer.argbAt(0, 0))
+        assertEquals(0x88556677.toInt(), byteBuffer.argbAt(0, 1))
+    }
+
+    @Test
+    fun argbAtOutsideThrows() {
+        val buffer = PixelBuffer.ofInts(IntArray(6), 3, 2, AlphaKind.Straight)
+        assertFailsWith<IndexOutOfBoundsException> { buffer.argbAt(3, 0) }
+        assertFailsWith<IndexOutOfBoundsException> { buffer.argbAt(0, 2) }
+        assertFailsWith<IndexOutOfBoundsException> { buffer.argbAt(-1, 0) }
+        assertFailsWith<IndexOutOfBoundsException> { buffer.argbAt(0, -1) }
+    }
+
+    @Test
+    fun emptyBufferIsValid() {
+        PixelBuffer.ofInts(IntArray(0), 0, 5, AlphaKind.Straight)
+        PixelBuffer.ofInts(IntArray(0), 5, 0, AlphaKind.Straight)
+        PixelBuffer.ofBytes(ByteArray(0), 0, 5, PixelLayout.RgbaBytes, AlphaKind.Straight)
+        PixelBuffer.ofBytes(ByteArray(0), 5, 0, PixelLayout.BgraBytes, AlphaKind.Opaque)
+    }
+
+    @Test
+    fun toStringNamesSizeLayoutAndAlpha() {
+        val buffer = PixelBuffer.ofBytes(ByteArray(140), 7, 5, PixelLayout.RgbaBytes, AlphaKind.Premultiplied)
+        assertEquals("PixelBuffer(7x5, RgbaBytes, Premultiplied)", buffer.toString())
+    }
+
+    private fun bytesBuffer(bytes: ByteArray, layout: PixelLayout, alpha: AlphaKind): PixelBuffer =
+        PixelBuffer.ofBytes(bytes, 1, 1, layout, alpha)
+}

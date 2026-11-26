@@ -1,0 +1,38 @@
+public final class io/github/yuroyami/kitecanvas/pixels/AlphaKind : java/lang/Enum {
+	public static final field Opaque Lio/github/yuroyami/kitecanvas/pixels/AlphaKind;
+	public static final field Premultiplied Lio/github/yuroyami/kitecanvas/pixels/AlphaKind;
+	public static final field Straight Lio/github/yuroyami/kitecanvas/pixels/AlphaKind;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/yuroyami/kitecanvas/pixels/AlphaKind;
+	public static fun values ()[Lio/github/yuroyami/kitecanvas/pixels/AlphaKind;
+}
+
+public final class io/github/yuroyami/kitecanvas/pixels/PixelBuffer {
+	public static final field Companion Lio/github/yuroyami/kitecanvas/pixels/PixelBuffer$Companion;
+	public final fun argbAt (II)I
+	public final fun getAlpha ()Lio/github/yuroyami/kitecanvas/pixels/AlphaKind;
+	public final fun getBytes ()[B
+	public final fun getHeight ()I
+	public final fun getInts ()[I
+	public final fun getLayout ()Lio/github/yuroyami/kitecanvas/pixels/PixelLayout;
+	public final fun getRowStride ()I
+	public final fun getWidth ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/yuroyami/kitecanvas/pixels/PixelBuffer$Companion {
+	public final fun ofBytes ([BIILio/github/yuroyami/kitecanvas/pixels/PixelLayout;Lio/github/yuroyami/kitecanvas/pixels/AlphaKind;I)Lio/github/yuroyami/kitecanvas/pixels/PixelBuffer;
+	public static synthetic fun ofBytes$default (Lio/github/yuroyami/kitecanvas/pixels/PixelBuffer$Companion;[BIILio/github/yuroyami/kitecanvas/pixels/PixelLayout;Lio/github/yuroyami/kitecanvas/pixels/AlphaKind;IILjava/lang/Object;)Lio/github/yuroyami/kitecanvas/pixels/PixelBuffer;
+	public final fun ofInts ([IIILio/github/yuroyami/kitecanvas/pixels/AlphaKind;I)Lio/github/yuroyami/kitecanvas/pixels/PixelBuffer;
+	public static synthetic fun ofInts$default (Lio/github/yuroyami/kitecanvas/pixels/PixelBuffer$Companion;[IIILio/github/yuroyami/kitecanvas/pixels/AlphaKind;IILjava/lang/Object;)Lio/github/yuroyami/kitecanvas/pixels/PixelBuffer;
+}
+
+public final class io/github/yuroyami/kitecanvas/pixels/PixelLayout : java/lang/Enum {
+	public static final field ArgbInt Lio/github/yuroyami/kitecanvas/pixels/PixelLayout;
+	public static final field BgraBytes Lio/github/yuroyami/kitecanvas/pixels/PixelLayout;
+	public static final field RgbaBytes Lio/github/yuroyami/kitecanvas/pixels/PixelLayout;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/yuroyami/kitecanvas/pixels/PixelLayout;
+	public static fun values ()[Lio/github/yuroyami/kitecanvas/pixels/PixelLayout;
+}
+
