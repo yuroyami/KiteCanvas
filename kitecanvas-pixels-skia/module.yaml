@@ -22,6 +22,20 @@ dependencies:
   - //kitecanvas-pixels: exported
   - $libs.skiko
 
+# The test pattern, the checkerboard and the pixel comparison for the pattern tests.
+test-dependencies:
+  - //kitecanvas-pixels-testkit
+
+# A module file has no host condition, so all six Skiko native runtimes are listed.
+# Skiko loads the one that matches the host.
+test-dependencies@jvm:
+  - $libs.skiko.awt.runtime.macos.arm64
+  - $libs.skiko.awt.runtime.macos.x64
+  - $libs.skiko.awt.runtime.linux.x64
+  - $libs.skiko.awt.runtime.linux.arm64
+  - $libs.skiko.awt.runtime.windows.x64
+  - $libs.skiko.awt.runtime.windows.arm64
+
 settings:
   publishing:
     pom:
