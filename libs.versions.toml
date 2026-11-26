@@ -20,6 +20,8 @@ skiko-awt-runtime-windows-arm64 = { module = "org.jetbrains.skiko:skiko-awt-runt
 
 # kitecanvas-pixels-compose.
 compose-ui-graphics = { module = "org.jetbrains.compose.ui:ui-graphics", version.ref = "composeUiGraphics" }
+# Since Compose 1.13, the Skia conversions of ImageBitmap are in ui-skiko, not in ui-graphics.
+compose-ui-skiko = { module = "org.jetbrains.compose.ui:ui-skiko", version.ref = "composeUiGraphics" }
 
 # kitecanvas-pixels, Android tests.
 robolectric = { module = "org.robolectric:robolectric", version.ref = "robolectric" }

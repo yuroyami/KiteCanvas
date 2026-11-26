@@ -21,10 +21,31 @@ aliases:
 
 dependencies:
   - //kitecanvas-pixels: exported
-  - $libs.compose.ui.graphics
+  - $libs.compose.ui.graphics: exported
 
 dependencies@skiko:
   - //kitecanvas-pixels-skia
+  - $libs.compose.ui.skiko
+
+test-dependencies:
+  - //kitecanvas-pixels-testkit
+
+# A module file has no host condition, so all six Skiko native runtimes are listed.
+# Skiko loads the one that matches the host.
+test-dependencies@jvm:
+  - $libs.skiko.awt.runtime.macos.arm64
+  - $libs.skiko.awt.runtime.macos.x64
+  - $libs.skiko.awt.runtime.linux.x64
+  - $libs.skiko.awt.runtime.linux.arm64
+  - $libs.skiko.awt.runtime.windows.x64
+  - $libs.skiko.awt.runtime.windows.arm64
+
+# The Android tests run on the host JVM with Robolectric's native graphics.
+test-dependencies@android:
+  - $libs.robolectric
+
+settings@android:
+  junit: junit-4
 
 settings:
   android:
