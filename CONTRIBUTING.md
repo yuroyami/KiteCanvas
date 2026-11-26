@@ -1,0 +1,72 @@
+# Contributing to KiteCanvas
+
+KiteCanvas is a Kotlin Multiplatform library that puts pixels and drawings on the screen of every platform. This file holds the rules for a change and the commands to run before a commit.
+
+## Layers and modules
+
+KiteCanvas has three layers. A library gives its result to the layer that fits.
+
+| Layer | Modules | Job |
+|---|---|---|
+| Pixels | `kitecanvas-pixels`, `kitecanvas-pixels-testkit`, `kitecanvas-pixels-skia`, `kitecanvas-pixels-compose` | Turn a pixel buffer into a platform image, and back. |
+| Surface | `kitecanvas-surface`, `kitecanvas-surface-compose` | Host a native video or GPU surface in a platform view or in Compose. |
+| Vector | `kitecanvas-vector` | Draw paths and strokes in plain Kotlin, the same on every target. |
+
+## The gate
+
+Run these commands before every commit. All of them must pass.
+
+```sh
+./kotlin build -p jvm
+```
+
+```sh
+./kotlin test -p jvm
+```
+
+```sh
+./kotlin check abi
+```
+
+To work on one module, add `-m <module>`, for example `./kotlin test -p jvm -m kitecanvas-pixels`.
+
+A Kotlin/Native build starts one compiler process for each target, and each process can use 3 GB of memory. Build only the platforms that your change touches, for example `./kotlin build -m kitecanvas-pixels -p macosArm64`.
+
+## Rules
+
+1. No module depends on another Kite library.
+2. `kitecanvas-pixels` and `kitecanvas-vector` use only the Kotlin standard library.
+3. Code that needs Skia or Compose stays in the modules that have `skia` or `compose` in their name.
+4. Every function that hands pixels to a platform has a pattern test. The pattern test sends a small test image through the function and back, and compares every pixel. The test image is in `kitecanvas-pixels-testkit`.
+5. The KDoc of a function that hands pixels to a platform says if the function copies the pixels or wraps the caller's array.
+6. A platform that no CI job compiles breaks without a sign. When you add a platform to a module, add it to CI in the same change.
+
+## Public API
+
+Explicit API mode is strict, so every public declaration needs an explicit visibility and a return type. Every public declaration also needs KDoc.
+
+A change to the public API changes the committed dumps in `api/`. Update them and commit the diff with your change:
+
+```sh
+./kotlin do updateAbi
+```
+
+`./kotlin check abi` compares the JVM API with the dumps. It fails when the two disagree, so a signature never changes by accident.
+
+## Open work
+
+Open work lives in the GitHub issues of this repository. Do not add planning files, task lists or work logs to the repository.
+
+A commit that completes an issue names it in the commit body, one line per issue:
+
+```text
+Fixes #21
+```
+
+## Commit messages
+
+Write the subject in lower case, as one plain sentence about what the commit does.
+
+## License
+
+KiteCanvas uses the Apache License 2.0. Your contribution uses the same license.
