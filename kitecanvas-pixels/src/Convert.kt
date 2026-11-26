@@ -37,24 +37,48 @@ public fun PixelBuffer.convertInto(target: PixelBuffer) {
     require(target.width == width && target.height == height) {
         "Target is ${target.width}x${target.height}, but the source is ${width}x$height"
     }
-    val srcInts = if (layout == PixelLayout.ArgbInt) ints else null
-    val srcBytes = if (layout == PixelLayout.ArgbInt) null else bytes
-    val dstInts = if (target.layout == PixelLayout.ArgbInt) target.ints else null
-    val dstBytes = if (target.layout == PixelLayout.ArgbInt) null else target.bytes
-    val sameArray = (srcInts != null && srcInts === dstInts) || (srcBytes != null && srcBytes === dstBytes)
-    if (sameArray) {
+    if (sharesArrayWith(target)) {
         require(rowStride == target.rowStride) {
             "In place needs the same rowStride, but the source has $rowStride and the target ${target.rowStride}"
         }
     }
+    convertRows(target, firstRow = 0, rows = height)
+}
+
+/**
+ * Converts the rows `firstRow ..< firstRow + rows` of this buffer into the rows `0 ..< rows` of [target].
+ *
+ * [target] has the same width and a height of at least [rows]. It must not wrap the same array as this buffer.
+ */
+internal fun PixelBuffer.convertRowsInto(target: PixelBuffer, firstRow: Int, rows: Int) {
+    require(target.width == width) { "Target is ${target.width} wide, but the source is $width" }
+    require(rows >= 0 && firstRow >= 0 && firstRow.toLong() + rows <= height) {
+        "Rows $firstRow ..< ${firstRow.toLong() + rows} are outside a buffer of $height rows"
+    }
+    require(target.height >= rows) { "Target has ${target.height} rows, fewer than $rows" }
+    require(!sharesArrayWith(target)) { "A row range cannot convert in place" }
+    convertRows(target, firstRow, rows)
+}
+
+private fun PixelBuffer.sharesArrayWith(target: PixelBuffer): Boolean = when {
+    layout == PixelLayout.ArgbInt -> target.layout == PixelLayout.ArgbInt && ints === target.ints
+    else -> target.layout != PixelLayout.ArgbInt && bytes === target.bytes
+}
+
+/** The conversion loop. The callers check the sizes. */
+private fun PixelBuffer.convertRows(target: PixelBuffer, firstRow: Int, rows: Int) {
+    val srcInts = if (layout == PixelLayout.ArgbInt) ints else null
+    val srcBytes = if (layout == PixelLayout.ArgbInt) null else bytes
+    val dstInts = if (target.layout == PixelLayout.ArgbInt) target.ints else null
+    val dstBytes = if (target.layout == PixelLayout.ArgbInt) null else target.bytes
 
     val op = alphaOp(alpha, target.alpha)
     val srcLayout = layout
     val dstLayout = target.layout
     val srcStep = if (srcLayout == PixelLayout.ArgbInt) 1 else 4
     val dstStep = if (dstLayout == PixelLayout.ArgbInt) 1 else 4
-    for (y in 0..<height) {
-        var si = y * rowStride
+    for (y in 0..<rows) {
+        var si = (firstRow + y) * rowStride
         var di = y * target.rowStride
         for (x in 0..<width) {
             // The read packs all four channels into one Int, so an in-place write is safe.

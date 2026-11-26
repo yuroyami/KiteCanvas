@@ -30,6 +30,12 @@ Run these commands before every commit. All of them must pass.
 
 To work on one module, add `-m <module>`, for example `./kotlin test -p jvm -m kitecanvas-pixels`.
 
+The Android code has host tests. They run on the JVM with Robolectric, so they need no device and no emulator. They need the Android SDK in `ANDROID_HOME`. Run them when your change touches Android code or common code:
+
+```sh
+./kotlin test -p android -m kitecanvas-pixels
+```
+
 A Kotlin/Native build starts one compiler process for each target, and each process can use 3 GB of memory. Build only the platforms that your change touches, for example `./kotlin build -m kitecanvas-pixels -p macosArm64`.
 
 ## Rules

@@ -133,6 +133,58 @@ class ConvertTest {
         }
     }
 
+    @Test
+    fun rowRangeEqualsTheSameRowsOfAFullConversion() {
+        // Four rows of three pixels, so a range can start and end inside the buffer.
+        val tall = PixelBuffer.ofInts(IntArray(12) { (it * 21 shl 24) or (it * 0x0A0B0C) }, 3, 4, AlphaKind.Straight)
+        for (srcLayout in PixelLayout.entries) for (dstLayout in PixelLayout.entries) {
+            for (dstAlpha in AlphaKind.entries) {
+                val source = tall.converted(srcLayout, AlphaKind.Straight)
+                val full = source.converted(dstLayout, dstAlpha)
+                // A target of three rows, so the row after the range stays as it was.
+                val target = PixelBuffer.ofInts(IntArray(9), 3, 3, AlphaKind.Straight).converted(dstLayout, dstAlpha)
+                val untouched = target.argbAt(0, 2)
+                source.convertRowsInto(target, firstRow = 1, rows = 2)
+                val name = "$srcLayout to $dstLayout $dstAlpha"
+                for (y in 0..<2) for (x in 0..<3) {
+                    assertEquals(full.argbAt(x, y + 1), target.argbAt(x, y), "$name ($x, $y)")
+                }
+                assertEquals(untouched, target.argbAt(0, 2), "$name, row after the range")
+            }
+        }
+    }
+
+    @Test
+    fun rowRangeReadsAndWritesWithEachRowStride() {
+        val srcStride = 5
+        val source = PixelBuffer.ofInts(IntArray(srcStride * 3) { 0x7F000000 or it }, 3, 3, AlphaKind.Straight, srcStride)
+        val byteStride = 3 * 4 + 2
+        val bytes = ByteArray(byteStride * 2) { 0x5A }
+        val target = PixelBuffer.ofBytes(bytes, 3, 2, PixelLayout.RgbaBytes, AlphaKind.Straight, byteStride)
+        source.convertRowsInto(target, firstRow = 1, rows = 2)
+        for (y in 0..<2) {
+            for (x in 0..<3) assertEquals(source.argbAt(x, y + 1), target.argbAt(x, y), "($x, $y)")
+            for (i in 12..<byteStride) assertEquals(0x5A, bytes[y * byteStride + i].toInt(), "padding $i of row $y")
+        }
+    }
+
+    @Test
+    fun rowRangeOutsideTheBufferThrows() {
+        val source = PixelBuffer.ofInts(IntArray(12), 3, 4, AlphaKind.Straight)
+        val target = PixelBuffer.ofInts(IntArray(6), 3, 2, AlphaKind.Straight)
+        assertFailsWith<IllegalArgumentException> { source.convertRowsInto(target, firstRow = 3, rows = 2) }
+        assertFailsWith<IllegalArgumentException> { source.convertRowsInto(target, firstRow = -1, rows = 1) }
+        assertFailsWith<IllegalArgumentException> { source.convertRowsInto(target, firstRow = 0, rows = 3) }
+        assertFailsWith<IllegalArgumentException> {
+            source.convertRowsInto(PixelBuffer.ofInts(IntArray(8), 4, 2, AlphaKind.Straight), firstRow = 0, rows = 2)
+        }
+        assertFailsWith<IllegalArgumentException> {
+            source.convertRowsInto(PixelBuffer.ofInts(source.ints, 3, 2, AlphaKind.Premultiplied), firstRow = 1, rows = 1)
+        }
+        // An empty range is allowed and writes nothing.
+        source.convertRowsInto(target, firstRow = 4, rows = 0)
+    }
+
     /** The stored (a, r, g, b) in the target, from the alpha rules, written apart from the code under test. */
     private fun reference(stored: IntArray, from: AlphaKind, to: AlphaKind): IntArray {
         val (a, r, g, b) = stored.toList()

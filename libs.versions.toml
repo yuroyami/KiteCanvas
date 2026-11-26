@@ -4,6 +4,8 @@
 skiko = "0.156.1"
 # The toolchain has no $compose entry for ui-graphics, so it is set here. Keep it at the Compose version.
 composeUiGraphics = "1.13.0-rc01"
+# The Android tests of kitecanvas-pixels run on the host JVM with Robolectric's native graphics.
+robolectric = "4.18.1"
 
 [libraries] ######################################################################################
 # kitecanvas-pixels-skia.
@@ -18,3 +20,6 @@ skiko-awt-runtime-windows-arm64 = { module = "org.jetbrains.skiko:skiko-awt-runt
 
 # kitecanvas-pixels-compose.
 compose-ui-graphics = { module = "org.jetbrains.compose.ui:ui-graphics", version.ref = "composeUiGraphics" }
+
+# kitecanvas-pixels, Android tests.
+robolectric = { module = "org.robolectric:robolectric", version.ref = "robolectric" }
