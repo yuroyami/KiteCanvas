@@ -38,6 +38,18 @@ The Android code has host tests. They run on the JVM with Robolectric, so they n
 
 A Kotlin/Native build starts one compiler process for each target, and each process can use 3 GB of memory. Build only the platforms that your change touches, for example `./kotlin build -m kitecanvas-pixels -p macosArm64`.
 
+The Apple code has native tests. On a Mac they run as a macOS program, with no simulator. Run them when your change touches Apple code:
+
+```sh
+./kotlin test -p macosArm64 -m kitecanvas-pixels
+```
+
+`./kotlin build` and `./kotlin test` compile each platform on its own. The next command compiles the Apple code against the API that all Apple platforms share, so it finds a problem that only watchOS has:
+
+```sh
+./kotlin task :kitecanvas-pixels:compileMetadataApple
+```
+
 ## Rules
 
 1. No module depends on another Kite library.

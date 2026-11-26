@@ -1,0 +1,286 @@
+/* Copyright 2026 yuroyami. Apache License, Version 2.0 (see LICENSE). */
+
+@file:OptIn(ExperimentalForeignApi::class, UnsafeNumber::class)
+
+package io.github.yuroyami.kitecanvas.pixels
+
+import io.github.yuroyami.kitecanvas.pixels.testkit.TestPattern
+import io.github.yuroyami.kitecanvas.pixels.testkit.assertSamePixels
+import io.github.yuroyami.kitecanvas.pixels.testkit.checkerboard
+import io.github.yuroyami.kitecanvas.pixels.testkit.sourceOver
+import kotlinx.cinterop.ExperimentalForeignApi
+import kotlinx.cinterop.addressOf
+import kotlinx.cinterop.UByteVar
+import kotlinx.cinterop.UnsafeNumber
+import kotlinx.cinterop.convert
+import kotlinx.cinterop.reinterpret
+import kotlinx.cinterop.usePinned
+import platform.CoreFoundation.CFDataCreate
+import platform.CoreFoundation.CFStringCompare
+import platform.CoreFoundation.kCFCompareEqualTo
+import platform.CoreFoundation.CFRelease
+import platform.CoreGraphics.CGBitmapContextCreate
+import platform.CoreGraphics.CGBitmapInfo
+import platform.CoreGraphics.CGColorSpaceRef
+import platform.CoreGraphics.CGColorSpaceCopyName
+import platform.CoreGraphics.CGColorSpaceCreateDeviceGray
+import platform.CoreGraphics.CGColorSpaceCreateWithName
+import platform.CoreGraphics.CGColorSpaceRelease
+import platform.CoreGraphics.CGContextDrawImage
+import platform.CoreGraphics.CGContextGetClipBoundingBox
+import platform.CoreGraphics.CGContextRelease
+import platform.CoreGraphics.CGDataProviderCreateWithCFData
+import platform.CoreGraphics.CGDataProviderRelease
+import platform.CoreGraphics.CGImageAlphaInfo
+import platform.CoreGraphics.CGImageCreate
+import platform.CoreGraphics.CGImageGetAlphaInfo
+import platform.CoreGraphics.CGImageGetBitmapInfo
+import platform.CoreGraphics.CGImageGetBitsPerComponent
+import platform.CoreGraphics.CGImageGetBitsPerPixel
+import platform.CoreGraphics.CGImageGetBytesPerRow
+import platform.CoreGraphics.CGImageGetColorSpace
+import platform.CoreGraphics.CGImageGetHeight
+import platform.CoreGraphics.CGImageGetWidth
+import platform.CoreGraphics.CGImageRef
+import platform.CoreGraphics.CGImageRelease
+import platform.CoreGraphics.kCGBitmapByteOrder32Big
+import platform.CoreGraphics.kCGBitmapByteOrder32Little
+import platform.CoreGraphics.kCGBitmapByteOrderDefault
+import platform.CoreGraphics.kCGBitmapByteOrderMask
+import platform.CoreGraphics.kCGColorSpaceSRGB
+import platform.CoreGraphics.CGColorRenderingIntent
+import kotlin.math.abs
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertTrue
+
+class CGImagesTest {
+
+    private fun pairs(): List<Pair<PixelLayout, AlphaKind>> =
+        PixelLayout.entries.flatMap { layout -> AlphaKind.entries.map { layout to it } }
+
+    /** Runs [block] with [image] and releases the image after it. */
+    private inline fun <T> CGImageRef.use(block: (CGImageRef) -> T): T =
+        try {
+            block(this)
+        } finally {
+            CGImageRelease(this)
+        }
+
+    @Test
+    fun patternSurvivesARoundTripForEveryLayoutAndAlphaKind() {
+        for ((layout, alpha) in pairs()) {
+            val back = TestPattern.create(layout, alpha).toCGImage().use { it.toPixelBuffer() }
+            assertEquals(alpha, back.alpha, "$layout $alpha")
+            val expectedLayout = if (layout == PixelLayout.RgbaBytes) PixelLayout.RgbaBytes else PixelLayout.BgraBytes
+            assertEquals(expectedLayout, back.layout, "$layout $alpha")
+            assertSamePixels(TestPattern.create(layout, alpha), back, tolerance = 0)
+        }
+    }
+
+    @Test
+    fun imageHasTheRightPropertiesForEveryLayoutAndAlphaKind() {
+        for ((layout, alpha) in pairs()) {
+            TestPattern.create(layout, alpha).toCGImage().use { image ->
+                val name = "$layout $alpha"
+                assertEquals(TestPattern.WIDTH.toLong(), CGImageGetWidth(image).convert<Long>(), name)
+                assertEquals(TestPattern.HEIGHT.toLong(), CGImageGetHeight(image).convert<Long>(), name)
+                assertEquals(8L, CGImageGetBitsPerComponent(image).convert<Long>(), name)
+                assertEquals(32L, CGImageGetBitsPerPixel(image).convert<Long>(), name)
+                assertEquals(TestPattern.WIDTH * 4L, CGImageGetBytesPerRow(image).convert<Long>(), name)
+                assertEquals(expectedAlphaInfo(layout, alpha), CGImageGetAlphaInfo(image), name)
+                val order = (CGImageGetBitmapInfo(image) and kCGBitmapByteOrderMask).convert<Long>()
+                val expectedOrder = if (layout == PixelLayout.RgbaBytes) kCGBitmapByteOrderDefault else kCGBitmapByteOrder32Little
+                assertEquals(expectedOrder.convert<Long>(), order, name)
+                val space = CGColorSpaceCopyName(CGImageGetColorSpace(image))
+                try {
+                    assertTrue(space != null && CFStringCompare(space, kCGColorSpaceSRGB, 0.convert()).convert<Long>() == kCFCompareEqualTo.convert<Long>(), "$name is not sRGB")
+                } finally {
+                    if (space != null) CFRelease(space)
+                }
+            }
+        }
+    }
+
+    private fun expectedAlphaInfo(layout: PixelLayout, alpha: AlphaKind): CGImageAlphaInfo {
+        val last = layout == PixelLayout.RgbaBytes
+        return when (alpha) {
+            AlphaKind.Straight -> if (last) CGImageAlphaInfo.kCGImageAlphaLast else CGImageAlphaInfo.kCGImageAlphaFirst
+            AlphaKind.Premultiplied -> if (last) CGImageAlphaInfo.kCGImageAlphaPremultipliedLast else CGImageAlphaInfo.kCGImageAlphaPremultipliedFirst
+            AlphaKind.Opaque -> if (last) CGImageAlphaInfo.kCGImageAlphaNoneSkipLast else CGImageAlphaInfo.kCGImageAlphaNoneSkipFirst
+        }
+    }
+
+    @Test
+    fun rowStrideLargerThanTheRowGivesTheRightPixels() {
+        for ((layout, alpha) in pairs()) {
+            val buffer = padded(TestPattern.create(layout, alpha))
+            val elementBytes = if (layout == PixelLayout.ArgbInt) 4L else 1L
+            buffer.toCGImage().use { image ->
+                assertEquals(buffer.rowStride * elementBytes, CGImageGetBytesPerRow(image).convert<Long>(), "$layout $alpha")
+                val back = image.toPixelBuffer()
+                assertEquals(buffer.rowStride * elementBytes, back.rowStride.toLong(), "$layout $alpha")
+                assertSamePixels(TestPattern.create(layout, alpha), back, tolerance = 0)
+            }
+        }
+    }
+
+    /** A copy of [buffer] with padding at the end of each row, filled with a value that must not show. */
+    private fun padded(buffer: PixelBuffer): PixelBuffer {
+        val w = buffer.width
+        val h = buffer.height
+        if (buffer.layout == PixelLayout.ArgbInt) {
+            val stride = w + 3
+            val ints = IntArray(stride * h) { 0x5A5A5A5A }
+            for (y in 0..<h) buffer.ints.copyInto(ints, y * stride, y * w, y * w + w)
+            return PixelBuffer.ofInts(ints, w, h, buffer.alpha, stride)
+        }
+        val stride = w * 4 + 5
+        val bytes = ByteArray(stride * h) { 0x5A }
+        for (y in 0..<h) buffer.bytes.copyInto(bytes, y * stride, y * w * 4, y * w * 4 + w * 4)
+        return PixelBuffer.ofBytes(bytes, w, h, buffer.layout, buffer.alpha, stride)
+    }
+
+    @Test
+    fun changeToTheArrayAfterToCGImageDoesNotShowInTheImage() {
+        for ((layout, alpha) in pairs()) {
+            val buffer = TestPattern.create(layout, alpha)
+            buffer.toCGImage().use { image ->
+                if (layout == PixelLayout.ArgbInt) buffer.ints.fill(0) else buffer.bytes.fill(0)
+                assertSamePixels(TestPattern.create(layout, alpha), image.toPixelBuffer(), tolerance = 0)
+            }
+        }
+    }
+
+    @Test
+    fun patternDrawsOverACheckerboardLikeSourceOver() {
+        val w = TestPattern.WIDTH
+        val h = TestPattern.HEIGHT
+        var largest = 0
+        for ((layout, alpha) in pairs()) {
+            val pattern = TestPattern.create(layout, alpha)
+            val expected = sourceOver(pattern, checkerboard(w, h))
+            val bytes = drawInBitmap(w, h, checkerboard(w, h), pattern)
+            val actual = PixelBuffer.ofBytes(bytes, w, h, PixelLayout.RgbaBytes, AlphaKind.Opaque)
+            largest = maxOf(largest, largestDifference(expected, actual))
+            assertSamePixels(expected, actual, tolerance = 1)
+        }
+        println("CGImagesTest draw: largest difference $largest")
+    }
+
+    /** Draws each buffer in [layers] in order into a premultiplied RGBA sRGB bitmap and returns its bytes. */
+    private fun drawInBitmap(w: Int, h: Int, vararg layers: PixelBuffer): ByteArray {
+        val bytes = ByteArray(w * h * 4)
+        val space = CGColorSpaceCreateWithName(kCGColorSpaceSRGB)
+        bytes.usePinned { pinned ->
+            val context = CGBitmapContextCreate(
+                pinned.addressOf(0),
+                w.convert(),
+                h.convert(),
+                8.convert(),
+                (w * 4).convert(),
+                space,
+                CGImageAlphaInfo.kCGImageAlphaPremultipliedLast.value,
+            )!!
+            for (layer in layers) {
+                layer.toCGImage().use { image ->
+                    CGContextDrawImage(context, CGContextGetClipBoundingBox(context), image)
+                }
+            }
+            CGContextRelease(context)
+        }
+        CGColorSpaceRelease(space)
+        return bytes
+    }
+
+    @Test
+    fun greyImageIsDrawnIntoPremultipliedRgba() {
+        val w = TestPattern.WIDTH
+        val h = TestPattern.HEIGHT
+        // Every pixel has its own grey, so a flip shows.
+        val greys = ByteArray(w * h) { (it * 7).toByte() }
+        val space = CGColorSpaceCreateDeviceGray()
+        val image = imageFromBytes(greys, w, h, 8, w, space, CGImageAlphaInfo.kCGImageAlphaNone.value)
+        CGColorSpaceRelease(space)
+        val expected = PixelBuffer.ofInts(
+            IntArray(w * h) { val v = (it * 7) and 0xFF; (0xFF shl 24) or (v shl 16) or (v shl 8) or v },
+            w,
+            h,
+            AlphaKind.Premultiplied,
+        )
+        checkDrawnCopy(image, expected, "grey")
+    }
+
+    @Test
+    fun bigEndianRgbaImageIsDrawnIntoPremultipliedRgba() {
+        // An sRGB image in a form that toCGImage does not make: alpha first in big-endian order, so A, R, G, B in memory.
+        val pattern = TestPattern.create(PixelLayout.ArgbInt, AlphaKind.Premultiplied)
+        val bytes = ByteArray(pattern.ints.size * 4)
+        for ((i, p) in pattern.ints.withIndex()) {
+            bytes[i * 4] = (p ushr 24).toByte()
+            bytes[i * 4 + 1] = (p shr 16).toByte()
+            bytes[i * 4 + 2] = (p shr 8).toByte()
+            bytes[i * 4 + 3] = p.toByte()
+        }
+        val space = CGColorSpaceCreateWithName(kCGColorSpaceSRGB)
+        val info = kCGBitmapByteOrder32Big or CGImageAlphaInfo.kCGImageAlphaPremultipliedFirst.value
+        val image = imageFromBytes(bytes, pattern.width, pattern.height, 32, pattern.width * 4, space, info)
+        CGColorSpaceRelease(space)
+        checkDrawnCopy(image, pattern, "big-endian ARGB")
+    }
+
+    private fun checkDrawnCopy(image: CGImageRef, expected: PixelBuffer, name: String) {
+        image.use {
+            val buffer = it.toPixelBuffer()
+            assertEquals(PixelLayout.RgbaBytes, buffer.layout, name)
+            assertEquals(AlphaKind.Premultiplied, buffer.alpha, name)
+            println("CGImagesTest $name: largest difference ${largestDifference(expected, buffer)}")
+            assertSamePixels(expected, buffer, tolerance = 1)
+        }
+    }
+
+    private fun imageFromBytes(
+        bytes: ByteArray,
+        w: Int,
+        h: Int,
+        bitsPerPixel: Int,
+        bytesPerRow: Int,
+        space: CGColorSpaceRef?,
+        info: CGBitmapInfo,
+    ): CGImageRef {
+        val data = bytes.usePinned { CFDataCreate(null, it.addressOf(0).reinterpret<UByteVar>(), bytes.size.convert()) }
+        val provider = CGDataProviderCreateWithCFData(data)
+        CFRelease(data)
+        val image = CGImageCreate(
+            w.convert(), h.convert(), 8.convert(), bitsPerPixel.convert(), bytesPerRow.convert(),
+            space, info, provider, null, false, CGColorRenderingIntent.kCGRenderingIntentDefault,
+        )
+        CGDataProviderRelease(provider)
+        return image!!
+    }
+
+    /** The largest difference of one channel between the two buffers, with the stored alpha for both. */
+    private fun largestDifference(expected: PixelBuffer, actual: PixelBuffer): Int {
+        var largest = 0
+        val opaque = expected.alpha == AlphaKind.Opaque
+        for (y in 0..<expected.height) for (x in 0..<expected.width) {
+            val e = expected.converted(PixelLayout.ArgbInt, expected.alpha).ints[y * expected.width + x]
+            val a = actual.converted(PixelLayout.ArgbInt, actual.alpha).ints[y * actual.width + x]
+            for (shift in listOf(16, 8, 0) + if (opaque) emptyList() else listOf(24)) {
+                largest = maxOf(largest, abs(((e ushr shift) and 0xFF) - ((a ushr shift) and 0xFF)))
+            }
+        }
+        return largest
+    }
+
+    @Test
+    fun emptyBufferThrows() {
+        assertFailsWith<IllegalArgumentException> {
+            PixelBuffer.ofInts(IntArray(0), 0, 5, AlphaKind.Straight).toCGImage()
+        }
+        assertFailsWith<IllegalArgumentException> {
+            PixelBuffer.ofBytes(ByteArray(0), 5, 0, PixelLayout.RgbaBytes, AlphaKind.Premultiplied).toCGImage()
+        }
+    }
+}
