@@ -1,0 +1,95 @@
+/* Copyright 2026 yuroyami. Apache License, Version 2.0 (see LICENSE). */
+
+package io.github.yuroyami.kitecanvas.pixels.compose
+
+import androidx.compose.ui.graphics.asAndroidBitmap
+import io.github.yuroyami.kitecanvas.pixels.AlphaKind
+import io.github.yuroyami.kitecanvas.pixels.PixelBuffer
+import io.github.yuroyami.kitecanvas.pixels.PixelLayout
+import io.github.yuroyami.kitecanvas.pixels.converted
+import io.github.yuroyami.kitecanvas.pixels.testkit.TestPattern
+import io.github.yuroyami.kitecanvas.pixels.testkit.assertSamePixels
+import kotlin.math.abs
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertSame
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/** The live image on Android, on real bitmaps from Robolectric's native graphics. */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [29, 35])
+class LiveImageAndroidTest {
+
+    private fun pairs(): List<Pair<PixelLayout, AlphaKind>> =
+        PixelLayout.entries.flatMap { layout -> AlphaKind.entries.map { layout to it } }
+
+    private fun imageKind(alpha: AlphaKind) = if (alpha == AlphaKind.Opaque) AlphaKind.Opaque else AlphaKind.Premultiplied
+
+    /** The test pattern with each colour channel inverted, so every pixel differs from the pattern. */
+    private fun secondFrame(layout: PixelLayout, alpha: AlphaKind): PixelBuffer {
+        val master = TestPattern.create(PixelLayout.ArgbInt, AlphaKind.Straight).ints.map { it xor 0x00FFFFFF }.toIntArray()
+        return PixelBuffer.ofInts(master, TestPattern.WIDTH, TestPattern.HEIGHT, AlphaKind.Straight).converted(layout, alpha)
+    }
+
+    @Test
+    fun everyWriteShowsForEveryLayoutAndAlphaKind() {
+        var largest = 0
+        for ((layout, alpha) in pairs()) {
+            val live = LiveImage(TestPattern.WIDTH, TestPattern.HEIGHT, alpha)
+            for (frame in listOf(TestPattern.create(layout, alpha), secondFrame(layout, alpha))) {
+                live.write(frame)
+                val kind = imageKind(alpha)
+                // The read gives straight ARGB ints, so both sides are compared in the stored form of the bitmap.
+                val expected = frame.converted(PixelLayout.ArgbInt, kind)
+                val actual = live.bitmap.toPixelBuffer().converted(PixelLayout.ArgbInt, kind)
+                largest = maxOf(largest, largestDifference(expected, actual))
+                assertSamePixels(expected, actual, tolerance = 0)
+            }
+            assertEquals(alpha != AlphaKind.Opaque, live.bitmap.asAndroidBitmap().hasAlpha(), "$layout $alpha")
+        }
+        println("Android LiveImage: largest difference $largest")
+    }
+
+    @Test
+    fun bitmapStaysTheSameAndVersionCountsWrites() {
+        for (alpha in AlphaKind.entries) {
+            val live = LiveImage(4, 3, alpha)
+            val first = live.bitmap
+            assertEquals(0, live.version)
+            assertEquals(alpha != AlphaKind.Opaque, first.asAndroidBitmap().hasAlpha(), "$alpha")
+            val before = first.toPixelBuffer()
+            val empty = if (alpha == AlphaKind.Opaque) 0xFF000000.toInt() else 0
+            for (y in 0..<3) for (x in 0..<4) assertEquals(empty, before.argbAt(x, y), "$alpha ($x, $y)")
+            for (n in 1..3) {
+                live.write(PixelBuffer.ofInts(IntArray(12) { 0x80FF0000.toInt() }, 4, 3, AlphaKind.Straight))
+                assertEquals(n, live.version)
+                assertSame(first, live.bitmap)
+            }
+        }
+    }
+
+    @Test
+    fun aFrameOfAnotherSizeThrows() {
+        val live = LiveImage(4, 3, AlphaKind.Straight)
+        assertFailsWith<IllegalArgumentException> { live.write(PixelBuffer.ofInts(IntArray(12), 3, 4, AlphaKind.Straight)) }
+        assertFailsWith<IllegalArgumentException> { live.write(PixelBuffer.ofInts(IntArray(15), 5, 3, AlphaKind.Straight)) }
+        assertEquals(0, live.version)
+    }
+
+    /** The largest difference of one stored channel between two tight int buffers. Skips alpha for opaque buffers. */
+    private fun largestDifference(expected: PixelBuffer, actual: PixelBuffer): Int {
+        val e = expected.ints
+        val a = actual.ints
+        val firstShift = if (expected.alpha == AlphaKind.Opaque) 16 else 24
+        var largest = 0
+        for (i in 0..<expected.width * expected.height) for (shift in firstShift downTo 0 step 8) {
+            largest = maxOf(largest, abs(((e[i] ushr shift) and 0xFF) - ((a[i] ushr shift) and 0xFF)))
+        }
+        return largest
+    }
+}

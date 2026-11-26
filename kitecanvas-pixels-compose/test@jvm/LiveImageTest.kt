@@ -1,0 +1,191 @@
+/* Copyright 2026 yuroyami. Apache License, Version 2.0 (see LICENSE). */
+
+package io.github.yuroyami.kitecanvas.pixels.compose
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.ImageComposeScene
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import io.github.yuroyami.kitecanvas.pixels.AlphaKind
+import io.github.yuroyami.kitecanvas.pixels.PixelBuffer
+import io.github.yuroyami.kitecanvas.pixels.PixelLayout
+import io.github.yuroyami.kitecanvas.pixels.converted
+import io.github.yuroyami.kitecanvas.pixels.testkit.TestPattern
+import io.github.yuroyami.kitecanvas.pixels.testkit.assertSamePixels
+import java.lang.management.ManagementFactory
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertSame
+import kotlin.test.assertTrue
+import kotlin.test.fail
+import org.jetbrains.skia.Bitmap
+
+/** The live image on the JVM, where Compose draws with Skia. */
+class LiveImageTest {
+
+    private fun pairs(): List<Pair<PixelLayout, AlphaKind>> =
+        PixelLayout.entries.flatMap { layout -> AlphaKind.entries.map { layout to it } }
+
+    private fun imageKind(alpha: AlphaKind) = if (alpha == AlphaKind.Opaque) AlphaKind.Opaque else AlphaKind.Premultiplied
+
+    /** The test pattern with each colour channel inverted, so every pixel differs from the pattern. */
+    private fun secondFrame(layout: PixelLayout, alpha: AlphaKind): PixelBuffer {
+        val master = TestPattern.create(PixelLayout.ArgbInt, AlphaKind.Straight).ints.map { it xor 0x00FFFFFF }.toIntArray()
+        return PixelBuffer.ofInts(master, TestPattern.WIDTH, TestPattern.HEIGHT, AlphaKind.Straight).converted(layout, alpha)
+    }
+
+    private fun solid(size: Int, argb: Int): PixelBuffer =
+        PixelBuffer.ofInts(IntArray(size * size) { argb }, size, size, AlphaKind.Straight)
+
+    @Test
+    fun everyWriteShowsForEveryLayoutAndAlphaKind() {
+        var largest = 0
+        for ((layout, alpha) in pairs()) {
+            val live = LiveImage(TestPattern.WIDTH, TestPattern.HEIGHT, alpha)
+            for (frame in listOf(TestPattern.create(layout, alpha), secondFrame(layout, alpha))) {
+                live.write(frame)
+                val back = live.bitmap.toPixelBuffer()
+                val expected = frame.converted(layout, imageKind(alpha))
+                largest = maxOf(largest, largestDifference(expected, back))
+                assertSamePixels(expected, back, tolerance = 0)
+            }
+            assertEquals(alpha != AlphaKind.Opaque, live.bitmap.hasAlpha, "$layout $alpha")
+        }
+        println("JVM LiveImage: largest difference $largest")
+    }
+
+    @Test
+    fun bitmapStaysTheSameAndVersionCountsWrites() {
+        for (alpha in AlphaKind.entries) {
+            val live = LiveImage(4, 3, alpha)
+            val first = live.bitmap
+            assertEquals(0, live.version)
+            val before = first.toPixelBuffer()
+            val empty = if (alpha == AlphaKind.Opaque) 0xFF000000.toInt() else 0
+            for (y in 0..<3) for (x in 0..<4) assertEquals(empty, before.argbAt(x, y), "$alpha ($x, $y)")
+            for (n in 1..3) {
+                live.write(PixelBuffer.ofInts(IntArray(12) { 0x80FF0000.toInt() }, 4, 3, AlphaKind.Straight))
+                assertEquals(n, live.version)
+                assertSame(first, live.bitmap)
+            }
+        }
+    }
+
+    @Test
+    fun aFrameOfAnotherSizeThrows() {
+        val live = LiveImage(4, 3, AlphaKind.Straight)
+        assertFailsWith<IllegalArgumentException> { live.write(PixelBuffer.ofInts(IntArray(12), 3, 4, AlphaKind.Straight)) }
+        assertFailsWith<IllegalArgumentException> { live.write(PixelBuffer.ofInts(IntArray(15), 5, 3, AlphaKind.Straight)) }
+        assertEquals(0, live.version)
+    }
+
+    @Test
+    fun writeAndInstallAllocateLessThanOneFrame() {
+        val mx = ManagementFactory.getThreadMXBean()
+        // The build compiles against the JDK 11 API, which lacks this method, so call it by reflection.
+        val allocatedBytes = com.sun.management.ThreadMXBean::class.java.getMethod("getCurrentThreadAllocatedBytes")
+        val size = 256
+        val frame = PixelBuffer.ofBytes(ByteArray(size * size * 4) { it.toByte() }, size, size, PixelLayout.RgbaBytes, AlphaKind.Straight)
+        val live = LiveImage(size, size, AlphaKind.Straight)
+
+        // Warm up, so the JIT and class loading do not count.
+        repeat(50) {
+            live.write(frame)
+            live.bitmap
+            allocatedBytes.invoke(mx)
+        }
+
+        val before = allocatedBytes.invoke(mx) as Long
+        repeat(100) {
+            live.write(frame)
+            live.bitmap
+        }
+        val allocated = allocatedBytes.invoke(mx) as Long - before
+        println("JVM LiveImage: 100 writes and installs allocated $allocated bytes")
+        assertTrue(allocated < size * size * 4, "100 writes and installs allocated $allocated bytes")
+    }
+
+    @Test
+    fun aDrawNeverShowsPartsOfTwoFrames() {
+        val size = 256
+        val red = 0xFFFF0000.toInt()
+        val blue = 0xFF0000FF.toInt()
+        val frames = listOf(solid(size, red), solid(size, blue))
+        val live = LiveImage(size, size, AlphaKind.Straight)
+        live.write(frames[0])
+
+        val stop = AtomicBoolean(false)
+        val failure = AtomicReference<Throwable?>(null)
+        val writer = Thread {
+            try {
+                var i = 0
+                while (!stop.get()) {
+                    live.write(frames[i and 1])
+                    i++
+                }
+            } catch (t: Throwable) {
+                failure.set(t)
+            }
+        }
+        writer.start()
+        val seen = HashSet<Int>()
+        try {
+            repeat(1_000) { read ->
+                val pixels = live.bitmap.toPixelBuffer()
+                val first = pixels.argbAt(0, 0)
+                assertTrue(first == red || first == blue, "read $read: pixel (0, 0) is ${first.toUInt().toString(16)}")
+                for (y in 0..<size) for (x in 0..<size) {
+                    val p = pixels.argbAt(x, y)
+                    if (p != first) fail("read $read: pixel ($x, $y) is ${p.toUInt().toString(16)}, (0, 0) is ${first.toUInt().toString(16)}")
+                }
+                seen += first
+            }
+        } finally {
+            stop.set(true)
+            writer.join(10_000)
+        }
+        failure.get()?.let { throw AssertionError("The writer thread failed", it) }
+        assertTrue(!writer.isAlive, "The writer thread did not stop")
+        println("JVM LiveImage: ${live.version} writes during 1,000 reads, colours seen ${seen.size}")
+        assertEquals(setOf(red, blue), seen)
+    }
+
+    @Test
+    fun aSceneDrawsAgainAfterEachWrite() {
+        val size = 16
+        val live = LiveImage(size, size, AlphaKind.Opaque)
+        var draws = 0
+        val scene = ImageComposeScene(size, size) {
+            Canvas(Modifier.size(size.dp)) {
+                draws++
+                drawImage(live.bitmap)
+            }
+        }
+        try {
+            assertEquals(0xFF000000.toInt(), centre(scene.render()), "Before the first write")
+            assertEquals(1, draws)
+            val colours = listOf(0xFFFF0000.toInt(), 0xFF0000FF.toInt(), 0xFF00FF00.toInt(), 0xFFFF0000.toInt())
+            for ((n, colour) in colours.withIndex()) {
+                live.write(solid(size, colour))
+                val rendered = centre(scene.render())
+                assertEquals(n + 2, draws, "Draws after write ${n + 1}")
+                assertEquals(colour, rendered, "Colour after write ${n + 1}")
+            }
+        } finally {
+            scene.close()
+        }
+    }
+
+    private fun centre(image: org.jetbrains.skia.Image): Int {
+        val bitmap = Bitmap.makeFromImage(image)
+        return try {
+            bitmap.getColor(image.width / 2, image.height / 2)
+        } finally {
+            bitmap.close()
+        }
+    }
+}
