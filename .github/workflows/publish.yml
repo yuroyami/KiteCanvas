@@ -79,8 +79,14 @@ jobs:
           done
           ./kotlin build -p jvm -p android
 
+      # The klib checks take the five modules only: the step above compiles no klib of the others.
       - name: Check the public API against the dumps
-        run: ./kotlin check abi androidAbi klibAbi klibOnlyAbi
+        run: |
+          ./kotlin check abi androidAbi
+          args=""
+          for m in $MODULES; do args="$args -m $m"; done
+          # shellcheck disable=SC2086
+          ./kotlin check klibAbi klibOnlyAbi $args
 
       # Each module.yaml names its modules with -m, so the publish takes exactly the five modules.
       - name: List the modules for the toolchain
