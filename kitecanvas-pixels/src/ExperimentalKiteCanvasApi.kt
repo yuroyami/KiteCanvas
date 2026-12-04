@@ -10,7 +10,7 @@ package io.github.yuroyami.kitecanvas.pixels
  */
 @RequiresOptIn(
     message = "This KiteCanvas API is experimental. It can change in any release.",
-    level = RequiresOptIn.Level.WARNING,
+    level = RequiresOptIn.Level.ERROR,
 )
 @Retention(AnnotationRetention.BINARY)
 @Target(
