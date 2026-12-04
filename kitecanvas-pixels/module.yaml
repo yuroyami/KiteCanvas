@@ -13,10 +13,6 @@ product:
     - watchosArm64
     - watchosDeviceArm64
     - watchosSimulatorArm64
-    - androidNativeArm32
-    - androidNativeArm64
-    - androidNativeX64
-    - androidNativeX86
     - linuxX64
     - linuxArm64
     - mingwX64
@@ -52,7 +48,7 @@ settings:
     pom:
       name: KiteCanvas Pixels
       description: >-
-        The pixel buffer type of KiteCanvas, in plain Kotlin for 21 targets. Depends on kotlin-stdlib only.
+        The pixel buffer type of KiteCanvas, in plain Kotlin for 17 targets. Depends on kotlin-stdlib only.
 
 # Pin the klib name to "io.github.yuroyami:kitecanvas-pixels", the group and artifact name.
 # Set it per platform: on @native, it also renames the klibs of shared native code,
@@ -90,22 +86,6 @@ settings@watchosDeviceArm64:
     freeCompilerArgs: [ -module-name=io.github.yuroyami:kitecanvas-pixels, -Xshort-module-name=kitecanvas-pixels ]
 
 settings@watchosSimulatorArm64:
-  kotlin:
-    freeCompilerArgs: [ -module-name=io.github.yuroyami:kitecanvas-pixels, -Xshort-module-name=kitecanvas-pixels ]
-
-settings@androidNativeArm32:
-  kotlin:
-    freeCompilerArgs: [ -module-name=io.github.yuroyami:kitecanvas-pixels, -Xshort-module-name=kitecanvas-pixels ]
-
-settings@androidNativeArm64:
-  kotlin:
-    freeCompilerArgs: [ -module-name=io.github.yuroyami:kitecanvas-pixels, -Xshort-module-name=kitecanvas-pixels ]
-
-settings@androidNativeX64:
-  kotlin:
-    freeCompilerArgs: [ -module-name=io.github.yuroyami:kitecanvas-pixels, -Xshort-module-name=kitecanvas-pixels ]
-
-settings@androidNativeX86:
   kotlin:
     freeCompilerArgs: [ -module-name=io.github.yuroyami:kitecanvas-pixels, -Xshort-module-name=kitecanvas-pixels ]
 
@@ -171,22 +151,6 @@ test-settings@watchosSimulatorArm64:
   kotlin:
     freeCompilerArgs: [ -module-name=kitecanvas-pixels_test, -Xshort-module-name=kitecanvas-pixels_test ]
 
-test-settings@androidNativeArm32:
-  kotlin:
-    freeCompilerArgs: [ -module-name=kitecanvas-pixels_test, -Xshort-module-name=kitecanvas-pixels_test ]
-
-test-settings@androidNativeArm64:
-  kotlin:
-    freeCompilerArgs: [ -module-name=kitecanvas-pixels_test, -Xshort-module-name=kitecanvas-pixels_test ]
-
-test-settings@androidNativeX64:
-  kotlin:
-    freeCompilerArgs: [ -module-name=kitecanvas-pixels_test, -Xshort-module-name=kitecanvas-pixels_test ]
-
-test-settings@androidNativeX86:
-  kotlin:
-    freeCompilerArgs: [ -module-name=kitecanvas-pixels_test, -Xshort-module-name=kitecanvas-pixels_test ]
-
 test-settings@linuxX64:
   kotlin:
     freeCompilerArgs: [ -module-name=kitecanvas-pixels_test, -Xshort-module-name=kitecanvas-pixels_test ]
@@ -215,4 +179,4 @@ plugins:
   abi-check:
     enabled: true
     # `./kotlin check klibAbi` needs a `./kotlin build` of each of these platforms first.
-    klibPlatforms: [ iosArm64, iosSimulatorArm64, iosX64, macosArm64, tvosArm64, tvosSimulatorArm64, watchosArm64, watchosDeviceArm64, watchosSimulatorArm64, androidNativeArm32, androidNativeArm64, androidNativeX64, androidNativeX86, linuxX64, linuxArm64, mingwX64, js, wasmJs, wasmWasi ]
+    klibPlatforms: [ iosArm64, iosSimulatorArm64, iosX64, macosArm64, tvosArm64, tvosSimulatorArm64, watchosArm64, watchosDeviceArm64, watchosSimulatorArm64, linuxX64, linuxArm64, mingwX64, js, wasmJs, wasmWasi ]
