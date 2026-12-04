@@ -1,6 +1,6 @@
 /* Copyright 2026 yuroyami. Apache License, Version 2.0 (see LICENSE). */
 
-@file:kotlin.jvm.JvmName("Convert")
+@file:kotlin.jvm.JvmName("PixelConversions")
 
 package io.github.yuroyami.kitecanvas.pixels
 

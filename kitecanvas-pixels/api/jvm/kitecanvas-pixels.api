@@ -14,11 +14,6 @@ public final class io/github/yuroyami/kitecanvas/pixels/BufferedImages {
 	public static final fun toPixelBuffer (Ljava/awt/image/BufferedImage;)Lio/github/yuroyami/kitecanvas/pixels/PixelBuffer;
 }
 
-public final class io/github/yuroyami/kitecanvas/pixels/Convert {
-	public static final fun convertInto (Lio/github/yuroyami/kitecanvas/pixels/PixelBuffer;Lio/github/yuroyami/kitecanvas/pixels/PixelBuffer;)V
-	public static final fun converted (Lio/github/yuroyami/kitecanvas/pixels/PixelBuffer;Lio/github/yuroyami/kitecanvas/pixels/PixelLayout;Lio/github/yuroyami/kitecanvas/pixels/AlphaKind;)Lio/github/yuroyami/kitecanvas/pixels/PixelBuffer;
-}
-
 public abstract interface annotation class io/github/yuroyami/kitecanvas/pixels/ExperimentalKiteCanvasApi : java/lang/annotation/Annotation {
 }
 
@@ -42,6 +37,11 @@ public final class io/github/yuroyami/kitecanvas/pixels/PixelBuffer$Companion {
 	public static synthetic fun ofBytes$default (Lio/github/yuroyami/kitecanvas/pixels/PixelBuffer$Companion;[BIILio/github/yuroyami/kitecanvas/pixels/PixelLayout;Lio/github/yuroyami/kitecanvas/pixels/AlphaKind;IIILjava/lang/Object;)Lio/github/yuroyami/kitecanvas/pixels/PixelBuffer;
 	public final fun ofInts ([IIILio/github/yuroyami/kitecanvas/pixels/AlphaKind;II)Lio/github/yuroyami/kitecanvas/pixels/PixelBuffer;
 	public static synthetic fun ofInts$default (Lio/github/yuroyami/kitecanvas/pixels/PixelBuffer$Companion;[IIILio/github/yuroyami/kitecanvas/pixels/AlphaKind;IIILjava/lang/Object;)Lio/github/yuroyami/kitecanvas/pixels/PixelBuffer;
+}
+
+public final class io/github/yuroyami/kitecanvas/pixels/PixelConversions {
+	public static final fun convertInto (Lio/github/yuroyami/kitecanvas/pixels/PixelBuffer;Lio/github/yuroyami/kitecanvas/pixels/PixelBuffer;)V
+	public static final fun converted (Lio/github/yuroyami/kitecanvas/pixels/PixelBuffer;Lio/github/yuroyami/kitecanvas/pixels/PixelLayout;Lio/github/yuroyami/kitecanvas/pixels/AlphaKind;)Lio/github/yuroyami/kitecanvas/pixels/PixelBuffer;
 }
 
 public final class io/github/yuroyami/kitecanvas/pixels/PixelLayout : java/lang/Enum {
