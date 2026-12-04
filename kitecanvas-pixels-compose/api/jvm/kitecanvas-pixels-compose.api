@@ -5,6 +5,7 @@ public final class io/github/yuroyami/kitecanvas/pixels/compose/ImageBitmaps {
 
 public final class io/github/yuroyami/kitecanvas/pixels/compose/LiveImage {
 	public static final field $stable I
+	public fun <init> (II)V
 	public fun <init> (IIZ)V
 	public synthetic fun <init> (IIZILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun getBitmap ()Landroidx/compose/ui/graphics/ImageBitmap;

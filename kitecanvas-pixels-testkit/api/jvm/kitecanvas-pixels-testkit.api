@@ -1,9 +1,11 @@
 public final class io/github/yuroyami/kitecanvas/pixels/testkit/AssertSamePixels {
+	public static final fun assertSamePixels (Lio/github/yuroyami/kitecanvas/pixels/PixelBuffer;Lio/github/yuroyami/kitecanvas/pixels/PixelBuffer;)V
 	public static final fun assertSamePixels (Lio/github/yuroyami/kitecanvas/pixels/PixelBuffer;Lio/github/yuroyami/kitecanvas/pixels/PixelBuffer;I)V
 	public static synthetic fun assertSamePixels$default (Lio/github/yuroyami/kitecanvas/pixels/PixelBuffer;Lio/github/yuroyami/kitecanvas/pixels/PixelBuffer;IILjava/lang/Object;)V
 }
 
 public final class io/github/yuroyami/kitecanvas/pixels/testkit/Checkerboard {
+	public static final fun checkerboard (II)Lio/github/yuroyami/kitecanvas/pixels/PixelBuffer;
 	public static final fun checkerboard (III)Lio/github/yuroyami/kitecanvas/pixels/PixelBuffer;
 	public static synthetic fun checkerboard$default (IIIILjava/lang/Object;)Lio/github/yuroyami/kitecanvas/pixels/PixelBuffer;
 }

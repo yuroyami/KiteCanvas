@@ -19,6 +19,7 @@ private const val DARK_GREY: Int = 0xFF666666.toInt()
  * buffer with [AlphaKind.Opaque].
  * Throws [IllegalArgumentException] for a negative size or a [cell] smaller than 1.
  */
+@kotlin.jvm.JvmOverloads
 public fun checkerboard(width: Int, height: Int, cell: Int = 2): PixelBuffer {
     require(cell >= 1) { "cell $cell is smaller than 1" }
     require(width >= 0 && height >= 0) { "Size ${width}x$height is negative" }

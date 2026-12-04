@@ -29,7 +29,7 @@ import kotlin.math.roundToInt
  * or when one frame does not fit in one `ByteArray`.
  */
 @ExperimentalKiteCanvasApi
-public class LiveImage(
+public class LiveImage @kotlin.jvm.JvmOverloads constructor(
     /** The width in pixels. */
     public val width: Int,
     /** The height in pixels. */

@@ -109,6 +109,8 @@ public class PixelBuffer private constructor(
          * Throws [IllegalArgumentException] for a negative size or [offset], a [rowStride] smaller than [width],
          * or an array that is too small.
          */
+        @kotlin.jvm.JvmStatic
+        @kotlin.jvm.JvmOverloads
         public fun ofInts(
             pixels: IntArray,
             width: Int,
@@ -128,6 +130,8 @@ public class PixelBuffer private constructor(
          * Throws [IllegalArgumentException] for [PixelLayout.ArgbInt], a negative size or [offset],
          * a [rowStride] smaller than `width * 4`, or an array that is too small.
          */
+        @kotlin.jvm.JvmStatic
+        @kotlin.jvm.JvmOverloads
         public fun ofBytes(
             pixels: ByteArray,
             width: Int,

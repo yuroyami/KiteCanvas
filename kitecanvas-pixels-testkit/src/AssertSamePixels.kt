@@ -17,6 +17,7 @@ import kotlin.math.abs
  * A message looks like `pixel (3, 1): expected 0x80402010, actual 0x80102040`.
  * Throws [IllegalArgumentException] for a negative [tolerance].
  */
+@kotlin.jvm.JvmOverloads
 public fun assertSamePixels(expected: PixelBuffer, actual: PixelBuffer, tolerance: Int = 0) {
     require(tolerance >= 0) { "tolerance $tolerance is negative" }
     if (expected.width != actual.width || expected.height != actual.height) {
