@@ -56,7 +56,7 @@ tasks:
 checks:
   - name: abi
     performedBy: check
-  # Run `./kotlin build` for every platform in klibPlatforms first.
+  # Compile the klib of every platform in klibPlatforms first, one platform for each call.
   - name: klibAbi
     performedBy: checkKlib
   # Run `./kotlin build -p android` first.

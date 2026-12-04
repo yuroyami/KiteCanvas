@@ -1,0 +1,21 @@
+// Klib ABI Dump
+// Targets: [iosArm64, iosSimulatorArm64, iosX64, js, linuxArm64, linuxX64, macosArm64, mingwX64, tvosArm64, tvosSimulatorArm64, wasmJs, wasmWasi, watchosArm64, watchosDeviceArm64, watchosSimulatorArm64]
+// Rendering settings:
+// - Signature version: 2
+// - Show manifest properties: true
+// - Show declarations: true
+
+// Library unique name: <io.github.yuroyami:kitecanvas-pixels-testkit>
+final object io.github.yuroyami.kitecanvas.pixels.testkit/TestPattern { // io.github.yuroyami.kitecanvas.pixels.testkit/TestPattern|null[0]
+    final const val HEIGHT // io.github.yuroyami.kitecanvas.pixels.testkit/TestPattern.HEIGHT|{}HEIGHT[0]
+        final fun <get-HEIGHT>(): kotlin/Int // io.github.yuroyami.kitecanvas.pixels.testkit/TestPattern.HEIGHT.<get-HEIGHT>|<get-HEIGHT>(){}[0]
+    final const val WIDTH // io.github.yuroyami.kitecanvas.pixels.testkit/TestPattern.WIDTH|{}WIDTH[0]
+        final fun <get-WIDTH>(): kotlin/Int // io.github.yuroyami.kitecanvas.pixels.testkit/TestPattern.WIDTH.<get-WIDTH>|<get-WIDTH>(){}[0]
+
+    final fun create(io.github.yuroyami.kitecanvas.pixels/PixelLayout, io.github.yuroyami.kitecanvas.pixels/AlphaKind): io.github.yuroyami.kitecanvas.pixels/PixelBuffer // io.github.yuroyami.kitecanvas.pixels.testkit/TestPattern.create|create(io.github.yuroyami.kitecanvas.pixels.PixelLayout;io.github.yuroyami.kitecanvas.pixels.AlphaKind){}[0]
+    final fun createPadded(io.github.yuroyami.kitecanvas.pixels/PixelLayout, io.github.yuroyami.kitecanvas.pixels/AlphaKind): io.github.yuroyami.kitecanvas.pixels/PixelBuffer // io.github.yuroyami.kitecanvas.pixels.testkit/TestPattern.createPadded|createPadded(io.github.yuroyami.kitecanvas.pixels.PixelLayout;io.github.yuroyami.kitecanvas.pixels.AlphaKind){}[0]
+}
+
+final fun io.github.yuroyami.kitecanvas.pixels.testkit/assertSamePixels(io.github.yuroyami.kitecanvas.pixels/PixelBuffer, io.github.yuroyami.kitecanvas.pixels/PixelBuffer, kotlin/Int = ...) // io.github.yuroyami.kitecanvas.pixels.testkit/assertSamePixels|assertSamePixels(io.github.yuroyami.kitecanvas.pixels.PixelBuffer;io.github.yuroyami.kitecanvas.pixels.PixelBuffer;kotlin.Int){}[0]
+final fun io.github.yuroyami.kitecanvas.pixels.testkit/checkerboard(kotlin/Int, kotlin/Int, kotlin/Int = ...): io.github.yuroyami.kitecanvas.pixels/PixelBuffer // io.github.yuroyami.kitecanvas.pixels.testkit/checkerboard|checkerboard(kotlin.Int;kotlin.Int;kotlin.Int){}[0]
+final fun io.github.yuroyami.kitecanvas.pixels.testkit/sourceOver(io.github.yuroyami.kitecanvas.pixels/PixelBuffer, io.github.yuroyami.kitecanvas.pixels/PixelBuffer): io.github.yuroyami.kitecanvas.pixels/PixelBuffer // io.github.yuroyami.kitecanvas.pixels.testkit/sourceOver|sourceOver(io.github.yuroyami.kitecanvas.pixels.PixelBuffer;io.github.yuroyami.kitecanvas.pixels.PixelBuffer){}[0]

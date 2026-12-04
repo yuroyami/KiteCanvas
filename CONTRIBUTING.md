@@ -68,13 +68,26 @@ The Apple code has native tests. On a Mac they run as a macOS program, with no s
 
 Explicit API mode is strict, so every public declaration needs an explicit visibility and a return type. Every public declaration also needs KDoc.
 
-A change to the public API changes the committed dumps in `api/`. Update them and commit the diff with your change:
+A change to the public API changes the committed dumps in `api/`. Update them and commit the diff with your change. Each check fails when the built API and the dump disagree, so a signature never changes by accident.
+
+Each module has three kinds of dump:
+
+| Dump | File | Update | Check |
+|---|---|---|---|
+| JVM | `api/jvm/<module>.api` | `./kotlin do updateAbi` | `./kotlin check abi` |
+| Android | `api/android/<module>.api` | `./kotlin do updateAndroidAbi` | `./kotlin check androidAbi` |
+| klib (native and web) | `api/<module>.klib.api` | `./kotlin do updateKlibAbi` | `./kotlin check klibAbi` |
+
+The Android commands read the Android classes. Run `./kotlin build -p android` first.
+
+The klib commands read the klib of each platform in `klibPlatforms` of the module. Compile each klib first. Each native compile can use 3 GB of memory, so compile one module and one platform for each call:
 
 ```sh
-./kotlin do updateAbi
+./kotlin task :kitecanvas-pixels:compileMacosArm64Release
+./kotlin task :kitecanvas-pixels:compileJs
 ```
 
-`./kotlin check abi` compares the JVM API with the dumps. It fails when the two disagree, so a signature never changes by accident.
+`./kotlin show tasks` lists the compile task of each platform. Do not run a bare `./kotlin build` or `./kotlin build -p <native platform>` for this. Both start one compiler for each platform at the same time.
 
 ## Open work
 
