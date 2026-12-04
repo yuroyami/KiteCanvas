@@ -73,14 +73,111 @@ private fun PixelBuffer.sharesArrayWith(target: PixelBuffer): Boolean = when {
     else -> target.layout != PixelLayout.ArgbInt && bytes === target.bytes
 }
 
-/** The conversion loop. The callers check the sizes. */
+/** The conversion. The callers check the sizes. */
 private fun PixelBuffer.convertRows(target: PixelBuffer, firstRow: Int, rows: Int) {
+    val op = alphaOp(alphaKind, target.alphaKind)
+    when {
+        layout == target.layout && op == OP_COPY -> copyRows(target, firstRow, rows)
+        layout == PixelLayout.ArgbInt && target.layout == PixelLayout.ArgbInt && op == OP_SET_OPAQUE ->
+            setOpaqueIntRows(target, firstRow, rows)
+        layout != PixelLayout.ArgbInt && target.layout != PixelLayout.ArgbInt && (op == OP_COPY || op == OP_SET_OPAQUE) ->
+            reorderByteRows(target, firstRow, rows, opaque = op == OP_SET_OPAQUE)
+        else -> convertPixelRows(target, firstRow, rows, op)
+    }
+}
+
+/** One array copy for each row. Same layout and same alpha kind. */
+private fun PixelBuffer.copyRows(target: PixelBuffer, firstRow: Int, rows: Int) {
+    // In place, every row is already where it belongs.
+    if (sharesArrayWith(target)) return
+    val length = if (layout == PixelLayout.ArgbInt) width else width * 4
+    for (y in 0..<rows) {
+        val si = offset + (firstRow + y) * rowStride
+        val di = target.offset + y * target.rowStride
+        if (layout == PixelLayout.ArgbInt) {
+            ints.copyInto(target.ints, di, si, si + length)
+        } else {
+            bytes.copyInto(target.bytes, di, si, si + length)
+        }
+    }
+}
+
+/** ArgbInt to ArgbInt with alpha 255 in every pixel. */
+private fun PixelBuffer.setOpaqueIntRows(target: PixelBuffer, firstRow: Int, rows: Int) {
+    val src = ints
+    val dst = target.ints
+    for (y in 0..<rows) {
+        var si = offset + (firstRow + y) * rowStride
+        var di = target.offset + y * target.rowStride
+        repeat(width) {
+            dst[di] = src[si] or OPAQUE_BITS
+            si++
+            di++
+        }
+    }
+}
+
+/**
+ * Byte layout to byte layout, with the alpha copied, or set to 255 when [opaque].
+ * It moves bytes and packs no pixel. It reads the four bytes of a pixel before it writes any,
+ * so it also runs in place.
+ */
+private fun PixelBuffer.reorderByteRows(target: PixelBuffer, firstRow: Int, rows: Int, opaque: Boolean) {
+    val src = bytes
+    val dst = target.bytes
+    val sa = alphaIndex(layout)
+    val sr = redIndex(layout)
+    val sb = blueIndex(layout)
+    val da = alphaIndex(target.layout)
+    val dr = redIndex(target.layout)
+    val db = blueIndex(target.layout)
+    // Every byte layout keeps green next to the middle: alpha first puts it at 2, alpha last at 1.
+    val sg = if (sa == 0) 2 else 1
+    val dg = if (da == 0) 2 else 1
+    for (y in 0..<rows) {
+        var si = offset + (firstRow + y) * rowStride
+        var di = target.offset + y * target.rowStride
+        repeat(width) {
+            val a = if (opaque) -1 else src[si + sa].toInt()
+            val r = src[si + sr]
+            val g = src[si + sg]
+            val b = src[si + sb]
+            dst[di + da] = a.toByte()
+            dst[di + dr] = r
+            dst[di + dg] = g
+            dst[di + db] = b
+            si += 4
+            di += 4
+        }
+    }
+}
+
+private fun alphaIndex(layout: PixelLayout): Int = when (layout) {
+    PixelLayout.RgbaBytes, PixelLayout.BgraBytes -> 3
+    else -> 0
+}
+
+private fun redIndex(layout: PixelLayout): Int = when (layout) {
+    PixelLayout.RgbaBytes -> 0
+    PixelLayout.BgraBytes -> 2
+    PixelLayout.ArgbBytes -> 1
+    else -> 3
+}
+
+private fun blueIndex(layout: PixelLayout): Int = when (layout) {
+    PixelLayout.RgbaBytes -> 2
+    PixelLayout.BgraBytes -> 0
+    PixelLayout.ArgbBytes -> 3
+    else -> 1
+}
+
+/** The per-pixel loop, for every case that changes the colour values or crosses between ints and bytes. */
+private fun PixelBuffer.convertPixelRows(target: PixelBuffer, firstRow: Int, rows: Int, op: Int) {
     val srcInts = if (layout == PixelLayout.ArgbInt) ints else null
     val srcBytes = if (layout == PixelLayout.ArgbInt) null else bytes
     val dstInts = if (target.layout == PixelLayout.ArgbInt) target.ints else null
     val dstBytes = if (target.layout == PixelLayout.ArgbInt) null else target.bytes
 
-    val op = alphaOp(alphaKind, target.alphaKind)
     val srcLayout = layout
     val dstLayout = target.layout
     val srcStep = if (srcLayout == PixelLayout.ArgbInt) 1 else 4

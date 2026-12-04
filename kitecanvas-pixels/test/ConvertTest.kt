@@ -143,6 +143,50 @@ class ConvertTest {
     }
 
     @Test
+    fun sameFormatWithPaddedRowsCopiesEveryPixelAndKeepsThePadding() {
+        for (layout in PixelLayout.entries) for (alphaKind in AlphaKind.entries) {
+            val tight = encode(pattern, layout, alphaKind)
+            val name = "$layout $alphaKind"
+            // The source has 2 elements of padding per row and the target 3, both after an offset.
+            val source = if (layout == PixelLayout.ArgbInt) {
+                PixelBuffer.ofInts(IntArray(1 + (width + 2) * height) { 0x11111111 }, width, height, alphaKind, width + 2, offset = 1)
+            } else {
+                PixelBuffer.ofBytes(ByteArray(4 + (width + 2) * 4 * height) { 0x11 }, width, height, layout, alphaKind, (width + 2) * 4, offset = 4)
+            }
+            tight.convertInto(source)
+            val target = if (layout == PixelLayout.ArgbInt) {
+                PixelBuffer.ofInts(IntArray(2 + (width + 3) * height) { 0x5A5A5A5A }, width, height, alphaKind, width + 3, offset = 2)
+            } else {
+                PixelBuffer.ofBytes(ByteArray(8 + (width + 3) * 4 * height) { 0x5A }, width, height, layout, alphaKind, (width + 3) * 4, offset = 8)
+            }
+            source.convertInto(target)
+            for (y in 0..<height) for (x in 0..<width) assertEquals(tight.argbAt(x, y), target.argbAt(x, y), "$name ($x, $y)")
+            if (layout == PixelLayout.ArgbInt) {
+                for (y in 0..<height) for (x in width..<width + 3) assertEquals(0x5A5A5A5A, target.ints[2 + y * (width + 3) + x], "$name padding")
+                assertEquals(0x5A5A5A5A, target.ints[0], name)
+            } else {
+                for (y in 0..<height) for (i in width * 4..<(width + 3) * 4) assertEquals(0x5A, target.bytes[8 + y * (width + 3) * 4 + i].toInt(), "$name padding")
+                assertEquals(0x5A, target.bytes[0].toInt(), name)
+            }
+        }
+    }
+
+    @Test
+    fun inPlaceSameFormatLeavesThePixels() {
+        for (layout in PixelLayout.entries) {
+            val source = encode(pattern, layout, AlphaKind.Straight)
+            val before = encode(pattern, layout, AlphaKind.Straight)
+            val inPlace = if (layout == PixelLayout.ArgbInt) {
+                PixelBuffer.ofInts(source.ints, width, height, AlphaKind.Straight)
+            } else {
+                PixelBuffer.ofBytes(source.bytes, width, height, layout, AlphaKind.Straight)
+            }
+            source.convertInto(inPlace)
+            for (y in 0..<height) for (x in 0..<width) assertEquals(before.argbAt(x, y), inPlace.argbAt(x, y), "$layout ($x, $y)")
+        }
+    }
+
+    @Test
     fun inPlaceWithDifferentOffsetThrows() {
         val bytes = ByteArray(64)
         val source = PixelBuffer.ofBytes(bytes, 2, 2, PixelLayout.RgbaBytes, AlphaKind.Straight, 8)
