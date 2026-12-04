@@ -124,6 +124,9 @@ test-settings@tvosSimulatorArm64:
 test-settings@linuxX64:
   kotlin:
     freeCompilerArgs: [ -module-name=kitecanvas-pixels-skia_test, -Xshort-module-name=kitecanvas-pixels-skia_test ]
+    # The test program links Skiko's Linux library, which calls fontconfig and GLX. The toolchain's
+    # sysroot has neither, so the linker reads them from the host. CI installs them first.
+    linkerOptions: [ -L/usr/lib/x86_64-linux-gnu, -lfontconfig, "-l:libGL.so.1" ]
 
 test-settings@linuxArm64:
   kotlin:

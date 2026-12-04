@@ -102,6 +102,7 @@ jobs:
           restore-keys: kotlin-toolchain-${{ runner.os }}-
 
       # The Skia test program links Skiko's Linux library, which needs fontconfig, FreeType and libGL.
+      # The linker options are in the linuxX64 test settings of kitecanvas-pixels-skia.
       - name: Install the libraries that Skiko links
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libfontconfig-dev libfreetype-dev libgl1
 
@@ -247,8 +248,11 @@ jobs:
 
       # A failure means that the public API changed. If the change is intended, run
       # ./kotlin do updateKlibAbi or updateKlibOnlyAbi and commit the api/ files with it.
+      # Only the five published modules. The job compiles no klib of the surface and vector modules.
       - name: Check the klib API
-        run: ./kotlin check klibAbi klibOnlyAbi
+        run: |
+          ./kotlin check klibAbi klibOnlyAbi -m kitecanvas-pixels -m kitecanvas-pixels-testkit \
+            -m kitecanvas-pixels-skia -m kitecanvas-pixels-compose -m kitecanvas-pixels-browser
 
       - name: Link the iOS release framework
         run: python3 scripts/apple_frameworks.py --platforms iosArm64 --build-type release
