@@ -75,8 +75,8 @@ val part = full.subBuffer(x = 4, y = 2, width = 8, height = 4)
 
 ## Convert between layouts
 
-- `converted(layout, alphaKind)` returns the same buffer when both already match. Otherwise it returns a new buffer
-  with a new array, no row padding and `offset` 0.
+- `converted(layout, alphaKind)` always copies. It returns a new buffer with a new array, no row padding and
+  `offset` 0, also when the layout and the alpha kind already match.
 - `convertInto(target)` writes into a buffer that you made, and allocates nothing. The target can wrap the same array
   with the same `offset` and `rowStride`, so the conversion runs in place.
 

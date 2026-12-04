@@ -8,7 +8,6 @@ import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNotSame
-import kotlin.test.assertSame
 
 class ConvertTest {
 
@@ -31,7 +30,6 @@ class ConvertTest {
             for (dstLayout in PixelLayout.entries) for (dstAlpha in AlphaKind.entries) {
                 val source = encode(pattern, srcLayout, srcAlpha)
                 val expected = encode(pattern.map { reference(it, srcAlpha, dstAlpha) }, dstLayout, dstAlpha)
-                // convertInto, not converted: converted returns the source when nothing changes.
                 val actual = encode(pattern.map { intArrayOf(0, 0, 0, 0) }, dstLayout, dstAlpha)
                 source.convertInto(actual)
                 val name = "$srcLayout $srcAlpha to $dstLayout $dstAlpha"
@@ -54,16 +52,34 @@ class ConvertTest {
     }
 
     @Test
-    fun convertedReturnsThisWhenNothingChanges() {
-        val source = encode(pattern, PixelLayout.RgbaBytes, AlphaKind.Straight)
-        assertSame(source, source.converted(PixelLayout.RgbaBytes, AlphaKind.Straight))
+    fun convertedAlwaysCopies() {
+        for (layout in PixelLayout.entries) for (alphaKind in AlphaKind.entries) {
+            val source = encode(pattern, layout, alphaKind)
+            val same = source.converted(layout, alphaKind)
+            val name = "$layout $alphaKind"
+            assertNotSame(source, same, name)
+            // The result never shares the array, also when the layout and the alpha kind already match.
+            if (layout == PixelLayout.ArgbInt) assertNotSame(source.ints, same.ints, name) else assertNotSame(source.bytes, same.bytes, name)
+            // An opaque copy gets alpha 255, so compare the pixels as the buffer reads them.
+            for (y in 0..<height) for (x in 0..<width) assertEquals(source.argbAt(x, y), same.argbAt(x, y), "$name ($x, $y)")
+        }
 
+        val source = encode(pattern, PixelLayout.RgbaBytes, AlphaKind.Straight)
         val swapped = source.converted(PixelLayout.BgraBytes, AlphaKind.Straight)
         assertNotSame(source.bytes, swapped.bytes)
         val premultiplied = source.converted(PixelLayout.RgbaBytes, AlphaKind.Premultiplied)
         assertNotSame(source.bytes, premultiplied.bytes)
         assertEquals(width * 4, premultiplied.rowStride)
         assertEquals(width, source.converted(PixelLayout.ArgbInt, AlphaKind.Straight).rowStride)
+    }
+
+    @Test
+    fun convertedDropsPaddingAndOffset() {
+        val padded = PixelBuffer.ofInts(IntArray(20) { it }, width = 3, height = 2, AlphaKind.Straight, rowStride = 7, offset = 4)
+        val copy = padded.converted(PixelLayout.ArgbInt, AlphaKind.Straight)
+        assertEquals(0, copy.offset)
+        assertEquals(3, copy.rowStride)
+        assertContentEquals(intArrayOf(4, 5, 6, 11, 12, 13), copy.ints)
     }
 
     @Test

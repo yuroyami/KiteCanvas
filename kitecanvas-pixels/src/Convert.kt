@@ -5,21 +5,17 @@
 package io.github.yuroyami.kitecanvas.pixels
 
 /**
- * Returns the pixels of this buffer in [layout] with [alphaKind].
+ * Returns a copy of the pixels of this buffer in [layout] with [alphaKind]. Always copies.
  *
- * When the layout and the alpha kind already match, it returns this buffer and allocates nothing.
- * Otherwise it allocates one new array with no row padding and offset 0, and fills it with [convertInto].
+ * The result has a new array with no row padding and offset 0, also when the layout and the alpha kind
+ * already match. A later change to either array does not show in the other buffer.
+ * An [AlphaKind.Opaque] result gets alpha 255 in every pixel.
+ * Use [convertInto] to write into a buffer that you made, with no allocation.
  * Throws [IllegalArgumentException] when the new array would hold more than `Int.MAX_VALUE` elements.
  */
-public fun PixelBuffer.converted(layout: PixelLayout, alphaKind: AlphaKind): PixelBuffer {
-    if (layout == this.layout && alphaKind == this.alphaKind) return this
-    return copied(layout, alphaKind)
-}
+public fun PixelBuffer.converted(layout: PixelLayout, alphaKind: AlphaKind): PixelBuffer = copied(layout, alphaKind)
 
-/**
- * Returns a copy of the pixels of this buffer in [layout] with [alphaKind], even when both already match.
- * The copy has a new array with no row padding and offset 0.
- */
+/** The copy that [converted] returns: a new array with no row padding and offset 0, even when both already match. */
 internal fun PixelBuffer.copied(layout: PixelLayout, alphaKind: AlphaKind): PixelBuffer {
     val pixels = width.toLong() * height
     val target = if (layout == PixelLayout.ArgbInt) {
