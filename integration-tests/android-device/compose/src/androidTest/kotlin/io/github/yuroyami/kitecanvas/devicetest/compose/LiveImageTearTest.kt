@@ -82,6 +82,17 @@ class LiveImageTearTest {
             val top = origin[1] + bars[0] + 4
             val right = origin[0] + view.width - 4
             val bottom = origin[1] + view.height - bars[1] - 4
+            // The first frame of the window can take seconds on an emulator. Until it is on screen, a
+            // screenshot shows the starting window. The check starts once the screen shows a frame.
+            val deadline = System.nanoTime() + 10_000_000_000L
+            while (true) {
+                val screen: Bitmap = automation.takeScreenshot() ?: fail("No screenshot")
+                val first = screen.getPixel(left, top)
+                screen.recycle()
+                if (colours.any { near(it, first) }) break
+                if (System.nanoTime() > deadline) fail("After 10 s the screen shows ${hex(first)}, not a frame of the LiveImage")
+                Thread.sleep(100)
+            }
             repeat(screenshots) { shot ->
                 val screen: Bitmap = automation.takeScreenshot() ?: fail("No screenshot")
                 val first = screen.getPixel(left, top)

@@ -347,7 +347,8 @@ jobs:
           target: ${{ matrix.target }}
           disable-animations: true
           working-directory: integration-tests/android-device
-          script: ./gradlew --no-daemon --max-workers=2 ${{ matrix.tasks }}
+          # --continue runs the tests of both modules when one of them fails.
+          script: ./gradlew --no-daemon --max-workers=2 --continue ${{ matrix.tasks }}
 
       - uses: actions/upload-artifact@v7
         if: always()
