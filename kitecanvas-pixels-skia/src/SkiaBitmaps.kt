@@ -20,7 +20,8 @@ import org.jetbrains.skia.ImageInfo
  *
  * Skia copies the pixels into its own memory, so the buffer's array can change afterwards.
  * A [AlphaKind.Straight] or [AlphaKind.Premultiplied] buffer gives premultiplied pixels of
- * [ColorType.N32] with [ColorAlphaType.PREMUL]. An [AlphaKind.Opaque] buffer gives
+ * [ColorType.N32], the 32-bit colour type of the platform, with [ColorAlphaType.PREMUL].
+ * The bitmap has no colour space, which Skia reads as sRGB. An [AlphaKind.Opaque] buffer gives
  * [ColorAlphaType.OPAQUE] with alpha 255 in every pixel, whatever alpha the buffer stores.
  * Throws [IllegalArgumentException] for a buffer with a width or a height of 0,
  * or when the pixels do not fit in one `ByteArray`.

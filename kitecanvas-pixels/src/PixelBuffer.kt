@@ -12,6 +12,19 @@ package io.github.yuroyami.kitecanvas.pixels
  * so a change to the array shows in this buffer.
  * Pixel (x, y) is element `offset + y * rowStride + x` of [ints], or starts at byte
  * `offset + y * rowStride + 4 * x` of [bytes].
+ *
+ * [layout] says how one pixel is stored, and [alphaKind] says how its alpha relates to its colour.
+ * A hand-off function hands the buffer to a platform image type and back.
+ * A function named `as…` shares the array with the image. A function named `to…` copies the pixels.
+ *
+ * ### Example
+ * ```kotlin
+ * // Two pixels: opaque red, then half-transparent blue.
+ * val argb = intArrayOf(0xFFFF0000.toInt(), 0x800000FF.toInt())
+ * val buffer = PixelBuffer.ofInts(argb, width = 2, height = 1, AlphaKind.Straight)
+ * buffer.argbAt(1, 0) // 0x800000FF
+ * val rgba = buffer.converted(PixelLayout.RgbaBytes, AlphaKind.Premultiplied)
+ * ```
  */
 public class PixelBuffer private constructor(
     /** The width in pixels. */
@@ -91,7 +104,7 @@ public class PixelBuffer private constructor(
     public companion object {
         /**
          * Wraps [pixels] as a [PixelLayout.ArgbInt] buffer. Does not copy.
-         * The pixels must be 8-bit sRGB. The buffer cannot check this.
+         * The pixels must be 8-bit sRGB. The buffer cannot check this. A [PixelBuffer] stays 8-bit sRGB in every release.
          * [rowStride] counts ints per row. The first row starts at element [offset].
          * Throws [IllegalArgumentException] for a negative size or [offset], a [rowStride] smaller than [width],
          * or an array that is too small.
@@ -110,7 +123,7 @@ public class PixelBuffer private constructor(
 
         /**
          * Wraps [pixels] as a buffer of four bytes per pixel. Does not copy.
-         * The pixels must be 8-bit sRGB. The buffer cannot check this.
+         * The pixels must be 8-bit sRGB. The buffer cannot check this. A [PixelBuffer] stays 8-bit sRGB in every release.
          * [rowStride] counts bytes per row. The first row starts at byte [offset].
          * Throws [IllegalArgumentException] for [PixelLayout.ArgbInt], a negative size or [offset],
          * a [rowStride] smaller than `width * 4`, or an array that is too small.

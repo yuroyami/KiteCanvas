@@ -23,8 +23,10 @@ public expect fun PixelBuffer.toImageBitmap(): ImageBitmap
  * The layout and the alpha kind of the result depend on the platform.
  * On Android the result is [PixelLayout.ArgbInt] with [AlphaKind.Straight], or [AlphaKind.Opaque]
  * when the image has no alpha.
- * On the other platforms the result is [PixelLayout.BgraBytes] with [AlphaKind.Premultiplied],
- * or [AlphaKind.Opaque] for an opaque image.
+ * On the other platforms the result is [PixelLayout.BgraBytes]. Its alpha kind follows the Skia alpha type
+ * of the image: [AlphaKind.Premultiplied] for an image from [toImageBitmap], [AlphaKind.Opaque] for an
+ * opaque image, and [AlphaKind.Straight] for an unpremultiplied one.
+ * The pixels are 8-bit sRGB on every platform.
  * Call `converted` on the result to get one fixed layout and alpha kind.
  * The image must come from this platform's Compose and hold a bitmap, as an image from
  * [toImageBitmap] does. Throws [IllegalArgumentException] for any other image,

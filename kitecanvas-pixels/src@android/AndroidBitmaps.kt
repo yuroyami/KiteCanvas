@@ -104,7 +104,8 @@ private fun PixelBuffer.writeInBands(bitmap: Bitmap, opaque: Boolean) {
 /**
  * Returns a new [PixelLayout.ArgbInt] buffer with a copy of the pixels of this bitmap.
  *
- * The function always copies, with [Bitmap.getPixels].
+ * The function always copies, with [Bitmap.getPixels], which gives 8-bit sRGB values also for a bitmap
+ * in another colour space.
  * The alpha kind is [AlphaKind.Straight] when `hasAlpha()` is true, else [AlphaKind.Opaque].
  * A bitmap with the config [Bitmap.Config.HARDWARE] cannot be read,
  * so the caller copies it to a software bitmap first, for example with [Bitmap.copy].

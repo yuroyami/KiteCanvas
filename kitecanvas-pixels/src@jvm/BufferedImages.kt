@@ -100,7 +100,8 @@ public fun BufferedImage.asPixelBuffer(): PixelBuffer =
  *
  * The buffer has a new array, so a later change to the image does not show in the buffer.
  * An image that [asPixelBuffer] takes keeps its stored values and its alpha kind.
- * Every other image is read through [BufferedImage.getRGB]. That copy is [AlphaKind.Straight],
+ * Every other image is read through [BufferedImage.getRGB], which converts it to 8-bit sRGB.
+ * That copy is [AlphaKind.Straight],
  * or [AlphaKind.Opaque] when the colour model has no alpha.
  */
 public fun BufferedImage.toPixelBuffer(): PixelBuffer {
