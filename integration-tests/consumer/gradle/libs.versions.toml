@@ -1,0 +1,8 @@
+# Kotlin matches the version that KiteCanvas is built with (library.module-template.yaml in the repository root).
+[versions]
+kotlin = "2.5.0"
+agp = "9.5.3"
+
+[plugins]
+kotlin-multiplatform = { id = "org.jetbrains.kotlin.multiplatform", version.ref = "kotlin" }
+android-kmp-library = { id = "com.android.kotlin.multiplatform.library", version.ref = "agp" }
