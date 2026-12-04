@@ -55,6 +55,15 @@ The Apple code has native tests. On a Mac they run as a macOS program, with no s
 ./kotlin task :kitecanvas-pixels:compileMetadataApple
 ```
 
+The web code has tests on JS, wasmJs and wasmWasi. `./kotlin test` cannot run the JS and wasmWasi tests, so a script runs them all. It runs the JS and wasmJs tests in headless Chrome, and the wasmWasi tests in Node. It needs Node and Python 3:
+
+```sh
+python3 scripts/web-tests/run.py
+python3 scripts/web-tests/run.py --module kitecanvas-pixels --platform wasmJs
+```
+
+The run fails when a test fails, when a module runs no test, and when a test is ignored. It prints the Chrome version. It uses `$CHROME` when that is set, else the installed Google Chrome. CI uses the Chrome for Testing version that `scripts/web-tests/chrome-for-testing.txt` names.
+
 ## Rules
 
 1. No module depends on another Kite library.
