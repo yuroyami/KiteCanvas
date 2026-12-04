@@ -18,14 +18,14 @@ class ImageBitmapsTest {
     private fun pairs(): List<Pair<PixelLayout, AlphaKind>> =
         PixelLayout.entries.flatMap { layout -> AlphaKind.entries.map { layout to it } }
 
-    private fun imageKind(alpha: AlphaKind) = if (alpha == AlphaKind.Opaque) AlphaKind.Opaque else AlphaKind.Premultiplied
+    private fun imageKind(alphaKind: AlphaKind) = if (alphaKind == AlphaKind.Opaque) AlphaKind.Opaque else AlphaKind.Premultiplied
 
     @Test
     fun patternSurvivesARoundTripForEveryLayoutAndAlphaKind() {
         var largest = 0
-        for ((layout, alpha) in pairs()) {
-            val back = TestPattern.create(layout, alpha).toImageBitmap().toPixelBuffer()
-            val expected = TestPattern.create(layout, alpha).converted(layout, imageKind(alpha))
+        for ((layout, alphaKind) in pairs()) {
+            val back = TestPattern.create(layout, alphaKind).toImageBitmap().toPixelBuffer()
+            val expected = TestPattern.create(layout, alphaKind).converted(layout, imageKind(alphaKind))
             largest = maxOf(largest, largestDifference(expected, back))
             assertSamePixels(expected, back, tolerance = 0)
         }
@@ -34,26 +34,26 @@ class ImageBitmapsTest {
 
     @Test
     fun sizeAndAlphaFollowTheBuffer() {
-        for ((layout, alpha) in pairs()) {
-            val image = TestPattern.create(layout, alpha).toImageBitmap()
-            assertEquals(TestPattern.WIDTH, image.width, "$layout $alpha")
-            assertEquals(TestPattern.HEIGHT, image.height, "$layout $alpha")
-            assertEquals(alpha != AlphaKind.Opaque, image.hasAlpha, "$layout $alpha")
+        for ((layout, alphaKind) in pairs()) {
+            val image = TestPattern.create(layout, alphaKind).toImageBitmap()
+            assertEquals(TestPattern.WIDTH, image.width, "$layout $alphaKind")
+            assertEquals(TestPattern.HEIGHT, image.height, "$layout $alphaKind")
+            assertEquals(alphaKind != AlphaKind.Opaque, image.hasAlpha, "$layout $alphaKind")
         }
     }
 
     @Test
     fun composeReadsTheRightChannelsAndAlpha() {
         var largest = 0
-        for ((layout, alpha) in pairs()) {
-            val image = TestPattern.create(layout, alpha).toImageBitmap()
+        for ((layout, alphaKind) in pairs()) {
+            val image = TestPattern.create(layout, alphaKind).toImageBitmap()
             val ints = IntArray(image.width * image.height)
             // Compose gives straight ARGB ints.
             image.readPixels(ints)
-            val readKind = if (alpha == AlphaKind.Opaque) AlphaKind.Opaque else AlphaKind.Straight
-            val kind = imageKind(alpha)
+            val readKind = if (alphaKind == AlphaKind.Opaque) AlphaKind.Opaque else AlphaKind.Straight
+            val kind = imageKind(alphaKind)
             val actual = PixelBuffer.ofInts(ints, image.width, image.height, readKind).converted(PixelLayout.ArgbInt, kind)
-            val expected = TestPattern.create(layout, alpha).converted(PixelLayout.ArgbInt, kind)
+            val expected = TestPattern.create(layout, alphaKind).converted(PixelLayout.ArgbInt, kind)
             largest = maxOf(largest, largestDifference(expected, actual))
             assertSamePixels(expected, actual, tolerance = 1)
         }
@@ -67,9 +67,9 @@ class ImageBitmapsTest {
  */
 internal fun largestDifference(expected: PixelBuffer, actual: PixelBuffer): Int {
     // Ints with no row padding, in each buffer's own alpha kind, so the stored values stay as they are.
-    val e = expected.converted(PixelLayout.ArgbInt, expected.alpha).copyTight()
-    val a = actual.converted(PixelLayout.ArgbInt, actual.alpha).copyTight()
-    val firstShift = if (expected.alpha == AlphaKind.Opaque) 16 else 24
+    val e = expected.converted(PixelLayout.ArgbInt, expected.alphaKind).copyTight()
+    val a = actual.converted(PixelLayout.ArgbInt, actual.alphaKind).copyTight()
+    val firstShift = if (expected.alphaKind == AlphaKind.Opaque) 16 else 24
     var largest = 0
     for (i in e.indices) for (shift in firstShift downTo 0 step 8) {
         largest = maxOf(largest, abs(((e[i] ushr shift) and 0xFF) - ((a[i] ushr shift) and 0xFF)))

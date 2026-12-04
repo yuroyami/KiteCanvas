@@ -25,9 +25,9 @@ class AssertSamePixelsTest {
 
     @Test
     fun equalBuffersPass() {
-        for (alpha in AlphaKind.entries) {
-            val reference = TestPattern.create(PixelLayout.ArgbInt, alpha)
-            for (layout in PixelLayout.entries) assertSamePixels(reference, TestPattern.create(layout, alpha))
+        for (alphaKind in AlphaKind.entries) {
+            val reference = TestPattern.create(PixelLayout.ArgbInt, alphaKind)
+            for (layout in PixelLayout.entries) assertSamePixels(reference, TestPattern.create(layout, alphaKind))
         }
     }
 

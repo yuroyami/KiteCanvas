@@ -24,25 +24,25 @@ import kotlin.test.assertTrue
 
 class SkiaBitmapsTest {
 
-    private fun bitmapKind(alpha: AlphaKind) = if (alpha == AlphaKind.Opaque) AlphaKind.Opaque else AlphaKind.Premultiplied
+    private fun bitmapKind(alphaKind: AlphaKind) = if (alphaKind == AlphaKind.Opaque) AlphaKind.Opaque else AlphaKind.Premultiplied
 
     @Test
     fun patternSurvivesARoundTripForEveryLayoutAndAlphaKind() {
-        for (layout in PixelLayout.entries) for (alpha in AlphaKind.entries) {
-            val back = TestPattern.create(layout, alpha).toSkiaBitmap().toPixelBuffer()
-            val expected = TestPattern.create(layout, alpha).converted(layout, bitmapKind(alpha))
+        for (layout in PixelLayout.entries) for (alphaKind in AlphaKind.entries) {
+            val back = TestPattern.create(layout, alphaKind).toSkiaBitmap().toPixelBuffer()
+            val expected = TestPattern.create(layout, alphaKind).converted(layout, bitmapKind(alphaKind))
             assertSamePixels(expected, back, tolerance = 0)
         }
     }
 
     @Test
     fun alphaTypeFollowsTheAlphaKindAndTheBitmapIsImmutable() {
-        for (layout in PixelLayout.entries) for (alpha in AlphaKind.entries) {
-            val bitmap = TestPattern.create(layout, alpha).toSkiaBitmap()
-            val expected = if (alpha == AlphaKind.Opaque) ColorAlphaType.OPAQUE else ColorAlphaType.PREMUL
-            assertEquals(expected, bitmap.imageInfo.colorInfo.alphaType, "$layout, $alpha")
-            assertEquals(ColorType.N32, bitmap.imageInfo.colorInfo.colorType, "$layout, $alpha")
-            assertTrue(bitmap.isImmutable, "$layout, $alpha")
+        for (layout in PixelLayout.entries) for (alphaKind in AlphaKind.entries) {
+            val bitmap = TestPattern.create(layout, alphaKind).toSkiaBitmap()
+            val expected = if (alphaKind == AlphaKind.Opaque) ColorAlphaType.OPAQUE else ColorAlphaType.PREMUL
+            assertEquals(expected, bitmap.imageInfo.colorInfo.alphaType, "$layout, $alphaKind")
+            assertEquals(ColorType.N32, bitmap.imageInfo.colorInfo.colorType, "$layout, $alphaKind")
+            assertTrue(bitmap.isImmutable, "$layout, $alphaKind")
         }
     }
 
@@ -76,10 +76,10 @@ class SkiaBitmapsTest {
 
     @Test
     fun rowStrideLargerThanTheRowGivesTheRightPixels() {
-        for (layout in PixelLayout.entries) for (alpha in AlphaKind.entries) {
-            val pattern = TestPattern.create(layout, alpha)
+        for (layout in PixelLayout.entries) for (alphaKind in AlphaKind.entries) {
+            val pattern = TestPattern.create(layout, alphaKind)
             val padded = padded(pattern, extra = 3)
-            assertSamePixels(pattern.converted(layout, bitmapKind(alpha)), padded.toSkiaBitmap().toPixelBuffer())
+            assertSamePixels(pattern.converted(layout, bitmapKind(alphaKind)), padded.toSkiaBitmap().toPixelBuffer())
         }
     }
 
@@ -91,12 +91,12 @@ class SkiaBitmapsTest {
             val stride = w + extra
             val array = IntArray(stride * h) { 0x7F123456 }
             for (y in 0..<h) buffer.ints.copyInto(array, y * stride, y * w, y * w + w)
-            PixelBuffer.ofInts(array, w, h, buffer.alpha, rowStride = stride)
+            PixelBuffer.ofInts(array, w, h, buffer.alphaKind, rowStride = stride)
         } else {
             val stride = w * 4 + extra * 4
             val array = ByteArray(stride * h) { 0x5A }
             for (y in 0..<h) buffer.bytes.copyInto(array, y * stride, y * w * 4, y * w * 4 + w * 4)
-            PixelBuffer.ofBytes(array, w, h, buffer.layout, buffer.alpha, rowStride = stride)
+            PixelBuffer.ofBytes(array, w, h, buffer.layout, buffer.alphaKind, rowStride = stride)
         }
     }
 
@@ -104,8 +104,8 @@ class SkiaBitmapsTest {
     fun patternDrawsOverACheckerboardLikeSourceOver() {
         val w = TestPattern.WIDTH
         val h = TestPattern.HEIGHT
-        for (layout in PixelLayout.entries) for (alpha in AlphaKind.entries) {
-            val pattern = TestPattern.create(layout, alpha)
+        for (layout in PixelLayout.entries) for (alphaKind in AlphaKind.entries) {
+            val pattern = TestPattern.create(layout, alphaKind)
             val backdrop = checkerboard(w, h)
             val surface = Surface.makeRasterN32Premul(w, h)
             surface.canvas.drawImage(backdrop.toSkiaImage(), 0f, 0f)

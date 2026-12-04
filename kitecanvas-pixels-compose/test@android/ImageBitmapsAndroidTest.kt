@@ -25,16 +25,16 @@ class ImageBitmapsAndroidTest {
     private fun pairs(): List<Pair<PixelLayout, AlphaKind>> =
         PixelLayout.entries.flatMap { layout -> AlphaKind.entries.map { layout to it } }
 
-    private fun imageKind(alpha: AlphaKind) = if (alpha == AlphaKind.Opaque) AlphaKind.Opaque else AlphaKind.Premultiplied
+    private fun imageKind(alphaKind: AlphaKind) = if (alphaKind == AlphaKind.Opaque) AlphaKind.Opaque else AlphaKind.Premultiplied
 
     @Test
     fun patternSurvivesARoundTripForEveryLayoutAndAlphaKind() {
         var largest = 0
-        for ((layout, alpha) in pairs()) {
-            val back = TestPattern.create(layout, alpha).toImageBitmap().toPixelBuffer()
-            val kind = imageKind(alpha)
+        for ((layout, alphaKind) in pairs()) {
+            val back = TestPattern.create(layout, alphaKind).toImageBitmap().toPixelBuffer()
+            val kind = imageKind(alphaKind)
             // The result is straight ARGB ints, so both sides are compared in the stored form of the bitmap.
-            val expected = TestPattern.create(layout, alpha).converted(PixelLayout.ArgbInt, kind)
+            val expected = TestPattern.create(layout, alphaKind).converted(PixelLayout.ArgbInt, kind)
             val actual = back.converted(PixelLayout.ArgbInt, kind)
             largest = maxOf(largest, largestDifference(expected, actual))
             assertSamePixels(expected, actual, tolerance = 0)
@@ -44,26 +44,26 @@ class ImageBitmapsAndroidTest {
 
     @Test
     fun sizeAndAlphaFollowTheBuffer() {
-        for ((layout, alpha) in pairs()) {
-            val image = TestPattern.create(layout, alpha).toImageBitmap()
-            assertEquals(TestPattern.WIDTH, image.width, "$layout $alpha")
-            assertEquals(TestPattern.HEIGHT, image.height, "$layout $alpha")
-            assertEquals(alpha != AlphaKind.Opaque, image.hasAlpha, "$layout $alpha")
+        for ((layout, alphaKind) in pairs()) {
+            val image = TestPattern.create(layout, alphaKind).toImageBitmap()
+            assertEquals(TestPattern.WIDTH, image.width, "$layout $alphaKind")
+            assertEquals(TestPattern.HEIGHT, image.height, "$layout $alphaKind")
+            assertEquals(alphaKind != AlphaKind.Opaque, image.hasAlpha, "$layout $alphaKind")
         }
     }
 
     @Test
     fun composeReadsTheRightChannelsAndAlpha() {
         var largest = 0
-        for ((layout, alpha) in pairs()) {
-            val image = TestPattern.create(layout, alpha).toImageBitmap()
+        for ((layout, alphaKind) in pairs()) {
+            val image = TestPattern.create(layout, alphaKind).toImageBitmap()
             val ints = IntArray(image.width * image.height)
             // Compose gives straight ARGB ints.
             image.readPixels(ints)
-            val readKind = if (alpha == AlphaKind.Opaque) AlphaKind.Opaque else AlphaKind.Straight
-            val kind = imageKind(alpha)
+            val readKind = if (alphaKind == AlphaKind.Opaque) AlphaKind.Opaque else AlphaKind.Straight
+            val kind = imageKind(alphaKind)
             val actual = PixelBuffer.ofInts(ints, image.width, image.height, readKind).converted(PixelLayout.ArgbInt, kind)
-            val expected = TestPattern.create(layout, alpha).converted(PixelLayout.ArgbInt, kind)
+            val expected = TestPattern.create(layout, alphaKind).converted(PixelLayout.ArgbInt, kind)
             largest = maxOf(largest, largestDifference(expected, actual))
             assertSamePixels(expected, actual, tolerance = 1)
         }
@@ -74,7 +74,7 @@ class ImageBitmapsAndroidTest {
     private fun largestDifference(expected: PixelBuffer, actual: PixelBuffer): Int {
         val e = expected.ints
         val a = actual.ints
-        val firstShift = if (expected.alpha == AlphaKind.Opaque) 16 else 24
+        val firstShift = if (expected.alphaKind == AlphaKind.Opaque) 16 else 24
         var largest = 0
         for (i in 0..<expected.width * expected.height) for (shift in firstShift downTo 0 step 8) {
             largest = maxOf(largest, abs(((e[i] ushr shift) and 0xFF) - ((a[i] ushr shift) and 0xFF)))

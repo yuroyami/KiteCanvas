@@ -25,19 +25,19 @@ class BufferedImagesTest {
 
     @Test
     fun patternSurvivesARoundTripForEveryLayoutAndAlphaKind() {
-        for (layout in PixelLayout.entries) for (alpha in AlphaKind.entries) {
-            val back = TestPattern.create(layout, alpha).toBufferedImage().toPixelBuffer()
-            assertSamePixels(TestPattern.create(layout, alpha), back, tolerance = 0)
+        for (layout in PixelLayout.entries) for (alphaKind in AlphaKind.entries) {
+            val back = TestPattern.create(layout, alphaKind).toBufferedImage().toPixelBuffer()
+            assertSamePixels(TestPattern.create(layout, alphaKind), back, tolerance = 0)
         }
     }
 
     @Test
     fun intBufferIsWrappedWithNoCopy() {
-        for (alpha in AlphaKind.entries) {
-            val buffer = TestPattern.create(PixelLayout.ArgbInt, alpha)
+        for (alphaKind in AlphaKind.entries) {
+            val buffer = TestPattern.create(PixelLayout.ArgbInt, alphaKind)
             val image = buffer.toBufferedImage()
-            assertSame(buffer.ints, image.intArray(), "$alpha")
-            assertEquals(imageTypes.getValue(alpha), image.type, "$alpha")
+            assertSame(buffer.ints, image.intArray(), "$alphaKind")
+            assertEquals(imageTypes.getValue(alphaKind), image.type, "$alphaKind")
         }
     }
 
@@ -62,8 +62,8 @@ class BufferedImagesTest {
     @Test
     fun premultipliedPatternDrawsOverACheckerboardLikeSourceOver() = drawsLikeSourceOver(AlphaKind.Premultiplied)
 
-    private fun drawsLikeSourceOver(alpha: AlphaKind) {
-        val pattern = TestPattern.create(PixelLayout.ArgbInt, alpha)
+    private fun drawsLikeSourceOver(alphaKind: AlphaKind) {
+        val pattern = TestPattern.create(PixelLayout.ArgbInt, alphaKind)
         val expected = sourceOver(pattern, checkerboard(TestPattern.WIDTH, TestPattern.HEIGHT))
         val target = checkerboard(TestPattern.WIDTH, TestPattern.HEIGHT).toBufferedImage()
         val g = target.createGraphics()
@@ -81,7 +81,7 @@ class BufferedImagesTest {
         val image = BufferedImage(TestPattern.WIDTH, TestPattern.HEIGHT, BufferedImage.TYPE_3BYTE_BGR)
         fill(image, expected)
         val buffer = image.toPixelBuffer()
-        assertEquals(AlphaKind.Opaque, buffer.alpha)
+        assertEquals(AlphaKind.Opaque, buffer.alphaKind)
         assertSamePixels(expected, buffer, tolerance = 0)
     }
 
@@ -91,7 +91,7 @@ class BufferedImagesTest {
         val image = BufferedImage(TestPattern.WIDTH, TestPattern.HEIGHT, BufferedImage.TYPE_4BYTE_ABGR)
         fill(image, expected)
         val buffer = image.toPixelBuffer()
-        assertEquals(AlphaKind.Straight, buffer.alpha)
+        assertEquals(AlphaKind.Straight, buffer.alphaKind)
         assertSamePixels(expected, buffer, tolerance = 0)
     }
 
@@ -106,7 +106,7 @@ class BufferedImagesTest {
         val buffer = parent.getSubimage(2, 1, 3, 2).toPixelBuffer()
         assertEquals(3, buffer.width)
         assertEquals(2, buffer.height)
-        assertEquals(AlphaKind.Straight, buffer.alpha)
+        assertEquals(AlphaKind.Straight, buffer.alphaKind)
         assertNotSame(parent.intArray(), buffer.ints)
         for (y in 0..<2) for (x in 0..<3) {
             assertEquals(pattern.argbAt(x + 2, y + 1), buffer.argbAt(x, y), "pixel ($x, $y)")
@@ -115,11 +115,11 @@ class BufferedImagesTest {
 
     @Test
     fun intImageIsWrappedWithNoCopy() {
-        for ((alpha, type) in imageTypes) {
+        for ((alphaKind, type) in imageTypes) {
             val image = BufferedImage(4, 3, type)
             val buffer = image.toPixelBuffer()
-            assertSame(image.intArray(), buffer.ints, "$alpha")
-            assertEquals(alpha, buffer.alpha)
+            assertSame(image.intArray(), buffer.ints, "$alphaKind")
+            assertEquals(alphaKind, buffer.alphaKind)
             assertEquals(4, buffer.rowStride)
         }
     }

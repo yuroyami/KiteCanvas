@@ -27,15 +27,15 @@ public object TestPattern {
     private val edgeAlphas = intArrayOf(0, 1, 127, 128, 254, 255)
 
     /**
-     * Returns the pattern in [layout] with [alpha]. A new buffer on each call.
+     * Returns the pattern in [layout] with [alphaKind]. A new buffer on each call.
      *
      * The master pattern is straight ARGB. A premultiplied buffer holds the master multiplied by alpha,
      * and an opaque buffer holds the master colours with alpha 255.
      */
-    public fun create(layout: PixelLayout, alpha: AlphaKind): PixelBuffer {
+    public fun create(layout: PixelLayout, alphaKind: AlphaKind): PixelBuffer {
         val master = IntArray(WIDTH * HEIGHT) { masterArgb(it) }
         // The master array is new on each call, so `converted` returning it is still a new array.
-        return PixelBuffer.ofInts(master, WIDTH, HEIGHT, AlphaKind.Straight).converted(layout, alpha)
+        return PixelBuffer.ofInts(master, WIDTH, HEIGHT, AlphaKind.Straight).converted(layout, alphaKind)
     }
 
     /** The straight `0xAARRGGBB` value of pixel number [i], counted row by row from the top left. */

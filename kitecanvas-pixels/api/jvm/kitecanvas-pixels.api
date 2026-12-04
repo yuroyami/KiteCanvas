@@ -20,7 +20,7 @@ public final class io/github/yuroyami/kitecanvas/pixels/ConvertKt {
 public final class io/github/yuroyami/kitecanvas/pixels/PixelBuffer {
 	public static final field Companion Lio/github/yuroyami/kitecanvas/pixels/PixelBuffer$Companion;
 	public final fun argbAt (II)I
-	public final fun getAlpha ()Lio/github/yuroyami/kitecanvas/pixels/AlphaKind;
+	public final fun getAlphaKind ()Lio/github/yuroyami/kitecanvas/pixels/AlphaKind;
 	public final fun getBytes ()[B
 	public final fun getHeight ()I
 	public final fun getInts ()[I

@@ -26,7 +26,7 @@ public class LiveImage(
     public val width: Int,
     /** The height in pixels. */
     public val height: Int,
-    alpha: AlphaKind,
+    alphaKind: AlphaKind,
 ) {
     private val platform: LiveImagePlatform
 
@@ -40,7 +40,7 @@ public class LiveImage(
     init {
         require(width > 0 && height > 0) { "A LiveImage cannot be ${width}x$height" }
         require(width.toLong() * height * 4 <= Int.MAX_VALUE) { "A ${width}x$height frame does not fit in one ByteArray" }
-        platform = LiveImagePlatform(width, height, opaque = alpha == AlphaKind.Opaque)
+        platform = LiveImagePlatform(width, height, opaque = alphaKind == AlphaKind.Opaque)
         scratch = platform.newStagingBuffer()
         pending = platform.newStagingBuffer()
     }

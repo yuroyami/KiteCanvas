@@ -30,12 +30,12 @@ class LiveImageTest {
     private fun pairs(): List<Pair<PixelLayout, AlphaKind>> =
         PixelLayout.entries.flatMap { layout -> AlphaKind.entries.map { layout to it } }
 
-    private fun imageKind(alpha: AlphaKind) = if (alpha == AlphaKind.Opaque) AlphaKind.Opaque else AlphaKind.Premultiplied
+    private fun imageKind(alphaKind: AlphaKind) = if (alphaKind == AlphaKind.Opaque) AlphaKind.Opaque else AlphaKind.Premultiplied
 
     /** The test pattern with each colour channel inverted, so every pixel differs from the pattern. */
-    private fun secondFrame(layout: PixelLayout, alpha: AlphaKind): PixelBuffer {
+    private fun secondFrame(layout: PixelLayout, alphaKind: AlphaKind): PixelBuffer {
         val master = TestPattern.create(PixelLayout.ArgbInt, AlphaKind.Straight).ints.map { it xor 0x00FFFFFF }.toIntArray()
-        return PixelBuffer.ofInts(master, TestPattern.WIDTH, TestPattern.HEIGHT, AlphaKind.Straight).converted(layout, alpha)
+        return PixelBuffer.ofInts(master, TestPattern.WIDTH, TestPattern.HEIGHT, AlphaKind.Straight).converted(layout, alphaKind)
     }
 
     private fun solid(size: Int, argb: Int): PixelBuffer =
@@ -44,29 +44,29 @@ class LiveImageTest {
     @Test
     fun everyWriteShowsForEveryLayoutAndAlphaKind() {
         var largest = 0
-        for ((layout, alpha) in pairs()) {
-            val live = LiveImage(TestPattern.WIDTH, TestPattern.HEIGHT, alpha)
-            for (frame in listOf(TestPattern.create(layout, alpha), secondFrame(layout, alpha))) {
+        for ((layout, alphaKind) in pairs()) {
+            val live = LiveImage(TestPattern.WIDTH, TestPattern.HEIGHT, alphaKind)
+            for (frame in listOf(TestPattern.create(layout, alphaKind), secondFrame(layout, alphaKind))) {
                 live.write(frame)
                 val back = live.bitmap.toPixelBuffer()
-                val expected = frame.converted(layout, imageKind(alpha))
+                val expected = frame.converted(layout, imageKind(alphaKind))
                 largest = maxOf(largest, largestDifference(expected, back))
                 assertSamePixels(expected, back, tolerance = 0)
             }
-            assertEquals(alpha != AlphaKind.Opaque, live.bitmap.hasAlpha, "$layout $alpha")
+            assertEquals(alphaKind != AlphaKind.Opaque, live.bitmap.hasAlpha, "$layout $alphaKind")
         }
         println("JVM LiveImage: largest difference $largest")
     }
 
     @Test
     fun bitmapStaysTheSameAndVersionCountsWrites() {
-        for (alpha in AlphaKind.entries) {
-            val live = LiveImage(4, 3, alpha)
+        for (alphaKind in AlphaKind.entries) {
+            val live = LiveImage(4, 3, alphaKind)
             val first = live.bitmap
             assertEquals(0, live.version)
             val before = first.toPixelBuffer()
-            val empty = if (alpha == AlphaKind.Opaque) 0xFF000000.toInt() else 0
-            for (y in 0..<3) for (x in 0..<4) assertEquals(empty, before.argbAt(x, y), "$alpha ($x, $y)")
+            val empty = if (alphaKind == AlphaKind.Opaque) 0xFF000000.toInt() else 0
+            for (y in 0..<3) for (x in 0..<4) assertEquals(empty, before.argbAt(x, y), "$alphaKind ($x, $y)")
             for (n in 1..3) {
                 live.write(PixelBuffer.ofInts(IntArray(12) { 0x80FF0000.toInt() }, 4, 3, AlphaKind.Straight))
                 assertEquals(n, live.version)

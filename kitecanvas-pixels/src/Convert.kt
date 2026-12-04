@@ -3,21 +3,21 @@
 package io.github.yuroyami.kitecanvas.pixels
 
 /**
- * Returns the pixels of this buffer in [layout] with [alpha].
+ * Returns the pixels of this buffer in [layout] with [alphaKind].
  *
  * When the layout and the alpha kind already match, it returns this buffer and allocates nothing.
  * Otherwise it allocates one new array with no row padding and fills it with [convertInto].
  * Throws [IllegalArgumentException] when the new array would hold more than `Int.MAX_VALUE` elements.
  */
-public fun PixelBuffer.converted(layout: PixelLayout, alpha: AlphaKind): PixelBuffer {
-    if (layout == this.layout && alpha == this.alpha) return this
+public fun PixelBuffer.converted(layout: PixelLayout, alphaKind: AlphaKind): PixelBuffer {
+    if (layout == this.layout && alphaKind == this.alphaKind) return this
     val pixels = width.toLong() * height
     val target = if (layout == PixelLayout.ArgbInt) {
         require(pixels <= Int.MAX_VALUE) { "A ${width}x$height buffer does not fit in one IntArray" }
-        PixelBuffer.ofInts(IntArray(pixels.toInt()), width, height, alpha)
+        PixelBuffer.ofInts(IntArray(pixels.toInt()), width, height, alphaKind)
     } else {
         require(pixels * 4 <= Int.MAX_VALUE) { "A ${width}x$height buffer does not fit in one ByteArray" }
-        PixelBuffer.ofBytes(ByteArray((pixels * 4).toInt()), width, height, layout, alpha)
+        PixelBuffer.ofBytes(ByteArray((pixels * 4).toInt()), width, height, layout, alphaKind)
     }
     convertInto(target)
     return target
@@ -72,7 +72,7 @@ private fun PixelBuffer.convertRows(target: PixelBuffer, firstRow: Int, rows: In
     val dstInts = if (target.layout == PixelLayout.ArgbInt) target.ints else null
     val dstBytes = if (target.layout == PixelLayout.ArgbInt) null else target.bytes
 
-    val op = alphaOp(alpha, target.alpha)
+    val op = alphaOp(alphaKind, target.alphaKind)
     val srcLayout = layout
     val dstLayout = target.layout
     val srcStep = if (srcLayout == PixelLayout.ArgbInt) 1 else 4

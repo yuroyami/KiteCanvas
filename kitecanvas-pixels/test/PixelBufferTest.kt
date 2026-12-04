@@ -150,6 +150,6 @@ class PixelBufferTest {
         assertEquals("PixelBuffer(7x5, RgbaBytes, Premultiplied)", buffer.toString())
     }
 
-    private fun bytesBuffer(bytes: ByteArray, layout: PixelLayout, alpha: AlphaKind): PixelBuffer =
-        PixelBuffer.ofBytes(bytes, 1, 1, layout, alpha)
+    private fun bytesBuffer(bytes: ByteArray, layout: PixelLayout, alphaKind: AlphaKind): PixelBuffer =
+        PixelBuffer.ofBytes(bytes, 1, 1, layout, alphaKind)
 }

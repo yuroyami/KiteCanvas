@@ -26,10 +26,10 @@ import org.jetbrains.skia.ImageInfo
 public fun PixelBuffer.toSkiaBitmap(): Bitmap {
     require(width > 0 && height > 0) { "A Skia bitmap cannot be ${width}x$height" }
     val n32Layout = if (ColorType.N32 == ColorType.BGRA_8888) PixelLayout.BgraBytes else PixelLayout.RgbaBytes
-    val opaque = alpha == AlphaKind.Opaque
+    val opaque = alphaKind == AlphaKind.Opaque
     val info = ImageInfo(width, height, ColorType.N32, if (opaque) ColorAlphaType.OPAQUE else ColorAlphaType.PREMUL)
     val bitmap = Bitmap()
-    val installed = if (layout == n32Layout && alpha == AlphaKind.Premultiplied) {
+    val installed = if (layout == n32Layout && alphaKind == AlphaKind.Premultiplied) {
         // The buffer already holds what Skia needs, so Skia copies it as it is.
         bitmap.installPixels(info, bytes, rowStride)
     } else {
@@ -110,7 +110,7 @@ private fun PixelBuffer.fillN32(out: ByteArray, bgra: Boolean) {
     for (run in 0..<runs) {
         val from = run * rowStride
         val at = run * width * 4
-        when (alpha) {
+        when (alphaKind) {
             AlphaKind.Straight -> premultiplyRun(src, from, from + runLength, out, at, bgra)
             AlphaKind.Premultiplied -> copyRun(src, from, from + runLength, out, at, bgra, opaque = false)
             AlphaKind.Opaque -> copyRun(src, from, from + runLength, out, at, bgra, opaque = true)

@@ -49,16 +49,16 @@ public fun PixelBuffer.toAndroidBitmap(reuse: Bitmap? = null): Bitmap {
         reuse.height == height &&
         reuse.config == Bitmap.Config.ARGB_8888
     val bitmap = if (fits) reuse else Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
-    val opaque = alpha == AlphaKind.Opaque
+    val opaque = alphaKind == AlphaKind.Opaque
     bitmap.isPremultiplied = true
     bitmap.setHasAlpha(!opaque)
 
     when {
         // Android premultiplies inside setPixels.
-        layout == PixelLayout.ArgbInt && alpha == AlphaKind.Straight ->
+        layout == PixelLayout.ArgbInt && alphaKind == AlphaKind.Straight ->
             bitmap.setPixels(ints, 0, rowStride, 0, 0, width, height)
         // The stored form of an ARGB_8888 bitmap, so the bytes go in as they are.
-        layout != PixelLayout.ArgbInt && layout == storedLayout && alpha == AlphaKind.Premultiplied &&
+        layout != PixelLayout.ArgbInt && layout == storedLayout && alphaKind == AlphaKind.Premultiplied &&
             rowStride == width * 4 ->
             bitmap.copyPixelsFromBuffer(ByteBuffer.wrap(bytes, 0, width * height * 4))
         else -> writeInBands(bitmap, opaque)

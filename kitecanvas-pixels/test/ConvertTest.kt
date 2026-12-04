@@ -36,7 +36,7 @@ class ConvertTest {
                 source.convertInto(actual)
                 val name = "$srcLayout $srcAlpha to $dstLayout $dstAlpha"
                 assertEquals(dstLayout, actual.layout, name)
-                assertEquals(dstAlpha, actual.alpha, name)
+                assertEquals(dstAlpha, actual.alphaKind, name)
                 if (dstLayout == PixelLayout.ArgbInt) {
                     assertContentEquals(expected.ints, actual.ints, name)
                 } else {
@@ -102,12 +102,12 @@ class ConvertTest {
 
     @Test
     fun inPlaceEqualsTheCopyingPath() {
-        for (alpha in listOf(AlphaKind.Straight, AlphaKind.Premultiplied)) {
+        for (alphaKind in listOf(AlphaKind.Straight, AlphaKind.Premultiplied)) {
             val source = encode(pattern, PixelLayout.RgbaBytes, AlphaKind.Straight)
-            val copied = source.converted(PixelLayout.BgraBytes, alpha)
-            val inPlace = PixelBuffer.ofBytes(source.bytes, width, height, PixelLayout.BgraBytes, alpha)
+            val copied = source.converted(PixelLayout.BgraBytes, alphaKind)
+            val inPlace = PixelBuffer.ofBytes(source.bytes, width, height, PixelLayout.BgraBytes, alphaKind)
             source.convertInto(inPlace)
-            assertContentEquals(copied.bytes, inPlace.bytes, "to $alpha")
+            assertContentEquals(copied.bytes, inPlace.bytes, "to $alphaKind")
         }
     }
 
@@ -205,10 +205,10 @@ class ConvertTest {
     private fun slowUnpremultiply(c: Int, a: Int): Int = if (a == 0) 0 else minOf(floor(c * 255.0 / a + 0.5).toInt(), 255)
 
     /** Writes stored (a, r, g, b) pixels into a new buffer with no padding. */
-    private fun encode(pixels: List<IntArray>, layout: PixelLayout, alpha: AlphaKind): PixelBuffer {
+    private fun encode(pixels: List<IntArray>, layout: PixelLayout, alphaKind: AlphaKind): PixelBuffer {
         if (layout == PixelLayout.ArgbInt) {
             val ints = IntArray(pixels.size) { val (a, r, g, b) = pixels[it].toList(); (a shl 24) or (r shl 16) or (g shl 8) or b }
-            return PixelBuffer.ofInts(ints, width, height, alpha)
+            return PixelBuffer.ofInts(ints, width, height, alphaKind)
         }
         val bytes = ByteArray(pixels.size * 4)
         for ((n, p) in pixels.withIndex()) {
@@ -216,6 +216,6 @@ class ConvertTest {
             val order = if (layout == PixelLayout.RgbaBytes) listOf(r, g, b, a) else listOf(b, g, r, a)
             for (k in 0..3) bytes[n * 4 + k] = order[k].toByte()
         }
-        return PixelBuffer.ofBytes(bytes, width, height, layout, alpha)
+        return PixelBuffer.ofBytes(bytes, width, height, layout, alphaKind)
     }
 }

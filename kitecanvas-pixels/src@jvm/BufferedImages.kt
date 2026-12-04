@@ -29,14 +29,14 @@ private const val ALPHA_MASK: Int = -0x1000000
  */
 public fun PixelBuffer.toBufferedImage(): BufferedImage {
     require(width > 0 && height > 0) { "A BufferedImage cannot be ${width}x$height" }
-    val source = if (layout == PixelLayout.ArgbInt) this else converted(PixelLayout.ArgbInt, alpha)
+    val source = if (layout == PixelLayout.ArgbInt) this else converted(PixelLayout.ArgbInt, alphaKind)
     val array = source.ints
-    val masks = if (alpha == AlphaKind.Opaque) {
+    val masks = if (alphaKind == AlphaKind.Opaque) {
         intArrayOf(RED_MASK, GREEN_MASK, BLUE_MASK)
     } else {
         intArrayOf(RED_MASK, GREEN_MASK, BLUE_MASK, ALPHA_MASK)
     }
-    val colorModel = when (alpha) {
+    val colorModel = when (alphaKind) {
         AlphaKind.Opaque -> DirectColorModel(24, RED_MASK, GREEN_MASK, BLUE_MASK, 0)
         else -> DirectColorModel(
             ColorSpace.getInstance(ColorSpace.CS_sRGB),
@@ -45,7 +45,7 @@ public fun PixelBuffer.toBufferedImage(): BufferedImage {
             GREEN_MASK,
             BLUE_MASK,
             ALPHA_MASK,
-            alpha == AlphaKind.Premultiplied,
+            alphaKind == AlphaKind.Premultiplied,
             DataBuffer.TYPE_INT,
         )
     }
@@ -57,7 +57,7 @@ public fun PixelBuffer.toBufferedImage(): BufferedImage {
         masks,
         Point(0, 0),
     )
-    return BufferedImage(colorModel, raster, alpha == AlphaKind.Premultiplied, null)
+    return BufferedImage(colorModel, raster, alphaKind == AlphaKind.Premultiplied, null)
 }
 
 /**

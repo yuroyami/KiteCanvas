@@ -31,16 +31,16 @@ public fun sourceOver(top: PixelBuffer, bottom: PixelBuffer): PixelBuffer {
         val c = IntArray(4) { k -> minOf(t[k] + roundedDiv255(b[k] * keep), 255) }
         out[y * width + x] = pack(c[0], c[1], c[2], c[3])
     }
-    val kind = if (bottom.alpha == AlphaKind.Opaque) AlphaKind.Opaque else AlphaKind.Premultiplied
+    val kind = if (bottom.alphaKind == AlphaKind.Opaque) AlphaKind.Opaque else AlphaKind.Premultiplied
     return PixelBuffer.ofInts(out, width, height, kind)
 }
 
 /** Returns alpha, red, green and blue of the pixel at [x], [y] as premultiplied values. */
 private fun PixelBuffer.premultipliedChannels(x: Int, y: Int): IntArray {
     val p = storedArgb(x, y)
-    val a = if (alpha == AlphaKind.Opaque) 255 else p ushr 24
+    val a = if (alphaKind == AlphaKind.Opaque) 255 else p ushr 24
     val rgb = intArrayOf((p shr 16) and 0xFF, (p shr 8) and 0xFF, p and 0xFF)
-    val colour = if (alpha == AlphaKind.Straight) IntArray(3) { roundedDiv255(rgb[it] * a) } else rgb
+    val colour = if (alphaKind == AlphaKind.Straight) IntArray(3) { roundedDiv255(rgb[it] * a) } else rgb
     return intArrayOf(a, colour[0], colour[1], colour[2])
 }
 

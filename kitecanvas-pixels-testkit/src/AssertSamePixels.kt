@@ -22,10 +22,10 @@ public fun assertSamePixels(expected: PixelBuffer, actual: PixelBuffer, toleranc
             "size: expected ${expected.width}x${expected.height}, actual ${actual.width}x${actual.height}",
         )
     }
-    if (expected.alpha != actual.alpha) {
-        throw AssertionError("alpha kind: expected ${expected.alpha}, actual ${actual.alpha}")
+    if (expected.alphaKind != actual.alphaKind) {
+        throw AssertionError("alpha kind: expected ${expected.alphaKind}, actual ${actual.alphaKind}")
     }
-    val firstChannel = if (expected.alpha == AlphaKind.Opaque) 1 else 0
+    val firstChannel = if (expected.alphaKind == AlphaKind.Opaque) 1 else 0
     for (y in 0..<expected.height) for (x in 0..<expected.width) {
         val e = expected.storedArgb(x, y)
         val a = actual.storedArgb(x, y)

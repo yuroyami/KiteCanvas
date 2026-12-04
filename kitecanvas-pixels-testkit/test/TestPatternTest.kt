@@ -53,12 +53,12 @@ class TestPatternTest {
 
     @Test
     fun createReturnsANewArrayInEveryLayoutAndAlphaKind() {
-        for (layout in PixelLayout.entries) for (alpha in AlphaKind.entries) {
-            val first = TestPattern.create(layout, alpha)
-            val second = TestPattern.create(layout, alpha)
-            val name = "$layout $alpha"
+        for (layout in PixelLayout.entries) for (alphaKind in AlphaKind.entries) {
+            val first = TestPattern.create(layout, alphaKind)
+            val second = TestPattern.create(layout, alphaKind)
+            val name = "$layout $alphaKind"
             assertEquals(layout, first.layout, name)
-            assertEquals(alpha, first.alpha, name)
+            assertEquals(alphaKind, first.alphaKind, name)
             assertEquals(w, first.width, name)
             assertEquals(h, first.height, name)
             if (layout == PixelLayout.ArgbInt) assertNotSame(first.ints, second.ints, name) else assertNotSame(first.bytes, second.bytes, name)

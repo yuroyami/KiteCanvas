@@ -19,7 +19,7 @@ class SourceOverTest {
     fun anOpaqueTopGivesTheTop() {
         val top = checkerboard(w, h, cell = 1)
         val result = sourceOver(top, TestPattern.create(PixelLayout.RgbaBytes, AlphaKind.Premultiplied))
-        assertEquals(AlphaKind.Premultiplied, result.alpha)
+        assertEquals(AlphaKind.Premultiplied, result.alphaKind)
         assertSamePixels(top.converted(PixelLayout.ArgbInt, AlphaKind.Premultiplied), result)
     }
 
@@ -28,7 +28,7 @@ class SourceOverTest {
         val top = PixelBuffer.ofInts(IntArray(w * h), w, h, AlphaKind.Premultiplied)
         val board = checkerboard(w, h)
         val overBoard = sourceOver(top, board)
-        assertEquals(AlphaKind.Opaque, overBoard.alpha)
+        assertEquals(AlphaKind.Opaque, overBoard.alphaKind)
         assertSamePixels(board, overBoard)
 
         val pattern = TestPattern.create(PixelLayout.BgraBytes, AlphaKind.Premultiplied)
@@ -42,7 +42,7 @@ class SourceOverTest {
         val bottom = PixelBuffer.ofInts(intArrayOf(0xFF0010FF.toInt()), 1, 1, AlphaKind.Opaque)
         // a = 128 + 255 * 127 / 255 = 255, r = 128, g = 16 * 127 / 255 = 7.97, so 8, b = 255 * 127 / 255 = 127.
         val result = sourceOver(top, bottom)
-        assertEquals(AlphaKind.Opaque, result.alpha)
+        assertEquals(AlphaKind.Opaque, result.alphaKind)
         assertEquals(PixelLayout.ArgbInt, result.layout)
         assertEquals(0xFF80087F.toInt(), result.ints[0])
     }

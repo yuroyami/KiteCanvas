@@ -52,30 +52,30 @@ class AndroidBitmapsTest {
     }
 
     /** The pattern as an ARGB_8888 bitmap stores it: premultiplied, or opaque. */
-    private fun expectedStored(alpha: AlphaKind): PixelBuffer {
-        val kind = if (alpha == AlphaKind.Opaque) AlphaKind.Opaque else AlphaKind.Premultiplied
+    private fun expectedStored(alphaKind: AlphaKind): PixelBuffer {
+        val kind = if (alphaKind == AlphaKind.Opaque) AlphaKind.Opaque else AlphaKind.Premultiplied
         return TestPattern.create(PixelLayout.RgbaBytes, kind)
     }
 
     @Test
     fun storedPixelsEqualThePatternForEveryLayoutAndAlphaKind() {
-        for ((layout, alpha) in pairs()) {
-            val bitmap = TestPattern.create(layout, alpha).toAndroidBitmap()
-            assertEquals(Bitmap.Config.ARGB_8888, bitmap.config, "$layout $alpha")
-            assertEquals(alpha != AlphaKind.Opaque, bitmap.hasAlpha(), "$layout $alpha")
-            assertSamePixels(expectedStored(alpha), bitmap.stored(), tolerance = 0)
+        for ((layout, alphaKind) in pairs()) {
+            val bitmap = TestPattern.create(layout, alphaKind).toAndroidBitmap()
+            assertEquals(Bitmap.Config.ARGB_8888, bitmap.config, "$layout $alphaKind")
+            assertEquals(alphaKind != AlphaKind.Opaque, bitmap.hasAlpha(), "$layout $alphaKind")
+            assertSamePixels(expectedStored(alphaKind), bitmap.stored(), tolerance = 0)
         }
     }
 
     @Test
     fun patternSurvivesARoundTripForEveryLayoutAndAlphaKind() {
-        for ((layout, alpha) in pairs()) {
-            val back = TestPattern.create(layout, alpha).toAndroidBitmap().toPixelBuffer()
+        for ((layout, alphaKind) in pairs()) {
+            val back = TestPattern.create(layout, alphaKind).toAndroidBitmap().toPixelBuffer()
             assertEquals(PixelLayout.ArgbInt, back.layout)
-            assertEquals(if (alpha == AlphaKind.Opaque) AlphaKind.Opaque else AlphaKind.Straight, back.alpha)
-            val kind = if (alpha == AlphaKind.Opaque) AlphaKind.Opaque else AlphaKind.Premultiplied
+            assertEquals(if (alphaKind == AlphaKind.Opaque) AlphaKind.Opaque else AlphaKind.Straight, back.alphaKind)
+            val kind = if (alphaKind == AlphaKind.Opaque) AlphaKind.Opaque else AlphaKind.Premultiplied
             assertSamePixels(
-                TestPattern.create(layout, alpha).converted(PixelLayout.ArgbInt, kind),
+                TestPattern.create(layout, alphaKind).converted(PixelLayout.ArgbInt, kind),
                 back.converted(PixelLayout.ArgbInt, kind),
                 tolerance = 0,
             )
@@ -117,9 +117,9 @@ class AndroidBitmapsTest {
 
     @Test
     fun rowStrideLargerThanTheRowGivesTheRightPixels() {
-        for ((layout, alpha) in pairs()) {
-            val bitmap = padded(TestPattern.create(layout, alpha)).toAndroidBitmap()
-            assertSamePixels(expectedStored(alpha), bitmap.stored(), tolerance = 0)
+        for ((layout, alphaKind) in pairs()) {
+            val bitmap = padded(TestPattern.create(layout, alphaKind)).toAndroidBitmap()
+            assertSamePixels(expectedStored(alphaKind), bitmap.stored(), tolerance = 0)
         }
     }
 
@@ -131,12 +131,12 @@ class AndroidBitmapsTest {
             val stride = w + 3
             val ints = IntArray(stride * h) { 0x5A5A5A5A }
             for (y in 0..<h) buffer.ints.copyInto(ints, y * stride, y * w, y * w + w)
-            return PixelBuffer.ofInts(ints, w, h, buffer.alpha, stride)
+            return PixelBuffer.ofInts(ints, w, h, buffer.alphaKind, stride)
         }
         val stride = w * 4 + 5
         val bytes = ByteArray(stride * h) { 0x5A }
         for (y in 0..<h) buffer.bytes.copyInto(bytes, y * stride, y * w * 4, y * w * 4 + w * 4)
-        return PixelBuffer.ofBytes(bytes, w, h, buffer.layout, buffer.alpha, stride)
+        return PixelBuffer.ofBytes(bytes, w, h, buffer.layout, buffer.alphaKind, stride)
     }
 
     @Test
@@ -198,13 +198,13 @@ class AndroidBitmapsTest {
 
     @Test
     fun patternDrawsOverACheckerboardLikeSourceOver() {
-        for ((layout, alpha) in pairs()) {
-            val pattern = TestPattern.create(layout, alpha)
+        for ((layout, alphaKind) in pairs()) {
+            val pattern = TestPattern.create(layout, alphaKind)
             val expected = sourceOver(pattern, checkerboard(TestPattern.WIDTH, TestPattern.HEIGHT))
             val target = checkerboard(TestPattern.WIDTH, TestPattern.HEIGHT).toAndroidBitmap()
             Canvas(target).drawBitmap(pattern.toAndroidBitmap(), 0f, 0f, null)
             val back = target.toPixelBuffer()
-            assertEquals(AlphaKind.Opaque, back.alpha)
+            assertEquals(AlphaKind.Opaque, back.alphaKind)
             assertSamePixels(expected, back, tolerance = 1)
         }
     }

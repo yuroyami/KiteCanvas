@@ -16,7 +16,7 @@ public class PixelBuffer private constructor(
     /** The order and size of the channels of one pixel. */
     public val layout: PixelLayout,
     /** How alpha relates to the colour channels. */
-    public val alpha: AlphaKind,
+    public val alphaKind: AlphaKind,
     /**
      * The number of array elements from the start of one row to the start of the next.
      * It counts ints for [PixelLayout.ArgbInt] and bytes for the byte layouts.
@@ -71,7 +71,7 @@ public class PixelBuffer private constructor(
                 a = bs[i + 3].toInt() and 0xFF
             }
         }
-        return when (alpha) {
+        return when (alphaKind) {
             AlphaKind.Straight -> pack(a, r, g, b)
             AlphaKind.Opaque -> pack(255, r, g, b)
             AlphaKind.Premultiplied -> pack(a, unpremultiply(r, a), unpremultiply(g, a), unpremultiply(b, a))
@@ -79,7 +79,7 @@ public class PixelBuffer private constructor(
     }
 
     /** Describes the size, layout and alpha kind, for example `PixelBuffer(7x5, RgbaBytes, Premultiplied)`. */
-    override fun toString(): String = "PixelBuffer(${width}x$height, $layout, $alpha)"
+    override fun toString(): String = "PixelBuffer(${width}x$height, $layout, $alphaKind)"
 
     /** Factories that wrap a caller's array. */
     public companion object {
@@ -93,11 +93,11 @@ public class PixelBuffer private constructor(
             pixels: IntArray,
             width: Int,
             height: Int,
-            alpha: AlphaKind,
+            alphaKind: AlphaKind,
             rowStride: Int = width,
         ): PixelBuffer {
             checkSize(pixels.size, width, height, rowStride, rowLength = width.toLong())
-            return PixelBuffer(width, height, PixelLayout.ArgbInt, alpha, rowStride, pixels, null)
+            return PixelBuffer(width, height, PixelLayout.ArgbInt, alphaKind, rowStride, pixels, null)
         }
 
         /**
@@ -111,12 +111,12 @@ public class PixelBuffer private constructor(
             width: Int,
             height: Int,
             layout: PixelLayout,
-            alpha: AlphaKind,
+            alphaKind: AlphaKind,
             rowStride: Int = width * 4,
         ): PixelBuffer {
             require(layout != PixelLayout.ArgbInt) { "ofBytes needs a byte layout, not ArgbInt" }
             checkSize(pixels.size, width, height, rowStride, rowLength = width * 4L)
-            return PixelBuffer(width, height, layout, alpha, rowStride, null, pixels)
+            return PixelBuffer(width, height, layout, alphaKind, rowStride, null, pixels)
         }
 
         private fun checkSize(arraySize: Int, width: Int, height: Int, rowStride: Int, rowLength: Long) {

@@ -44,14 +44,14 @@ import platform.CoreGraphics.kCGColorSpaceSRGB
 import platform.CoreGraphics.CGColorRenderingIntent
 import platform.posix.memcpy
 
-/** The bitmap info that stores [layout] with [alpha] as it is, with no conversion. */
-private fun bitmapInfoOf(layout: PixelLayout, alpha: AlphaKind): CGBitmapInfo {
-    val alphaLast: CGImageAlphaInfo = when (alpha) {
+/** The bitmap info that stores [layout] with [alphaKind] as it is, with no conversion. */
+private fun bitmapInfoOf(layout: PixelLayout, alphaKind: AlphaKind): CGBitmapInfo {
+    val alphaLast: CGImageAlphaInfo = when (alphaKind) {
         AlphaKind.Straight -> CGImageAlphaInfo.kCGImageAlphaLast
         AlphaKind.Premultiplied -> CGImageAlphaInfo.kCGImageAlphaPremultipliedLast
         AlphaKind.Opaque -> CGImageAlphaInfo.kCGImageAlphaNoneSkipLast
     }
-    val alphaFirst: CGImageAlphaInfo = when (alpha) {
+    val alphaFirst: CGImageAlphaInfo = when (alphaKind) {
         AlphaKind.Straight -> CGImageAlphaInfo.kCGImageAlphaFirst
         AlphaKind.Premultiplied -> CGImageAlphaInfo.kCGImageAlphaPremultipliedFirst
         AlphaKind.Opaque -> CGImageAlphaInfo.kCGImageAlphaNoneSkipFirst
@@ -100,7 +100,7 @@ public fun PixelBuffer.toCGImage(): CGImageRef {
         32.convert(),
         bytesPerRow.convert(),
         space,
-        bitmapInfoOf(layout, alpha),
+        bitmapInfoOf(layout, alphaKind),
         provider,
         null,
         false,
@@ -130,7 +130,7 @@ private fun CGImageRef.copyDirect(): PixelBuffer? {
     if (CGImageGetBitsPerPixel(this).convert<Long>() != 32L) return null
     if (!isSrgb()) return null
     val info = CGImageGetBitmapInfo(this)
-    val form = forms.firstOrNull { (layout, alpha) -> bitmapInfoOf(layout, alpha) == info } ?: return null
+    val form = forms.firstOrNull { (layout, alphaKind) -> bitmapInfoOf(layout, alphaKind) == info } ?: return null
 
     val width = CGImageGetWidth(this).convert<Long>()
     val height = CGImageGetHeight(this).convert<Long>()
