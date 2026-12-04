@@ -1,0 +1,15 @@
+product: jvm/amper-plugin
+
+description: Checks the klib ABI of a library with no JVM platform against a committed dump. For a module where abi-check cannot run.
+
+pluginInfo:
+  settingsClass: io.github.yuroyami.buildplugins.klibabi.KlibAbiCheckSettings
+
+# Keep these at the version of build-plugins/abi-check/module.yaml.
+dependencies:
+  - org.jetbrains.kotlin:abi-tools-api:2.5.0
+  - org.jetbrains.kotlin:abi-tools:2.5.0: runtime-only
+
+settings:
+  kotlin:
+    version: 2.5.0

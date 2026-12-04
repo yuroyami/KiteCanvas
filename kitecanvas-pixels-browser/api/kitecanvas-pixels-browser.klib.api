@@ -1,0 +1,10 @@
+// Klib ABI Dump
+// Targets: [js, wasmJs]
+// Rendering settings:
+// - Signature version: 2
+// - Show manifest properties: true
+// - Show declarations: true
+
+// Library unique name: <io.github.yuroyami:kitecanvas-pixels-browser>
+final fun (io.github.yuroyami.kitecanvas.pixels/PixelBuffer).io.github.yuroyami.kitecanvas.pixels.browser/toImageData(): org.w3c.dom/ImageData // io.github.yuroyami.kitecanvas.pixels.browser/toImageData|toImageData@io.github.yuroyami.kitecanvas.pixels.PixelBuffer(){}[0]
+final fun (org.w3c.dom/ImageData).io.github.yuroyami.kitecanvas.pixels.browser/toPixelBuffer(): io.github.yuroyami.kitecanvas.pixels/PixelBuffer // io.github.yuroyami.kitecanvas.pixels.browser/toPixelBuffer|toPixelBuffer@org.w3c.dom.ImageData(){}[0]

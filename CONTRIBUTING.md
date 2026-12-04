@@ -8,7 +8,7 @@ KiteCanvas has three layers. A library gives its result to the layer that fits.
 
 | Layer | Modules | Job |
 |---|---|---|
-| Pixels | `kitecanvas-pixels`, `kitecanvas-pixels-testkit`, `kitecanvas-pixels-skia`, `kitecanvas-pixels-compose` | Turn a pixel buffer into a platform image, and back. |
+| Pixels | `kitecanvas-pixels`, `kitecanvas-pixels-testkit`, `kitecanvas-pixels-skia`, `kitecanvas-pixels-compose`, `kitecanvas-pixels-browser` | Turn a pixel buffer into a platform image, and back. |
 | Surface | `kitecanvas-surface`, `kitecanvas-surface-compose` | Host a native video or GPU surface in a platform view or in Compose. |
 | Vector | `kitecanvas-vector` | Draw paths and strokes in plain Kotlin, the same on every target. |
 
@@ -86,6 +86,9 @@ Each module has three kinds of dump:
 | JVM | `api/jvm/<module>.api` | `./kotlin do updateAbi` | `./kotlin check abi` |
 | Android | `api/android/<module>.api` | `./kotlin do updateAndroidAbi` | `./kotlin check androidAbi` |
 | klib (native and web) | `api/<module>.klib.api` | `./kotlin do updateKlibAbi` | `./kotlin check klibAbi` |
+| klib of `kitecanvas-pixels-browser` | `api/<module>.klib.api` | `./kotlin do updateKlibOnlyAbi` | `./kotlin check klibOnlyAbi` |
+
+`kitecanvas-pixels-browser` has no JVM platform, and the JVM check needs one. So its klib dump has commands of its own, from `build-plugins/klib-abi-check`.
 
 The Android commands read the Android classes. Run `./kotlin build -p android` first.
 

@@ -27,6 +27,7 @@ HERE = Path(__file__).resolve().parent
 BROWSER_MODULES = (
     "kitecanvas-pixels",
     "kitecanvas-pixels-testkit",
+    "kitecanvas-pixels-browser",
 )
 MODULES = {
     "js": BROWSER_MODULES,

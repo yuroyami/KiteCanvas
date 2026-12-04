@@ -1,0 +1,57 @@
+# Converts KiteCanvas pixel buffers to a browser ImageData and back, on JS and wasmJs.
+# Experimental while kotlinx-browser is Alpha.
+product:
+  type: kmp/lib
+  platforms:
+    - js
+    - wasmJs
+
+apply:
+  - //library.module-template.yaml
+
+# All three are exported: their types are in the public API.
+# kotlinx-browser gives JS and wasmJs one set of DOM types. On JS it builds on kotlin-dom-api-compat.
+dependencies:
+  - //kitecanvas-pixels: exported
+  - $libs.kotlinx.browser: exported
+
+dependencies@js:
+  - $libs.kotlin.dom.api.compat: exported
+
+# The test pattern, the checkerboard and the pixel comparison for the pattern tests.
+test-dependencies:
+  - //kitecanvas-pixels-testkit
+
+settings:
+  publishing:
+    pom:
+      name: KiteCanvas Pixels Browser
+      description: >-
+        Conversions between KiteCanvas pixel buffers and the browser ImageData, on JS and wasmJs.
+
+# Pin the klib name to "io.github.yuroyami:kitecanvas-pixels-browser", the group and artifact name.
+settings@js:
+  kotlin:
+    freeCompilerArgs: [ -Xir-module-name=io.github.yuroyami:kitecanvas-pixels-browser ]
+
+settings@wasmJs:
+  kotlin:
+    freeCompilerArgs: [ -Xir-module-name=io.github.yuroyami:kitecanvas-pixels-browser ]
+
+# Tests compile into their own klib, which needs a different name. The test blocks name the
+# same platforms as the blocks above, so the toolchain applies them last.
+test-settings@js:
+  kotlin:
+    freeCompilerArgs: [ -Xir-module-name=kitecanvas-pixels-browser_test ]
+
+test-settings@wasmJs:
+  kotlin:
+    freeCompilerArgs: [ -Xir-module-name=kitecanvas-pixels-browser_test ]
+
+# abi-check needs a JVM platform, so this module uses klib-abi-check.
+plugins:
+  klib-abi-check:
+    enabled: true
+    # `./kotlin check klibOnlyAbi` reads the klib of each of these platforms. Compile each one first,
+    # one platform for each call: `./kotlin task :kitecanvas-pixels-browser:compile<Platform>Release`.
+    klibPlatforms: [ js, wasmJs ]

@@ -9,6 +9,10 @@ compose = "1.13.0"
 robolectric = "4.19-beta-1"
 # The lock of LiveImage in kitecanvas-pixels-compose, as a plain library with no compiler plugin.
 atomicfu = "0.33.0"
+# The DOM types of kitecanvas-pixels-browser. Alpha.
+kotlinxBrowser = "0.6.1"
+# The JS DOM types that kotlinx-browser builds on. It follows the Kotlin version.
+kotlinDomApiCompat = "2.5.0"
 
 [libraries] ######################################################################################
 # kitecanvas-pixels-skia.
@@ -29,6 +33,10 @@ compose-foundation = { module = "org.jetbrains.compose.foundation:foundation", v
 # Since Compose 1.13, the Skia conversions of ImageBitmap are in ui-skiko, not in ui-graphics.
 compose-ui-skiko = { module = "org.jetbrains.compose.ui:ui-skiko", version.ref = "compose" }
 atomicfu = { module = "org.jetbrains.kotlinx:atomicfu", version.ref = "atomicfu" }
+
+# kitecanvas-pixels-browser.
+kotlinx-browser = { module = "org.jetbrains.kotlinx:kotlinx-browser", version.ref = "kotlinxBrowser" }
+kotlin-dom-api-compat = { module = "org.jetbrains.kotlin:kotlin-dom-api-compat", version.ref = "kotlinDomApiCompat" }
 
 # kitecanvas-pixels, Android tests.
 robolectric = { module = "org.robolectric:robolectric", version.ref = "robolectric" }

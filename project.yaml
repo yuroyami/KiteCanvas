@@ -1,6 +1,8 @@
 modules:
   - build-plugins/abi-check
+  - build-plugins/klib-abi-check
   - kitecanvas-pixels
+  - kitecanvas-pixels-browser
   - kitecanvas-pixels-compose
   - kitecanvas-pixels-skia
   - kitecanvas-pixels-testkit
@@ -10,3 +12,4 @@ modules:
 
 plugins:
   - //build-plugins/abi-check
+  - //build-plugins/klib-abi-check
