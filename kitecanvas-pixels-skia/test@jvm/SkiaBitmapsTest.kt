@@ -76,6 +76,12 @@ class SkiaBitmapsTest {
     }
 
     @Test
+    fun bitmapWithNoAlphaTypeThrows() {
+        // A new bitmap has no pixels and the alpha type UNKNOWN.
+        Bitmap().use { assertFailsWith<IllegalArgumentException> { it.toPixelBuffer() } }
+    }
+
+    @Test
     fun zeroSizeBufferThrows() {
         val empty = PixelBuffer.ofInts(IntArray(0), 0, 0, AlphaKind.Straight)
         assertFailsWith<IllegalArgumentException> { empty.toSkiaBitmap() }

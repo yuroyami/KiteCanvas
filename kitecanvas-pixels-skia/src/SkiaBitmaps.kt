@@ -78,7 +78,7 @@ public fun PixelBuffer.toSkiaImage(): Image {
  * The alpha kind follows the alpha type of the bitmap: [ColorAlphaType.PREMUL] gives
  * [AlphaKind.Premultiplied], [ColorAlphaType.UNPREMUL] gives [AlphaKind.Straight] and
  * [ColorAlphaType.OPAQUE] gives [AlphaKind.Opaque].
- * Throws [IllegalStateException] for any other alpha type, or when Skia cannot read the pixels.
+ * Throws [IllegalArgumentException] for any other alpha type, or when Skia cannot read the pixels.
  */
 public fun Bitmap.toPixelBuffer(): PixelBuffer {
     val alphaType = imageInfo.colorInfo.alphaType
@@ -86,12 +86,12 @@ public fun Bitmap.toPixelBuffer(): PixelBuffer {
         ColorAlphaType.PREMUL -> AlphaKind.Premultiplied
         ColorAlphaType.UNPREMUL -> AlphaKind.Straight
         ColorAlphaType.OPAQUE -> AlphaKind.Opaque
-        else -> throw IllegalStateException("A bitmap with alpha type $alphaType has no alpha kind")
+        else -> throw IllegalArgumentException("A bitmap with alpha type $alphaType has no alpha kind")
     }
     val w = width
     val h = height
     val info = ImageInfo(w, h, ColorType.BGRA_8888, alphaType)
-    val bytes = checkNotNull(readPixels(info, w * 4, 0, 0)) { "Skia cannot read the pixels of a ${w}x$h bitmap" }
+    val bytes = requireNotNull(readPixels(info, w * 4, 0, 0)) { "Skia cannot read the pixels of a ${w}x$h bitmap" }
     return PixelBuffer.ofBytes(bytes, w, h, PixelLayout.BgraBytes, kind)
 }
 

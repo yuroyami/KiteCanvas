@@ -27,6 +27,14 @@ public expect fun PixelBuffer.toImageBitmap(): ImageBitmap
  * or [AlphaKind.Opaque] for an opaque image.
  * Call `converted` on the result to get one fixed layout and alpha kind.
  * The image must come from this platform's Compose and hold a bitmap, as an image from
- * [toImageBitmap] does. Throws [UnsupportedOperationException] for any other image.
+ * [toImageBitmap] does. Throws [IllegalArgumentException] for any other image,
+ * and for an image that the platform hand-off cannot read.
  */
 public expect fun ImageBitmap.toPixelBuffer(): PixelBuffer
+
+/** Runs [get], and turns the [UnsupportedOperationException] of an image with no platform bitmap into an [IllegalArgumentException]. */
+internal inline fun <T> ImageBitmap.platformBitmap(get: ImageBitmap.() -> T): T = try {
+    get()
+} catch (e: UnsupportedOperationException) {
+    throw IllegalArgumentException("This ImageBitmap holds no bitmap of this platform", e)
+}

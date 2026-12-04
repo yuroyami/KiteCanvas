@@ -13,4 +13,4 @@ import io.github.yuroyami.kitecanvas.pixels.skia.toSkiaBitmap
 
 public actual fun PixelBuffer.toImageBitmap(): ImageBitmap = toSkiaBitmap().asComposeImageBitmap()
 
-public actual fun ImageBitmap.toPixelBuffer(): PixelBuffer = asSkiaBitmap().toPixelBuffer()
+public actual fun ImageBitmap.toPixelBuffer(): PixelBuffer = platformBitmap { asSkiaBitmap() }.toPixelBuffer()

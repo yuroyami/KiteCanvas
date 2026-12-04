@@ -5,6 +5,7 @@
 package io.github.yuroyami.kitecanvas.pixels
 
 import android.graphics.Bitmap
+import android.os.Build
 import java.nio.ByteBuffer
 
 // The largest band of pixels that the band path holds at one time: 256 KiB of ints.
@@ -103,8 +104,13 @@ private fun PixelBuffer.writeInBands(bitmap: Bitmap, opaque: Boolean) {
  * The alpha kind is [AlphaKind.Straight] when `hasAlpha()` is true, else [AlphaKind.Opaque].
  * A bitmap with the config [Bitmap.Config.HARDWARE] cannot be read,
  * so the caller copies it to a software bitmap first, for example with [Bitmap.copy].
+ * Throws [IllegalArgumentException] for a [Bitmap.Config.HARDWARE] bitmap and for a recycled bitmap.
  */
 public fun Bitmap.toPixelBuffer(): PixelBuffer {
+    require(!isRecycled) { "A recycled bitmap cannot be read" }
+    require(Build.VERSION.SDK_INT < 26 || config != Bitmap.Config.HARDWARE) {
+        "A HARDWARE bitmap cannot be read. Copy it to a software bitmap first."
+    }
     val pixels = IntArray(width * height)
     getPixels(pixels, 0, width, 0, 0, width, height)
     val kind = if (hasAlpha()) AlphaKind.Straight else AlphaKind.Opaque

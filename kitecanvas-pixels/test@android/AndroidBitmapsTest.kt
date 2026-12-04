@@ -133,6 +133,13 @@ class AndroidBitmapsTest {
     }
 
     @Test
+    fun recycledBitmapThrows() {
+        val bitmap = Bitmap.createBitmap(2, 2, Bitmap.Config.ARGB_8888)
+        bitmap.recycle()
+        assertFailsWith<IllegalArgumentException> { bitmap.toPixelBuffer() }
+    }
+
+    @Test
     fun imageLargerThanOneBandGivesTheRightPixels() {
         // 90,000 pixels, more than one band of 65,536. Every pixel has its own colour.
         val size = 300

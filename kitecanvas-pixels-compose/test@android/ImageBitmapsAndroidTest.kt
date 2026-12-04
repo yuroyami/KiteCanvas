@@ -2,6 +2,10 @@
 
 package io.github.yuroyami.kitecanvas.pixels.compose
 
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.ImageBitmapConfig
+import androidx.compose.ui.graphics.colorspace.ColorSpace
+import androidx.compose.ui.graphics.colorspace.ColorSpaces
 import io.github.yuroyami.kitecanvas.pixels.AlphaKind
 import io.github.yuroyami.kitecanvas.pixels.PixelBuffer
 import io.github.yuroyami.kitecanvas.pixels.PixelLayout
@@ -10,6 +14,7 @@ import io.github.yuroyami.kitecanvas.pixels.testkit.TestPattern
 import io.github.yuroyami.kitecanvas.pixels.testkit.assertSamePixels
 import kotlin.math.abs
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -21,6 +26,22 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [26, 29, 35])
 class ImageBitmapsAndroidTest {
+
+    /** An image with no platform bitmap behind it, as a third-party ImageBitmap could be. */
+    private val foreignImage = object : ImageBitmap {
+        override val width: Int = 2
+        override val height: Int = 2
+        override val colorSpace: ColorSpace = ColorSpaces.Srgb
+        override val hasAlpha: Boolean = true
+        override val config: ImageBitmapConfig = ImageBitmapConfig.Argb8888
+        override fun readPixels(buffer: IntArray, startX: Int, startY: Int, width: Int, height: Int, bufferOffset: Int, stride: Int) {}
+        override fun prepareToDraw() {}
+    }
+
+    @Test
+    fun imageWithNoPlatformBitmapThrows() {
+        assertFailsWith<IllegalArgumentException> { foreignImage.toPixelBuffer() }
+    }
 
     private fun pairs(): List<Pair<PixelLayout, AlphaKind>> =
         PixelLayout.entries.flatMap { layout -> AlphaKind.entries.map { layout to it } }

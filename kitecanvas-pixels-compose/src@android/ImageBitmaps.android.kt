@@ -13,4 +13,4 @@ import io.github.yuroyami.kitecanvas.pixels.toPixelBuffer
 
 public actual fun PixelBuffer.toImageBitmap(): ImageBitmap = toAndroidBitmap().asImageBitmap()
 
-public actual fun ImageBitmap.toPixelBuffer(): PixelBuffer = asAndroidBitmap().toPixelBuffer()
+public actual fun ImageBitmap.toPixelBuffer(): PixelBuffer = platformBitmap { asAndroidBitmap() }.toPixelBuffer()

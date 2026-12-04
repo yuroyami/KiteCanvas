@@ -132,6 +132,8 @@ public fun PixelBuffer.toCGImage(): CGImageRef {
  * Every other image is drawn into an sRGB bitmap and comes back as [PixelLayout.RgbaBytes]
  * with [AlphaKind.Premultiplied].
  * In both cases the first row of the buffer is the top row of the image.
+ * Throws [IllegalArgumentException] when the image does not fit in one `ByteArray`,
+ * or when Core Graphics cannot make a bitmap context to draw it into.
  */
 public fun CGImageRef.toPixelBuffer(): PixelBuffer = copyDirect() ?: copyByDrawing()
 
@@ -191,7 +193,7 @@ private fun CGImageRef.copyByDrawing(): PixelBuffer {
     val space = CGColorSpaceCreateWithName(kCGColorSpaceSRGB)
     try {
         bytes.usePinned { pinned ->
-            val context = checkNotNull(
+            val context = requireNotNull(
                 CGBitmapContextCreate(
                     pinned.addressOf(0),
                     w.convert(),
