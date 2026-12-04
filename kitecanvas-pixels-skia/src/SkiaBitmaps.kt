@@ -29,7 +29,7 @@ public fun PixelBuffer.toSkiaBitmap(): Bitmap {
     val opaque = alphaKind == AlphaKind.Opaque
     val info = ImageInfo(width, height, ColorType.N32, if (opaque) ColorAlphaType.OPAQUE else ColorAlphaType.PREMUL)
     val bitmap = Bitmap()
-    val installed = if (layout == n32Layout && alphaKind == AlphaKind.Premultiplied) {
+    val installed = if (layout == n32Layout && alphaKind == AlphaKind.Premultiplied && offset == 0) {
         // The buffer already holds what Skia needs, so Skia copies it as it is.
         bitmap.installPixels(info, bytes, rowStride)
     } else {
@@ -97,7 +97,10 @@ public fun Bitmap.toPixelBuffer(): PixelBuffer {
 private fun PixelBuffer.copyOpaqueN32(out: ByteArray) {
     val src = bytes
     val rowBytes = width * 4
-    for (y in 0..<height) src.copyInto(out, y * rowBytes, y * rowStride, y * rowStride + rowBytes)
+    for (y in 0..<height) {
+        val from = offset + y * rowStride
+        src.copyInto(out, y * rowBytes, from, from + rowBytes)
+    }
     for (i in 3..<out.size step 4) out[i] = -1
 }
 
@@ -108,7 +111,7 @@ private fun PixelBuffer.fillN32(out: ByteArray, bgra: Boolean) {
     val runs = if (rowStride == width) 1 else height
     val runLength = if (rowStride == width) width * height else width
     for (run in 0..<runs) {
-        val from = run * rowStride
+        val from = offset + run * rowStride
         val at = run * width * 4
         when (alphaKind) {
             AlphaKind.Straight -> premultiplyRun(src, from, from + runLength, out, at, bgra)

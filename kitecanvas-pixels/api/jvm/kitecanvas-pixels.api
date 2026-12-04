@@ -25,16 +25,18 @@ public final class io/github/yuroyami/kitecanvas/pixels/PixelBuffer {
 	public final fun getHeight ()I
 	public final fun getInts ()[I
 	public final fun getLayout ()Lio/github/yuroyami/kitecanvas/pixels/PixelLayout;
+	public final fun getOffset ()I
 	public final fun getRowStride ()I
 	public final fun getWidth ()I
+	public final fun subBuffer (IIII)Lio/github/yuroyami/kitecanvas/pixels/PixelBuffer;
 	public fun toString ()Ljava/lang/String;
 }
 
 public final class io/github/yuroyami/kitecanvas/pixels/PixelBuffer$Companion {
-	public final fun ofBytes ([BIILio/github/yuroyami/kitecanvas/pixels/PixelLayout;Lio/github/yuroyami/kitecanvas/pixels/AlphaKind;I)Lio/github/yuroyami/kitecanvas/pixels/PixelBuffer;
-	public static synthetic fun ofBytes$default (Lio/github/yuroyami/kitecanvas/pixels/PixelBuffer$Companion;[BIILio/github/yuroyami/kitecanvas/pixels/PixelLayout;Lio/github/yuroyami/kitecanvas/pixels/AlphaKind;IILjava/lang/Object;)Lio/github/yuroyami/kitecanvas/pixels/PixelBuffer;
-	public final fun ofInts ([IIILio/github/yuroyami/kitecanvas/pixels/AlphaKind;I)Lio/github/yuroyami/kitecanvas/pixels/PixelBuffer;
-	public static synthetic fun ofInts$default (Lio/github/yuroyami/kitecanvas/pixels/PixelBuffer$Companion;[IIILio/github/yuroyami/kitecanvas/pixels/AlphaKind;IILjava/lang/Object;)Lio/github/yuroyami/kitecanvas/pixels/PixelBuffer;
+	public final fun ofBytes ([BIILio/github/yuroyami/kitecanvas/pixels/PixelLayout;Lio/github/yuroyami/kitecanvas/pixels/AlphaKind;II)Lio/github/yuroyami/kitecanvas/pixels/PixelBuffer;
+	public static synthetic fun ofBytes$default (Lio/github/yuroyami/kitecanvas/pixels/PixelBuffer$Companion;[BIILio/github/yuroyami/kitecanvas/pixels/PixelLayout;Lio/github/yuroyami/kitecanvas/pixels/AlphaKind;IIILjava/lang/Object;)Lio/github/yuroyami/kitecanvas/pixels/PixelBuffer;
+	public final fun ofInts ([IIILio/github/yuroyami/kitecanvas/pixels/AlphaKind;II)Lio/github/yuroyami/kitecanvas/pixels/PixelBuffer;
+	public static synthetic fun ofInts$default (Lio/github/yuroyami/kitecanvas/pixels/PixelBuffer$Companion;[IIILio/github/yuroyami/kitecanvas/pixels/AlphaKind;IIILjava/lang/Object;)Lio/github/yuroyami/kitecanvas/pixels/PixelBuffer;
 }
 
 public final class io/github/yuroyami/kitecanvas/pixels/PixelLayout : java/lang/Enum {

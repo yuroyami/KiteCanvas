@@ -10,7 +10,6 @@ import java.awt.image.BufferedImage
 import java.awt.image.DataBufferInt
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertNotSame
 import kotlin.test.assertSame
 
 class BufferedImagesTest {
@@ -28,6 +27,24 @@ class BufferedImagesTest {
         for (layout in PixelLayout.entries) for (alphaKind in AlphaKind.entries) {
             val back = TestPattern.create(layout, alphaKind).toBufferedImage().toPixelBuffer()
             assertSamePixels(TestPattern.create(layout, alphaKind), back, tolerance = 0)
+        }
+    }
+
+    @Test
+    fun paddedPatternSurvivesARoundTripForEveryLayoutAndAlphaKind() {
+        for (layout in PixelLayout.entries) for (alphaKind in AlphaKind.entries) {
+            val back = TestPattern.createPadded(layout, alphaKind).toBufferedImage().toPixelBuffer()
+            assertSamePixels(TestPattern.create(layout, alphaKind), back, tolerance = 0)
+        }
+    }
+
+    @Test
+    fun intBufferWithOffsetIsWrappedWithNoCopy() {
+        val buffer = TestPattern.createPadded(PixelLayout.ArgbInt, AlphaKind.Premultiplied)
+        val image = buffer.toBufferedImage()
+        assertSame(buffer.ints, image.intArray())
+        for (y in 0..<buffer.height) for (x in 0..<buffer.width) {
+            assertEquals(buffer.converted(PixelLayout.ArgbInt, AlphaKind.Straight).argbAt(x, y), image.getRGB(x, y), "pixel ($x, $y)")
         }
     }
 
@@ -100,14 +117,14 @@ class BufferedImagesTest {
     }
 
     @Test
-    fun subImageGivesItsOwnPixels() {
+    fun subImageIsWrappedAndGivesItsOwnPixels() {
         val pattern = TestPattern.create(PixelLayout.ArgbInt, AlphaKind.Straight)
         val parent = pattern.toBufferedImage()
         val buffer = parent.getSubimage(2, 1, 3, 2).toPixelBuffer()
         assertEquals(3, buffer.width)
         assertEquals(2, buffer.height)
         assertEquals(AlphaKind.Straight, buffer.alphaKind)
-        assertNotSame(parent.intArray(), buffer.ints)
+        assertSame(parent.intArray(), buffer.ints)
         for (y in 0..<2) for (x in 0..<3) {
             assertEquals(pattern.argbAt(x + 2, y + 1), buffer.argbAt(x, y), "pixel ($x, $y)")
         }

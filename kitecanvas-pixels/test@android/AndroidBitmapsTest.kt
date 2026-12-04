@@ -125,27 +125,11 @@ class AndroidBitmapsTest {
     }
 
     @Test
-    fun rowStrideLargerThanTheRowGivesTheRightPixels() {
+    fun offsetAndRowStrideLargerThanTheRowGiveTheRightPixels() {
         for ((layout, alphaKind) in pairs()) {
-            val bitmap = padded(TestPattern.create(layout, alphaKind)).toAndroidBitmap()
+            val bitmap = TestPattern.createPadded(layout, alphaKind).toAndroidBitmap()
             assertSamePixels(expectedStored(alphaKind), bitmap.stored(), tolerance = 0)
         }
-    }
-
-    /** A copy of [buffer] with padding at the end of each row, filled with a value that must not show. */
-    private fun padded(buffer: PixelBuffer): PixelBuffer {
-        val w = buffer.width
-        val h = buffer.height
-        if (buffer.layout == PixelLayout.ArgbInt) {
-            val stride = w + 3
-            val ints = IntArray(stride * h) { 0x5A5A5A5A }
-            for (y in 0..<h) buffer.ints.copyInto(ints, y * stride, y * w, y * w + w)
-            return PixelBuffer.ofInts(ints, w, h, buffer.alphaKind, stride)
-        }
-        val stride = w * 4 + 5
-        val bytes = ByteArray(stride * h) { 0x5A }
-        for (y in 0..<h) buffer.bytes.copyInto(bytes, y * stride, y * w * 4, y * w * 4 + w * 4)
-        return PixelBuffer.ofBytes(bytes, w, h, buffer.layout, buffer.alphaKind, stride)
     }
 
     @Test

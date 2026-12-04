@@ -58,11 +58,11 @@ public fun PixelBuffer.toAndroidBitmap(reuse: Bitmap? = null): Bitmap {
     when {
         // Android premultiplies inside setPixels.
         layout == PixelLayout.ArgbInt && alphaKind == AlphaKind.Straight ->
-            bitmap.setPixels(ints, 0, rowStride, 0, 0, width, height)
+            bitmap.setPixels(ints, offset, rowStride, 0, 0, width, height)
         // The stored form of an ARGB_8888 bitmap, so the bytes go in as they are.
         layout != PixelLayout.ArgbInt && layout == storedLayout && alphaKind == AlphaKind.Premultiplied &&
             rowStride == width * 4 ->
-            bitmap.copyPixelsFromBuffer(ByteBuffer.wrap(bytes, 0, width * height * 4))
+            bitmap.copyPixelsFromBuffer(ByteBuffer.wrap(bytes, offset, width * height * 4))
         else -> writeInBands(bitmap, opaque)
     }
     return bitmap
@@ -82,7 +82,7 @@ private fun PixelBuffer.writeInBands(bitmap: Bitmap, opaque: Boolean) {
         val rows = minOf(bandRows, height - firstRow)
         if (src != null) {
             for (y in 0..<rows) {
-                val si = (firstRow + y) * rowStride
+                val si = offset + (firstRow + y) * rowStride
                 val di = y * width
                 for (x in 0..<width) band[di + x] = src[si + x] or OPAQUE_BITS
             }

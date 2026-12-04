@@ -29,6 +29,17 @@ class StoredArgbTest {
         }
     }
 
+    @Test
+    fun offsetAndRowStrideAreRead() {
+        for (layout in PixelLayout.entries) {
+            val buffer = TestPattern.createPadded(layout, AlphaKind.Premultiplied)
+            val tight = TestPattern.create(layout, AlphaKind.Premultiplied)
+            for (y in 0..<buffer.height) for (x in 0..<buffer.width) {
+                assertEquals(tight.storedArgb(x, y), buffer.storedArgb(x, y), "$layout ($x, $y)")
+            }
+        }
+    }
+
     private fun bytes(layout: PixelLayout, vararg b: Int): PixelBuffer =
         PixelBuffer.ofBytes(ByteArray(4) { b[it].toByte() }, 1, 1, layout, AlphaKind.Premultiplied)
 }

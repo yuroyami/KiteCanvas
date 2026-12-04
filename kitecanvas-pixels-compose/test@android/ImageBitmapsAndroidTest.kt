@@ -30,8 +30,9 @@ class ImageBitmapsAndroidTest {
     @Test
     fun patternSurvivesARoundTripForEveryLayoutAndAlphaKind() {
         var largest = 0
-        for ((layout, alphaKind) in pairs()) {
-            val back = TestPattern.create(layout, alphaKind).toImageBitmap().toPixelBuffer()
+        for ((layout, alphaKind) in pairs()) for (padded in listOf(false, true)) {
+            val source = if (padded) TestPattern.createPadded(layout, alphaKind) else TestPattern.create(layout, alphaKind)
+            val back = source.toImageBitmap().toPixelBuffer()
             val kind = imageKind(alphaKind)
             // The result is straight ARGB ints, so both sides are compared in the stored form of the bitmap.
             val expected = TestPattern.create(layout, alphaKind).converted(PixelLayout.ArgbInt, kind)

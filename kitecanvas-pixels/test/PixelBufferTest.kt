@@ -144,6 +144,57 @@ class PixelBufferTest {
     }
 
     @Test
+    fun offsetMovesTheFirstPixel() {
+        // Two rows of 2 pixels at a stride of 3, after 4 unused ints.
+        val ints = intArrayOf(-1, -1, -1, -1, 1, 2, -1, 3, 4)
+        val intBuffer = PixelBuffer.ofInts(ints, 2, 2, AlphaKind.Straight, 3, offset = 4)
+        assertEquals(4, intBuffer.offset)
+        assertEquals(listOf(1, 2, 3, 4), listOf(intBuffer.argbAt(0, 0), intBuffer.argbAt(1, 0), intBuffer.argbAt(0, 1), intBuffer.argbAt(1, 1)))
+
+        // One pixel after 3 unused bytes, so the pixel does not start at a multiple of 4.
+        val bytes = byteArrayOf(0x7F, 0x7F, 0x7F, 0x11, 0x22, 0x33, 0x44)
+        assertEquals(0x44112233, PixelBuffer.ofBytes(bytes, 1, 1, PixelLayout.RgbaBytes, AlphaKind.Straight, offset = 3).argbAt(0, 0))
+    }
+
+    @Test
+    fun offsetOutsideTheArrayOrTooLateThrows() {
+        assertFailsWith<IllegalArgumentException> { PixelBuffer.ofInts(IntArray(4), 2, 2, AlphaKind.Straight, offset = -1) }
+        assertFailsWith<IllegalArgumentException> { PixelBuffer.ofInts(IntArray(4), 2, 2, AlphaKind.Straight, offset = 1) }
+        assertFailsWith<IllegalArgumentException> {
+            PixelBuffer.ofBytes(ByteArray(16), 2, 2, PixelLayout.BgraBytes, AlphaKind.Straight, offset = 1)
+        }
+        assertFailsWith<IllegalArgumentException> { PixelBuffer.ofInts(IntArray(4), 0, 0, AlphaKind.Straight, offset = 5) }
+        PixelBuffer.ofInts(IntArray(5), 2, 2, AlphaKind.Straight, offset = 1)
+        PixelBuffer.ofInts(IntArray(4), 0, 0, AlphaKind.Straight, offset = 4)
+    }
+
+    @Test
+    fun subBufferSharesTheArrayAndReadsItsPart() {
+        for (layout in PixelLayout.entries) {
+            val whole = PixelBuffer.ofInts(IntArray(20) { 0x7F000000 or it }, 5, 4, AlphaKind.Straight).converted(layout, AlphaKind.Straight)
+            val part = whole.subBuffer(1, 2, 3, 2)
+            assertEquals(3, part.width, "$layout")
+            assertEquals(2, part.height, "$layout")
+            assertEquals(whole.rowStride, part.rowStride, "$layout")
+            if (layout == PixelLayout.ArgbInt) assertSame(whole.ints, part.ints) else assertSame(whole.bytes, part.bytes)
+            for (y in 0..<2) for (x in 0..<3) assertEquals(whole.argbAt(x + 1, y + 2), part.argbAt(x, y), "$layout ($x, $y)")
+            // A part of a part adds both offsets.
+            assertEquals(whole.argbAt(3, 3), part.subBuffer(2, 1, 1, 1).argbAt(0, 0), "$layout")
+        }
+    }
+
+    @Test
+    fun subBufferOutsideTheBufferThrows() {
+        val buffer = PixelBuffer.ofInts(IntArray(12), 4, 3, AlphaKind.Straight)
+        assertFailsWith<IllegalArgumentException> { buffer.subBuffer(-1, 0, 1, 1) }
+        assertFailsWith<IllegalArgumentException> { buffer.subBuffer(0, -1, 1, 1) }
+        assertFailsWith<IllegalArgumentException> { buffer.subBuffer(3, 0, 2, 1) }
+        assertFailsWith<IllegalArgumentException> { buffer.subBuffer(0, 2, 1, 2) }
+        assertFailsWith<IllegalArgumentException> { buffer.subBuffer(0, 0, -1, 1) }
+        buffer.subBuffer(4, 3, 0, 0)
+    }
+
+    @Test
     fun argbAtOutsideThrows() {
         val buffer = PixelBuffer.ofInts(IntArray(6), 3, 2, AlphaKind.Straight)
         assertFailsWith<IndexOutOfBoundsException> { buffer.argbAt(3, 0) }

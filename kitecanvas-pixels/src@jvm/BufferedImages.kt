@@ -50,7 +50,7 @@ public fun PixelBuffer.toBufferedImage(): BufferedImage {
         )
     }
     val raster = Raster.createPackedRaster(
-        DataBufferInt(array, array.size),
+        DataBufferInt(array, array.size - source.offset, source.offset),
         width,
         height,
         source.rowStride,
@@ -64,13 +64,13 @@ public fun PixelBuffer.toBufferedImage(): BufferedImage {
  * Returns a [PixelBuffer] with the pixels of this image.
  *
  * An image of type [BufferedImage.TYPE_INT_ARGB], [BufferedImage.TYPE_INT_ARGB_PRE] or
- * [BufferedImage.TYPE_INT_RGB] is wrapped, with no copy, when its raster starts at the origin of a
- * `DataBufferInt` with one bank and offset 0. The buffer then shares the image's array, its `rowStride` is the
+ * [BufferedImage.TYPE_INT_RGB] with a `DataBufferInt` of one bank is wrapped, with no copy.
+ * A sub-image from [BufferedImage.getSubimage] is wrapped too, with an `offset`.
+ * The buffer then shares the image's array, its `rowStride` is the
  * scanline stride, and its alpha kind is [AlphaKind.Straight], [AlphaKind.Premultiplied] or
  * [AlphaKind.Opaque], in the same order as the types.
  * Java2D stops accelerating an image after its array is shared in this way.
- * Every other image, for example another type or a sub-image from [BufferedImage.getSubimage],
- * is copied through [BufferedImage.getRGB] into a new array.
+ * Every other image is copied through [BufferedImage.getRGB] into a new array.
  * The copy is [AlphaKind.Straight], or [AlphaKind.Opaque] when the colour model has no alpha.
  */
 public fun BufferedImage.toPixelBuffer(): PixelBuffer {
@@ -86,12 +86,12 @@ public fun BufferedImage.toPixelBuffer(): PixelBuffer {
     val wrappable = kind != null &&
         dataBuffer is DataBufferInt &&
         dataBuffer.numBanks == 1 &&
-        dataBuffer.offset == 0 &&
-        sampleModel is SinglePixelPackedSampleModel &&
-        raster.sampleModelTranslateX == 0 &&
-        raster.sampleModelTranslateY == 0
+        sampleModel is SinglePixelPackedSampleModel
     if (wrappable) {
-        return PixelBuffer.ofInts(dataBuffer.data, width, height, kind, sampleModel.scanlineStride)
+        // A sub-image moves its sample model by a negative translation, so its first pixel is further into the array.
+        val stride = sampleModel.scanlineStride
+        val start = dataBuffer.offset.toLong() - raster.sampleModelTranslateY.toLong() * stride - raster.sampleModelTranslateX
+        return PixelBuffer.ofInts(dataBuffer.data, width, height, kind, stride, start.toInt())
     }
     val pixels = IntArray(width * height)
     getRGB(0, 0, width, height, pixels, 0, width)

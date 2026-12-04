@@ -6,7 +6,7 @@ package io.github.yuroyami.kitecanvas.pixels
  * Returns the pixels of this buffer in [layout] with [alphaKind].
  *
  * When the layout and the alpha kind already match, it returns this buffer and allocates nothing.
- * Otherwise it allocates one new array with no row padding and fills it with [convertInto].
+ * Otherwise it allocates one new array with no row padding and offset 0, and fills it with [convertInto].
  * Throws [IllegalArgumentException] when the new array would hold more than `Int.MAX_VALUE` elements.
  */
 public fun PixelBuffer.converted(layout: PixelLayout, alphaKind: AlphaKind): PixelBuffer {
@@ -28,18 +28,20 @@ public fun PixelBuffer.converted(layout: PixelLayout, alphaKind: AlphaKind): Pix
  *
  * It allocates nothing. Each buffer is read and written with its own `rowStride`,
  * and the padding at the end of each row of [target] is not written.
- * [target] can wrap the same array as this buffer, so the conversion runs in place.
+ * [target] can wrap the same array as this buffer with the same `offset` and `rowStride`,
+ * so the conversion runs in place.
  * An opaque [target] gets alpha 255 in every pixel.
  * Throws [IllegalArgumentException] when the width or the height differ,
- * or when the two buffers wrap the same array with a different `rowStride`.
+ * or when the two buffers wrap the same array with a different `offset` or `rowStride`.
  */
 public fun PixelBuffer.convertInto(target: PixelBuffer) {
     require(target.width == width && target.height == height) {
         "Target is ${target.width}x${target.height}, but the source is ${width}x$height"
     }
     if (sharesArrayWith(target)) {
-        require(rowStride == target.rowStride) {
-            "In place needs the same rowStride, but the source has $rowStride and the target ${target.rowStride}"
+        require(rowStride == target.rowStride && offset == target.offset) {
+            "In place needs the same rowStride and offset, but the source has $rowStride and $offset, " +
+                "and the target ${target.rowStride} and ${target.offset}"
         }
     }
     convertRows(target, firstRow = 0, rows = height)
@@ -78,8 +80,8 @@ private fun PixelBuffer.convertRows(target: PixelBuffer, firstRow: Int, rows: In
     val srcStep = if (srcLayout == PixelLayout.ArgbInt) 1 else 4
     val dstStep = if (dstLayout == PixelLayout.ArgbInt) 1 else 4
     for (y in 0..<rows) {
-        var si = (firstRow + y) * rowStride
-        var di = y * target.rowStride
+        var si = offset + (firstRow + y) * rowStride
+        var di = target.offset + y * target.rowStride
         for (x in 0..<width) {
             // The read packs all four channels into one Int, so an in-place write is safe.
             val p = applyAlphaOp(readArgb(srcLayout, srcInts, srcBytes, si), op)

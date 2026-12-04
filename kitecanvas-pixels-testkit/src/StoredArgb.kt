@@ -7,10 +7,10 @@ import io.github.yuroyami.kitecanvas.pixels.PixelLayout
 
 /** Returns the stored channels at [x], [y] as `0xAARRGGBB`, with no alpha rule applied. */
 internal fun PixelBuffer.storedArgb(x: Int, y: Int): Int {
-    val i = y * rowStride + x * 4
+    val i = offset + y * rowStride + x * 4
     // One branch per layout and no else, so a new layout fails the build here.
     return when (layout) {
-        PixelLayout.ArgbInt -> ints[y * rowStride + x]
+        PixelLayout.ArgbInt -> ints[offset + y * rowStride + x]
         PixelLayout.RgbaBytes -> bytesArgb(i, aAt = 3, rAt = 0, gAt = 1, bAt = 2)
         PixelLayout.BgraBytes -> bytesArgb(i, aAt = 3, rAt = 2, gAt = 1, bAt = 0)
         PixelLayout.ArgbBytes -> bytesArgb(i, aAt = 0, rAt = 1, gAt = 2, bAt = 3)

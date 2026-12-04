@@ -17,5 +17,6 @@ public final class io/github/yuroyami/kitecanvas/pixels/testkit/TestPattern {
 	public static final field INSTANCE Lio/github/yuroyami/kitecanvas/pixels/testkit/TestPattern;
 	public static final field WIDTH I
 	public final fun create (Lio/github/yuroyami/kitecanvas/pixels/PixelLayout;Lio/github/yuroyami/kitecanvas/pixels/AlphaKind;)Lio/github/yuroyami/kitecanvas/pixels/PixelBuffer;
+	public final fun createPadded (Lio/github/yuroyami/kitecanvas/pixels/PixelLayout;Lio/github/yuroyami/kitecanvas/pixels/AlphaKind;)Lio/github/yuroyami/kitecanvas/pixels/PixelBuffer;
 }
 

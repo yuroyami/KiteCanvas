@@ -101,6 +101,40 @@ class ConvertTest {
     }
 
     @Test
+    fun offsetsOnBothSidesConvertAndLeaveTheRestAlone() {
+        for (srcLayout in PixelLayout.entries) for (dstLayout in PixelLayout.entries) {
+            val tight = encode(pattern, srcLayout, AlphaKind.Straight)
+            // The source is the bottom right part of a larger buffer, and the target sits after unused elements.
+            val big = PixelBuffer.ofInts(IntArray((width + 2) * (height + 1)) { 0x11223344 }, width + 2, height + 1, AlphaKind.Straight)
+                .converted(srcLayout, AlphaKind.Straight)
+            tight.convertInto(big.subBuffer(2, 1, width, height))
+            val source = big.subBuffer(2, 1, width, height)
+            val target = if (dstLayout == PixelLayout.ArgbInt) {
+                PixelBuffer.ofInts(IntArray(5 + width * height) { 0x5A5A5A5A }, width, height, AlphaKind.Premultiplied, offset = 5)
+            } else {
+                PixelBuffer.ofBytes(ByteArray(3 + width * height * 4) { 0x5A }, width, height, dstLayout, AlphaKind.Premultiplied, offset = 3)
+            }
+            source.convertInto(target)
+            val name = "$srcLayout to $dstLayout"
+            val expected = tight.converted(dstLayout, AlphaKind.Premultiplied)
+            for (y in 0..<height) for (x in 0..<width) assertEquals(expected.argbAt(x, y), target.argbAt(x, y), "$name ($x, $y)")
+            if (dstLayout == PixelLayout.ArgbInt) {
+                for (i in 0..<5) assertEquals(0x5A5A5A5A, target.ints[i], "$name element $i")
+            } else {
+                for (i in 0..<3) assertEquals(0x5A, target.bytes[i].toInt(), "$name byte $i")
+            }
+        }
+    }
+
+    @Test
+    fun inPlaceWithDifferentOffsetThrows() {
+        val bytes = ByteArray(64)
+        val source = PixelBuffer.ofBytes(bytes, 2, 2, PixelLayout.RgbaBytes, AlphaKind.Straight, 8)
+        val target = PixelBuffer.ofBytes(bytes, 2, 2, PixelLayout.BgraBytes, AlphaKind.Straight, 8, offset = 4)
+        assertFailsWith<IllegalArgumentException> { source.convertInto(target) }
+    }
+
+    @Test
     fun inPlaceEqualsTheCopyingPath() {
         for (alphaKind in listOf(AlphaKind.Straight, AlphaKind.Premultiplied)) {
             val source = encode(pattern, PixelLayout.RgbaBytes, AlphaKind.Straight)

@@ -8,8 +8,10 @@ package io.github.yuroyami.kitecanvas.pixels
  * Every buffer holds 8-bit sRGB pixels, and this never changes. The buffer has no colour space field.
  * Deeper samples or other colour spaces will come as a second buffer type, with hand-off functions of the same names.
  *
- * Rows run from the top. The factories wrap the caller's array and never copy it,
+ * Rows run from the top. The factories and [subBuffer] wrap the caller's array and never copy it,
  * so a change to the array shows in this buffer.
+ * Pixel (x, y) is element `offset + y * rowStride + x` of [ints], or starts at byte
+ * `offset + y * rowStride + 4 * x` of [bytes].
  */
 public class PixelBuffer private constructor(
     /** The width in pixels. */
@@ -26,6 +28,11 @@ public class PixelBuffer private constructor(
      * It can be larger than one row of pixels.
      */
     public val rowStride: Int,
+    /**
+     * The array element where the first row starts.
+     * It counts ints for [PixelLayout.ArgbInt] and bytes for the byte layouts.
+     */
+    public val offset: Int,
     private val intArray: IntArray?,
     private val byteArray: ByteArray?,
 ) {
@@ -45,7 +52,7 @@ public class PixelBuffer private constructor(
         if (x !in 0..<width || y !in 0..<height) {
             throw IndexOutOfBoundsException("($x, $y) is outside a ${width}x$height buffer")
         }
-        val i = if (layout == PixelLayout.ArgbInt) y * rowStride + x else y * rowStride + x * 4
+        val i = elementIndex(x, y)
         val p = readArgb(layout, intArray, byteArray, i)
         val a = p ushr 24
         val r = (p shr 16) and 0xFF
@@ -58,6 +65,25 @@ public class PixelBuffer private constructor(
         }
     }
 
+    /**
+     * Returns the part of this buffer that starts at [x], [y] and has the size [width] by [height].
+     *
+     * The part shares the array of this buffer and has the same layout, alpha kind and `rowStride`.
+     * Throws [IllegalArgumentException] when the part is not inside this buffer or has a negative size.
+     */
+    public fun subBuffer(x: Int, y: Int, width: Int, height: Int): PixelBuffer {
+        require(width >= 0 && height >= 0) { "Size ${width}x$height is negative" }
+        require(x >= 0 && y >= 0 && x.toLong() + width <= this.width && y.toLong() + height <= this.height) {
+            "A ${width}x$height part at ($x, $y) is outside a ${this.width}x${this.height} buffer"
+        }
+        val start = if (width == 0 || height == 0) offset else elementIndex(x, y)
+        return PixelBuffer(width, height, layout, alphaKind, rowStride, start, intArray, byteArray)
+    }
+
+    /** The index of the first array element of pixel [x], [y]. */
+    internal fun elementIndex(x: Int, y: Int): Int =
+        if (layout == PixelLayout.ArgbInt) offset + y * rowStride + x else offset + y * rowStride + x * 4
+
     /** Describes the size, layout and alpha kind, for example `PixelBuffer(7x5, RgbaBytes, Premultiplied)`. */
     override fun toString(): String = "PixelBuffer(${width}x$height, $layout, $alphaKind)"
 
@@ -66,8 +92,8 @@ public class PixelBuffer private constructor(
         /**
          * Wraps [pixels] as a [PixelLayout.ArgbInt] buffer. Does not copy.
          * The pixels must be 8-bit sRGB. The buffer cannot check this.
-         * [rowStride] counts ints per row.
-         * Throws [IllegalArgumentException] for a negative size, a [rowStride] smaller than [width],
+         * [rowStride] counts ints per row. The first row starts at element [offset].
+         * Throws [IllegalArgumentException] for a negative size or [offset], a [rowStride] smaller than [width],
          * or an array that is too small.
          */
         public fun ofInts(
@@ -76,16 +102,17 @@ public class PixelBuffer private constructor(
             height: Int,
             alphaKind: AlphaKind,
             rowStride: Int = width,
+            offset: Int = 0,
         ): PixelBuffer {
-            checkSize(pixels.size, width, height, rowStride, rowLength = width.toLong())
-            return PixelBuffer(width, height, PixelLayout.ArgbInt, alphaKind, rowStride, pixels, null)
+            checkSize(pixels.size, width, height, rowStride, offset, rowLength = width.toLong())
+            return PixelBuffer(width, height, PixelLayout.ArgbInt, alphaKind, rowStride, offset, pixels, null)
         }
 
         /**
          * Wraps [pixels] as a buffer of four bytes per pixel. Does not copy.
          * The pixels must be 8-bit sRGB. The buffer cannot check this.
-         * [rowStride] counts bytes per row.
-         * Throws [IllegalArgumentException] for [PixelLayout.ArgbInt], a negative size,
+         * [rowStride] counts bytes per row. The first row starts at byte [offset].
+         * Throws [IllegalArgumentException] for [PixelLayout.ArgbInt], a negative size or [offset],
          * a [rowStride] smaller than `width * 4`, or an array that is too small.
          */
         public fun ofBytes(
@@ -95,17 +122,19 @@ public class PixelBuffer private constructor(
             layout: PixelLayout,
             alphaKind: AlphaKind,
             rowStride: Int = width * 4,
+            offset: Int = 0,
         ): PixelBuffer {
             require(layout != PixelLayout.ArgbInt) { "ofBytes needs a byte layout, not ArgbInt" }
-            checkSize(pixels.size, width, height, rowStride, rowLength = width * 4L)
-            return PixelBuffer(width, height, layout, alphaKind, rowStride, null, pixels)
+            checkSize(pixels.size, width, height, rowStride, offset, rowLength = width * 4L)
+            return PixelBuffer(width, height, layout, alphaKind, rowStride, offset, null, pixels)
         }
 
-        private fun checkSize(arraySize: Int, width: Int, height: Int, rowStride: Int, rowLength: Long) {
+        private fun checkSize(arraySize: Int, width: Int, height: Int, rowStride: Int, offset: Int, rowLength: Long) {
             require(width >= 0 && height >= 0) { "Size ${width}x$height is negative" }
             require(rowStride >= rowLength) { "rowStride $rowStride is smaller than one row of $rowLength" }
+            require(offset in 0..arraySize) { "offset $offset is outside an array of $arraySize" }
             if (width == 0 || height == 0) return
-            val needed = rowStride.toLong() * (height - 1) + rowLength
+            val needed = offset + rowStride.toLong() * (height - 1) + rowLength
             require(arraySize >= needed) { "Array of $arraySize is smaller than the $needed that the size needs" }
         }
 

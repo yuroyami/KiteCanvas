@@ -23,8 +23,9 @@ class ImageBitmapsTest {
     @Test
     fun patternSurvivesARoundTripForEveryLayoutAndAlphaKind() {
         var largest = 0
-        for ((layout, alphaKind) in pairs()) {
-            val back = TestPattern.create(layout, alphaKind).toImageBitmap().toPixelBuffer()
+        for ((layout, alphaKind) in pairs()) for (padded in listOf(false, true)) {
+            val source = if (padded) TestPattern.createPadded(layout, alphaKind) else TestPattern.create(layout, alphaKind)
+            val back = source.toImageBitmap().toPixelBuffer()
             val expected = TestPattern.create(layout, alphaKind).converted(layout, imageKind(alphaKind))
             largest = maxOf(largest, largestDifference(expected, back))
             assertSamePixels(expected, back, tolerance = 0)
@@ -77,4 +78,4 @@ internal fun largestDifference(expected: PixelBuffer, actual: PixelBuffer): Int 
     return largest
 }
 
-private fun PixelBuffer.copyTight(): IntArray = IntArray(width * height) { ints[(it / width) * rowStride + it % width] }
+private fun PixelBuffer.copyTight(): IntArray = IntArray(width * height) { ints[offset + (it / width) * rowStride + it % width] }

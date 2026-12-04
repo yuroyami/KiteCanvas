@@ -82,28 +82,11 @@ class SkiaBitmapsTest {
     }
 
     @Test
-    fun rowStrideLargerThanTheRowGivesTheRightPixels() {
+    fun offsetAndRowStrideLargerThanTheRowGiveTheRightPixels() {
         for (layout in PixelLayout.entries) for (alphaKind in AlphaKind.entries) {
             val pattern = TestPattern.create(layout, alphaKind)
-            val padded = padded(pattern, extra = 3)
+            val padded = TestPattern.createPadded(layout, alphaKind)
             assertSamePixels(pattern.converted(layout, bitmapKind(alphaKind)), padded.toSkiaBitmap().toPixelBuffer())
-        }
-    }
-
-    /** A copy of [buffer] with [extra] unused elements, filled with a marker, at the end of each row. */
-    private fun padded(buffer: PixelBuffer, extra: Int): PixelBuffer {
-        val w = buffer.width
-        val h = buffer.height
-        return if (buffer.layout == PixelLayout.ArgbInt) {
-            val stride = w + extra
-            val array = IntArray(stride * h) { 0x7F123456 }
-            for (y in 0..<h) buffer.ints.copyInto(array, y * stride, y * w, y * w + w)
-            PixelBuffer.ofInts(array, w, h, buffer.alphaKind, rowStride = stride)
-        } else {
-            val stride = w * 4 + extra * 4
-            val array = ByteArray(stride * h) { 0x5A }
-            for (y in 0..<h) buffer.bytes.copyInto(array, y * stride, y * w * 4, y * w * 4 + w * 4)
-            PixelBuffer.ofBytes(array, w, h, buffer.layout, buffer.alphaKind, rowStride = stride)
         }
     }
 

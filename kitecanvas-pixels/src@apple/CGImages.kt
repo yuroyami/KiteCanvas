@@ -88,7 +88,7 @@ public fun PixelBuffer.toCGImage(): CGImageRef {
     val elementBytes = if (layout == PixelLayout.ArgbInt) 4L else 1L
     val bytesPerRow = rowStride * elementBytes
     val length = bytesPerRow * height
-    val available = (if (layout == PixelLayout.ArgbInt) ints.size else bytes.size) * elementBytes
+    val available = ((if (layout == PixelLayout.ArgbInt) ints.size else bytes.size) - offset) * elementBytes
     // The last row can lack its padding in the array. The data always holds full rows.
     val copied = minOf(length, available)
 
@@ -96,9 +96,9 @@ public fun PixelBuffer.toCGImage(): CGImageRef {
     CFDataSetLength(data, length.convert())
     val target = CFDataGetMutableBytePtr(data)
     if (layout == PixelLayout.ArgbInt) {
-        ints.usePinned { memcpy(target, it.addressOf(0), copied.convert()) }
+        ints.usePinned { memcpy(target, it.addressOf(offset), copied.convert()) }
     } else {
-        bytes.usePinned { memcpy(target, it.addressOf(0), copied.convert()) }
+        bytes.usePinned { memcpy(target, it.addressOf(offset), copied.convert()) }
     }
     val provider = CGDataProviderCreateWithCFData(data)
     CFRelease(data)
