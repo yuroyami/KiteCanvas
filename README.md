@@ -1,32 +1,130 @@
 # KiteCanvas
 
-KiteCanvas is a Kotlin Multiplatform library that puts pixels and drawings on the screen of every platform. It is part of the Kite family.
+A Kotlin Multiplatform library that hands pixels to the image type of each platform and back.
+Keep your pixels in your own array, and show them as a `BufferedImage`, an Android `Bitmap`, a `CGImage`,
+a Skia `Bitmap`, a Compose `ImageBitmap` or a browser `ImageData`.
 
-**Status: early development. No version is released yet.** The plan is in the [issues](../../issues).
+<sub>AI tools wrote much of the code, tests and documentation in this project, under the
+direction and review of its author.</sub>
 
-## Modules
+[![CI](https://img.shields.io/github/actions/workflow/status/yuroyami/KiteCanvas/ci.yml?branch=main&label=CI)](https://github.com/yuroyami/KiteCanvas/actions/workflows/ci.yml)
+[![Kotlin](https://img.shields.io/badge/Kotlin-2.5.0-7F52FF?logo=kotlin&logoColor=white)](https://kotlinlang.org)
+[![Compose Multiplatform](https://img.shields.io/badge/Compose_Multiplatform-1.13.0-4285F4)](https://www.jetbrains.com/compose-multiplatform/)
+[![License](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
 
-KiteCanvas has three layers. A library gives its result to the layer that fits.
+**[Documentation](docs/index.md)**: guide pages for each hand-off. The API reference builds with `./kotlin do dokkaSite`.
 
-| Layer | Modules | Job | State |
-|---|---|---|---|
-| Pixels | `kitecanvas-pixels`, `kitecanvas-pixels-testkit`, `kitecanvas-pixels-skia`, `kitecanvas-pixels-compose`, `kitecanvas-pixels-browser` | Turn a pixel buffer into a platform image, and back. | In progress. The pixel buffer, its conversions and the test kit exist. A buffer goes to a JVM `BufferedImage`, an Android `Bitmap`, an Apple `CGImage`, a Skia bitmap, a Compose `ImageBitmap` and a browser `ImageData`, and back. `LiveImage` is an experimental Compose image that takes a new frame on each write. The `ImageData` hand-off is experimental too. |
-| Surface | `kitecanvas-surface`, `kitecanvas-surface-compose` | Host a native video or GPU surface in a platform view or in Compose. | Not started. Not published before 0.2.0. |
-| Vector | `kitecanvas-vector` | Draw paths and strokes in plain Kotlin, the same on every target. | Not started. Not published before 0.3.0. |
+A library that makes pixels needs its own code for each platform image type: `Bitmap.setPixels` on
+Android, `CGImageCreate` on Apple, `Raster` on the JVM, `installPixels` on Skia. KiteCanvas puts that code in one
+place. You wrap your array as a `PixelBuffer`, and one hand-off function per platform gives the image.
+A hand-off named `as…` shares your array with the image. A hand-off named `to…` copies the pixels.
+
+## Example
+
+```kotlin
+import androidx.compose.foundation.Image
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import io.github.yuroyami.kitecanvas.pixels.AlphaKind
+import io.github.yuroyami.kitecanvas.pixels.PixelBuffer
+import io.github.yuroyami.kitecanvas.pixels.compose.toImageBitmap
+
+@Composable
+fun Gradient() {
+    val image = remember {
+        // 256 by 1 pixels, from transparent to opaque red, as 0xAARRGGBB.
+        val argb = IntArray(256) { x -> (x shl 24) or 0xFF0000 }
+        PixelBuffer.ofInts(argb, width = 256, height = 1, AlphaKind.Straight).toImageBitmap()
+    }
+    Image(bitmap = image, contentDescription = null)
+}
+```
 
 ## Install
 
-0.1.0 is not on Maven Central yet. When it is, add the modules that you need:
+> [!IMPORTANT]
+> 0.1.0 is not on Maven Central yet. The lines below work after the release.
 
 ```kotlin
-dependencies {
-    implementation("io.github.yuroyami:kitecanvas-pixels:0.1.0")
-    implementation("io.github.yuroyami:kitecanvas-pixels-skia:0.1.0")
+commonMain.dependencies {
     implementation("io.github.yuroyami:kitecanvas-pixels-compose:0.1.0")
-    implementation("io.github.yuroyami:kitecanvas-pixels-browser:0.1.0")
-    testImplementation("io.github.yuroyami:kitecanvas-pixels-testkit:0.1.0")
+}
+commonTest.dependencies {
+    implementation("io.github.yuroyami:kitecanvas-pixels-testkit:0.1.0")
 }
 ```
+
+A project on the Kotlin Toolchain lists the same coordinates in its `module.yaml`:
+
+```yaml
+dependencies:
+  - io.github.yuroyami:kitecanvas-pixels-compose:0.1.0
+```
+
+## Modules
+
+KiteCanvas has three layers. A library gives its result to the layer that fits. 0.1.0 publishes the pixel layer.
+
+| Layer | Modules | Job | State |
+|---|---|---|---|
+| Pixels | `kitecanvas-pixels`, `kitecanvas-pixels-testkit`, `kitecanvas-pixels-skia`, `kitecanvas-pixels-compose`, `kitecanvas-pixels-browser` | Turn a pixel buffer into a platform image, and back. | Ready for 0.1.0. `LiveImage` and the `ImageData` hand-off are experimental. |
+| Surface | `kitecanvas-surface`, `kitecanvas-surface-compose` | Host a native video or GPU surface in a platform view or in Compose. | Not started. Not published before 0.2.0. |
+| Vector | `kitecanvas-vector` | Draw paths and strokes in plain Kotlin, the same on every target. | Not started. Not published before 0.3.0. |
+
+The pixel modules, with the group `io.github.yuroyami`:
+
+| Module | What it does | Targets |
+|---|---|---|
+| `kitecanvas-pixels` | `PixelBuffer`, its layouts and alpha kinds, and the conversions. Hands a buffer to a JVM `BufferedImage`, an Android `Bitmap` and an Apple `CGImage`, and back. Depends on kotlin-stdlib only. | 17: JVM, Android, Apple, Linux, Windows, JS, wasmJs, wasmWasi |
+| `kitecanvas-pixels-compose` | Hands a buffer to a Compose `ImageBitmap`, and back. `LiveImage` shows frames that change many times per second. | 7: JVM, Android, `iosArm64`, `iosSimulatorArm64`, `macosArm64`, JS, wasmJs |
+| `kitecanvas-pixels-skia` | Hands a buffer to a Skia `Bitmap` or `Image`, and back from a `Bitmap`. | 11: JVM, iOS, macOS, tvOS, Linux, JS, wasmJs |
+| `kitecanvas-pixels-browser` | Hands a buffer to a browser `ImageData`, and back. Experimental. | JS, wasmJs |
+| `kitecanvas-pixels-testkit` | The test pattern and the pixel checks for a library that writes its own hand-off. | The same 17 as `kitecanvas-pixels` |
+
+[Targets and versions](docs/targets-and-versions.md) lists every target by name.
+
+## What it does
+
+### Hand pixels to a platform image
+
+```kotlin
+val buffer = PixelBuffer.ofInts(argb, width, height, AlphaKind.Straight)
+
+val awt = buffer.asBufferedImage()     // JVM, shares the array
+val bitmap = buffer.toAndroidBitmap()  // Android, copies
+val cgImage = buffer.toCGImage()       // Apple, copies; release it with CGImageRelease
+val skia = buffer.toSkiaImage()        // Skia, copies
+```
+
+### Read a platform image
+
+```kotlin
+val pixels = bitmap.toPixelBuffer()
+pixels.argbAt(0, 0) // the top left pixel as straight 0xAARRGGBB
+```
+
+Every read gives 8-bit sRGB pixels. The layout of the result depends on the platform. Call
+`converted(layout, alphaKind)` when you need one fixed form.
+
+### Show video frames in Compose
+
+```kotlin
+val live = remember { LiveImage(width = 640, height = 360) }
+// On each frame, from any one thread:
+live.write(frame)
+// In the UI:
+Image(painter = live.painter, contentDescription = null)
+```
+
+`LiveImage` needs `@OptIn(ExperimentalKiteCanvasApi::class)`. See [LiveImage](docs/live-image.md).
+
+## Limits
+
+- Every `PixelBuffer` holds 8-bit sRGB pixels. 16-bit samples, float samples and wide colour spaces are not supported.
+- The `LiveImage` test that a draw never shows parts of two frames runs on the JVM only.
+- `LiveImage` has no `close()`. The garbage collector frees its platform image.
+- The Skia and Compose tests run on wasmJs, not on JS.
+- The Android host tests use Robolectric from API 26. API 21 to 25 has no host test.
 
 ## Compatibility in 0.x
 
@@ -39,7 +137,11 @@ dependencies {
 ## Contributing
 
 [CONTRIBUTING.md](CONTRIBUTING.md) holds the rules for a change and the commands to run before a commit.
+The plan is in the [issues](https://github.com/yuroyami/KiteCanvas/issues).
 
 ## License
 
 Apache-2.0. See [LICENSE](LICENSE).
+
+Related: [ImageKodec](https://github.com/yuroyami/ImageKodec) decodes image files to pixels in common Kotlin.
+[KitePDF](https://github.com/yuroyami/KitePDF) renders PDF pages.
