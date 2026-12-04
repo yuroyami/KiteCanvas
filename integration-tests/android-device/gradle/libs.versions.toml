@@ -1,0 +1,23 @@
+# Kotlin and Compose match the versions that KiteCanvas is built with (library.module-template.yaml
+# and libs.versions.toml in the repository root).
+[versions]
+kotlin = "2.5.0"
+agp = "9.5.3"
+composeMultiplatform = "1.13.0"
+androidxTestCore = "1.8.0-alpha04"
+androidxTestRunner = "1.8.0-alpha04"
+androidxTestExtJunit = "1.4.0-alpha04"
+androidxActivityCompose = "1.14.0-alpha03"
+
+[libraries]
+kotlin-test = { module = "org.jetbrains.kotlin:kotlin-test", version.ref = "kotlin" }
+androidx-test-core = { module = "androidx.test:core", version.ref = "androidxTestCore" }
+androidx-test-runner = { module = "androidx.test:runner", version.ref = "androidxTestRunner" }
+androidx-test-ext-junit = { module = "androidx.test.ext:junit", version.ref = "androidxTestExtJunit" }
+compose-foundation = { module = "org.jetbrains.compose.foundation:foundation", version.ref = "composeMultiplatform" }
+androidx-activity-compose = { module = "androidx.activity:activity-compose", version.ref = "androidxActivityCompose" }
+
+[plugins]
+kotlin-multiplatform = { id = "org.jetbrains.kotlin.multiplatform", version.ref = "kotlin" }
+android-library = { id = "com.android.library", version.ref = "agp" }
+compose-compiler = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }

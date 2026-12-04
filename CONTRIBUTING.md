@@ -66,6 +66,37 @@ The modules that use Skia run their web tests on wasmJs only. The toolchain does
 
 The run fails when a test fails, when a module runs no test, and when a test is ignored. It prints the Chrome version. It uses `$CHROME` when that is set, else the installed Google Chrome. CI uses the Chrome for Testing version that `scripts/web-tests/chrome-for-testing.txt` names.
 
+### Android device tests
+
+The host tests do not run on a real Android renderer. `integration-tests/android-device` is a small Gradle build with instrumented tests for `kitecanvas-pixels` (module `pixels`, `minSdk` 21) and `kitecanvas-pixels-compose` (module `compose`, `minSdk` 24). The Kotlin Toolchain has no device test task, so this build is Gradle.
+
+The build reads the KiteCanvas modules from the local Maven repository. Publish them first, then start an emulator and run the tests:
+
+```sh
+./kotlin publish mavenLocal -m kitecanvas-pixels --non-transitive
+cd integration-tests/android-device
+./gradlew --no-daemon --max-workers=2 connectedAndroidTest
+```
+
+Publish `kitecanvas-pixels-testkit`, `kitecanvas-pixels-skia` and `kitecanvas-pixels-compose` the same way. A publish compiles every platform of the module, so compile each native platform first, one for each call.
+
+### Targets that are only compiled
+
+The tests of these targets do not run. Each target still compiles.
+
+| Target | Modules | Why the tests do not run |
+|---|---|---|
+| `iosArm64`, `tvosArm64`, `watchosArm64`, `watchosDeviceArm64` | each module that has the target | They run only on a real device. |
+| `iosSimulatorArm64` | `kitecanvas-pixels`, `-testkit`, `-skia`, `-compose` | They need an iOS simulator. No run yet. |
+| `iosX64` | `kitecanvas-pixels`, `-testkit`, `-skia` | It runs only on a Mac with an Intel processor. |
+| `tvosSimulatorArm64`, `watchosSimulatorArm64` | each module that has the target | No run on a tvOS or watchOS simulator. The Apple code is the same as on iOS. |
+| `linuxX64`, `linuxArm64` | `kitecanvas-pixels`, `-testkit`, `-skia` | They need a Linux host. No run yet. |
+| `mingwX64` | `kitecanvas-pixels`, `-testkit` | It needs a Windows host. No run yet. |
+| `js` | `kitecanvas-pixels-skia`, `-compose` | The toolchain gives the JS tests no Skiko runtime (#78). |
+| `android` on a device | `kitecanvas-pixels`, `-compose` | The host tests run. The device tests in `integration-tests/android-device` have no run yet. |
+
+When a change adds a test run for a target, update this table in the same change.
+
 ## Rules
 
 1. No module depends on another Kite library.
