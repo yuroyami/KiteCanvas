@@ -1,5 +1,7 @@
 /* Copyright 2026 yuroyami. Apache License, Version 2.0 (see LICENSE). */
 
+@file:kotlin.jvm.JvmName("SkiaBitmaps")
+
 package io.github.yuroyami.kitecanvas.pixels.skia
 
 import io.github.yuroyami.kitecanvas.pixels.AlphaKind

@@ -1,5 +1,7 @@
 /* Copyright 2026 yuroyami. Apache License, Version 2.0 (see LICENSE). */
 
+@file:kotlin.jvm.JvmName("Checkerboard")
+
 package io.github.yuroyami.kitecanvas.pixels.testkit
 
 import io.github.yuroyami.kitecanvas.pixels.AlphaKind

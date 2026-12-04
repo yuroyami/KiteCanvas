@@ -7,14 +7,14 @@ public final class io/github/yuroyami/kitecanvas/pixels/AlphaKind : java/lang/En
 	public static fun values ()[Lio/github/yuroyami/kitecanvas/pixels/AlphaKind;
 }
 
-public final class io/github/yuroyami/kitecanvas/pixels/BufferedImagesKt {
+public final class io/github/yuroyami/kitecanvas/pixels/BufferedImages {
 	public static final fun asBufferedImage (Lio/github/yuroyami/kitecanvas/pixels/PixelBuffer;)Ljava/awt/image/BufferedImage;
 	public static final fun asPixelBuffer (Ljava/awt/image/BufferedImage;)Lio/github/yuroyami/kitecanvas/pixels/PixelBuffer;
 	public static final fun toBufferedImage (Lio/github/yuroyami/kitecanvas/pixels/PixelBuffer;)Ljava/awt/image/BufferedImage;
 	public static final fun toPixelBuffer (Ljava/awt/image/BufferedImage;)Lio/github/yuroyami/kitecanvas/pixels/PixelBuffer;
 }
 
-public final class io/github/yuroyami/kitecanvas/pixels/ConvertKt {
+public final class io/github/yuroyami/kitecanvas/pixels/Convert {
 	public static final fun convertInto (Lio/github/yuroyami/kitecanvas/pixels/PixelBuffer;Lio/github/yuroyami/kitecanvas/pixels/PixelBuffer;)V
 	public static final fun converted (Lio/github/yuroyami/kitecanvas/pixels/PixelBuffer;Lio/github/yuroyami/kitecanvas/pixels/PixelLayout;Lio/github/yuroyami/kitecanvas/pixels/AlphaKind;)Lio/github/yuroyami/kitecanvas/pixels/PixelBuffer;
 }

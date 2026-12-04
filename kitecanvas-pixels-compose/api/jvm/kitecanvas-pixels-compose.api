@@ -1,4 +1,4 @@
-public final class io/github/yuroyami/kitecanvas/pixels/compose/ImageBitmaps_skikoKt {
+public final class io/github/yuroyami/kitecanvas/pixels/compose/ImageBitmaps {
 	public static final fun toImageBitmap (Lio/github/yuroyami/kitecanvas/pixels/PixelBuffer;)Landroidx/compose/ui/graphics/ImageBitmap;
 	public static final fun toPixelBuffer (Landroidx/compose/ui/graphics/ImageBitmap;)Lio/github/yuroyami/kitecanvas/pixels/PixelBuffer;
 }

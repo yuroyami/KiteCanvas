@@ -1,5 +1,7 @@
 /* Copyright 2026 yuroyami. Apache License, Version 2.0 (see LICENSE). */
 
+@file:JvmName("AndroidBitmaps")
+
 package io.github.yuroyami.kitecanvas.pixels
 
 import android.graphics.Bitmap
