@@ -4,6 +4,7 @@ package io.github.yuroyami.kitecanvas.pixels
 
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.ColorSpace
 import io.github.yuroyami.kitecanvas.pixels.testkit.TestPattern
 import io.github.yuroyami.kitecanvas.pixels.testkit.assertSamePixels
 import io.github.yuroyami.kitecanvas.pixels.testkit.checkerboard
@@ -169,6 +170,7 @@ class AndroidBitmapsTest {
     fun reuseBitmapThatFitsComesBack() {
         val reuse = Bitmap.createBitmap(TestPattern.WIDTH, TestPattern.HEIGHT, Bitmap.Config.ARGB_8888)
         // An opaque write first, so the second write must set hasAlpha again.
+        assertEquals(ColorSpace.get(ColorSpace.Named.SRGB), reuse.colorSpace)
         assertSame(reuse, TestPattern.create(PixelLayout.ArgbInt, AlphaKind.Opaque).toAndroidBitmap(reuse))
         assertFalse(reuse.hasAlpha())
         val bitmap = TestPattern.create(PixelLayout.BgraBytes, AlphaKind.Straight).toAndroidBitmap(reuse)
@@ -186,12 +188,15 @@ class AndroidBitmapsTest {
             "other size" to Bitmap.createBitmap(w + 1, h, Bitmap.Config.ARGB_8888),
             "immutable" to Bitmap.createBitmap(IntArray(w * h), w, h, Bitmap.Config.ARGB_8888),
             "RGB_565" to Bitmap.createBitmap(w, h, Bitmap.Config.RGB_565),
+            "Display P3" to Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888, true, ColorSpace.get(ColorSpace.Named.DISPLAY_P3)),
         )
         for ((name, reuse) in misfits) {
             if (name == "immutable") assertFalse(reuse.isMutable)
             val bitmap = pattern.toAndroidBitmap(reuse)
             assertNotSame(reuse, bitmap, name)
             assertEquals(Bitmap.Config.ARGB_8888, bitmap.config, name)
+            assertEquals(ColorSpace.get(ColorSpace.Named.SRGB), bitmap.colorSpace, name)
+            assertTrue(bitmap.isMutable, name)
             assertSamePixels(expectedStored(AlphaKind.Straight), bitmap.stored(), tolerance = 0)
         }
     }

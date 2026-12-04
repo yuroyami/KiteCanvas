@@ -5,6 +5,7 @@
 package io.github.yuroyami.kitecanvas.pixels
 
 import android.graphics.Bitmap
+import android.graphics.ColorSpace
 import android.os.Build
 import java.nio.ByteBuffer
 
@@ -36,7 +37,9 @@ private val storedLayout: PixelLayout? by lazy {
  *
  * The function always copies, so a later change to the buffer does not show in the bitmap.
  * It writes into [reuse] when [reuse] is mutable, not recycled, of the same size and of the config `ARGB_8888`.
- * Otherwise it makes a new bitmap.
+ * From API 26, the colour space of [reuse] must also be sRGB.
+ * Otherwise it makes a new sRGB bitmap.
+ * The result is mutable.
  * A [PixelLayout.ArgbInt] buffer with [AlphaKind.Straight] is copied with no temporary array.
  * A device stores the bytes of a bitmap red first. Some host renderers store them in another order.
  * The function checks this order once. An [AlphaKind.Premultiplied] byte buffer in that order
@@ -52,7 +55,8 @@ public fun PixelBuffer.toAndroidBitmap(reuse: Bitmap? = null): Bitmap {
         !reuse.isRecycled &&
         reuse.width == width &&
         reuse.height == height &&
-        reuse.config == Bitmap.Config.ARGB_8888
+        reuse.config == Bitmap.Config.ARGB_8888 &&
+        (Build.VERSION.SDK_INT < 26 || reuse.colorSpace == ColorSpace.get(ColorSpace.Named.SRGB))
     val bitmap = if (fits) reuse else Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
     val opaque = alphaKind == AlphaKind.Opaque
     bitmap.isPremultiplied = true
