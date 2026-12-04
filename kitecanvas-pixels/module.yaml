@@ -10,7 +10,6 @@ product:
     - macosArm64
     - tvosArm64
     - tvosSimulatorArm64
-    - watchosArm32
     - watchosArm64
     - watchosDeviceArm64
     - watchosSimulatorArm64
@@ -53,7 +52,7 @@ settings:
     pom:
       name: KiteCanvas Pixels
       description: >-
-        The pixel buffer type of KiteCanvas, in plain Kotlin for 22 targets. Depends on kotlin-stdlib only.
+        The pixel buffer type of KiteCanvas, in plain Kotlin for 21 targets. Depends on kotlin-stdlib only.
 
 # Pin the klib name to "io.github.yuroyami:kitecanvas-pixels", the group and artifact name.
 # Set it per platform: on @native, it also renames the klibs of shared native code,
@@ -79,10 +78,6 @@ settings@tvosArm64:
     freeCompilerArgs: [ -module-name=io.github.yuroyami:kitecanvas-pixels, -Xshort-module-name=kitecanvas-pixels ]
 
 settings@tvosSimulatorArm64:
-  kotlin:
-    freeCompilerArgs: [ -module-name=io.github.yuroyami:kitecanvas-pixels, -Xshort-module-name=kitecanvas-pixels ]
-
-settings@watchosArm32:
   kotlin:
     freeCompilerArgs: [ -module-name=io.github.yuroyami:kitecanvas-pixels, -Xshort-module-name=kitecanvas-pixels ]
 
@@ -164,10 +159,6 @@ test-settings@tvosSimulatorArm64:
   kotlin:
     freeCompilerArgs: [ -module-name=kitecanvas-pixels_test, -Xshort-module-name=kitecanvas-pixels_test ]
 
-test-settings@watchosArm32:
-  kotlin:
-    freeCompilerArgs: [ -module-name=kitecanvas-pixels_test, -Xshort-module-name=kitecanvas-pixels_test ]
-
 test-settings@watchosArm64:
   kotlin:
     freeCompilerArgs: [ -module-name=kitecanvas-pixels_test, -Xshort-module-name=kitecanvas-pixels_test ]
@@ -224,4 +215,4 @@ plugins:
   abi-check:
     enabled: true
     # `./kotlin check klibAbi` needs a `./kotlin build` of each of these platforms first.
-    klibPlatforms: [ iosArm64, iosSimulatorArm64, iosX64, macosArm64, tvosArm64, tvosSimulatorArm64, watchosArm32, watchosArm64, watchosDeviceArm64, watchosSimulatorArm64, androidNativeArm32, androidNativeArm64, androidNativeX64, androidNativeX86, linuxX64, linuxArm64, mingwX64, js, wasmJs, wasmWasi ]
+    klibPlatforms: [ iosArm64, iosSimulatorArm64, iosX64, macosArm64, tvosArm64, tvosSimulatorArm64, watchosArm64, watchosDeviceArm64, watchosSimulatorArm64, androidNativeArm32, androidNativeArm64, androidNativeX64, androidNativeX86, linuxX64, linuxArm64, mingwX64, js, wasmJs, wasmWasi ]

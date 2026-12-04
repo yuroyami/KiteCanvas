@@ -1,11 +1,11 @@
 [versions] #######################################################################################
 # The Kotlin version is in library.module-template.yaml, the Compose version in compose.module-template.yaml.
-# The Skiko version that Compose Multiplatform 1.13.0-rc01 depends on.
+# The Skiko version that Compose Multiplatform 1.13.0 depends on.
 skiko = "0.156.1"
 # The toolchain has no $compose entry for ui-graphics, so it is set here. Keep it at the Compose version.
-composeUiGraphics = "1.13.0-rc01"
+composeUiGraphics = "1.13.0"
 # The Android tests of kitecanvas-pixels run on the host JVM with Robolectric's native graphics.
-robolectric = "4.18.1"
+robolectric = "4.19-beta-1"
 
 [libraries] ######################################################################################
 # kitecanvas-pixels-skia.
