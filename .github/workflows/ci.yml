@@ -13,7 +13,7 @@ name: CI
 # | apple     | macosArm64, iosSimulatorArm64                                   | macosArm64, iosSimulatorArm64|
 # | web       | js, wasmJs, wasmWasi                                            | js, wasmJs, wasmWasi         |
 # | api       | every platform of every published module (release klibs)       | none                         |
-# | emulator  | the device tests in integration-tests/android-device            | android at API 21 and 37     |
+# | emulator  | the device tests in integration-tests/android-device            | android at API 21, 24 and 37 |
 #
 # The api job also checks the API dumps, links the iOS release framework, publishes to its local Maven
 # repository, checks the published files, builds the consumer project and hands the files to the emulator job.
@@ -302,6 +302,10 @@ jobs:
           - api: 21
             target: default
             tasks: ':pixels:connectedAndroidTest'
+          # The minSdk of kitecanvas-pixels-compose.
+          - api: 24
+            target: default
+            tasks: ':compose:connectedAndroidTest'
           - api: '37.0'
             target: google_apis
             tasks: 'connectedAndroidTest'
