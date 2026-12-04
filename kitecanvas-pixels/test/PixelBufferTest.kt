@@ -13,6 +13,8 @@ class PixelBufferTest {
     private val argb = 0x80402010.toInt()
     private val rgba = byteArrayOf(0x40, 0x20, 0x10, 0x80.toByte())
     private val bgra = byteArrayOf(0x10, 0x20, 0x40, 0x80.toByte())
+    private val argbBytes = byteArrayOf(0x80.toByte(), 0x40, 0x20, 0x10)
+    private val abgrBytes = byteArrayOf(0x80.toByte(), 0x10, 0x20, 0x40)
 
     // Unpremultiplied by hand: (c * 255 + 64) / 128 gives 0x80, 0x40, 0x20.
     private val unpremultiplied = 0x80804020.toInt()
@@ -96,6 +98,20 @@ class PixelBufferTest {
         assertEquals(argb, bytesBuffer(bgra, PixelLayout.BgraBytes, AlphaKind.Straight).argbAt(0, 0))
         assertEquals(unpremultiplied, bytesBuffer(bgra, PixelLayout.BgraBytes, AlphaKind.Premultiplied).argbAt(0, 0))
         assertEquals(opaque, bytesBuffer(bgra, PixelLayout.BgraBytes, AlphaKind.Opaque).argbAt(0, 0))
+    }
+
+    @Test
+    fun argbBytesForEachAlphaKind() {
+        assertEquals(argb, bytesBuffer(argbBytes, PixelLayout.ArgbBytes, AlphaKind.Straight).argbAt(0, 0))
+        assertEquals(unpremultiplied, bytesBuffer(argbBytes, PixelLayout.ArgbBytes, AlphaKind.Premultiplied).argbAt(0, 0))
+        assertEquals(opaque, bytesBuffer(argbBytes, PixelLayout.ArgbBytes, AlphaKind.Opaque).argbAt(0, 0))
+    }
+
+    @Test
+    fun abgrBytesForEachAlphaKind() {
+        assertEquals(argb, bytesBuffer(abgrBytes, PixelLayout.AbgrBytes, AlphaKind.Straight).argbAt(0, 0))
+        assertEquals(unpremultiplied, bytesBuffer(abgrBytes, PixelLayout.AbgrBytes, AlphaKind.Premultiplied).argbAt(0, 0))
+        assertEquals(opaque, bytesBuffer(abgrBytes, PixelLayout.AbgrBytes, AlphaKind.Opaque).argbAt(0, 0))
     }
 
     @Test

@@ -39,7 +39,7 @@ The Android code has host tests. They run on the JVM with Robolectric, so they n
 ./kotlin test -p android -m kitecanvas-pixels-compose
 ```
 
-The tests of `kitecanvas-pixels` run on SDK 26, 29 and 35. The tests of `kitecanvas-pixels-compose` run on SDK 24, 29 and 35. The lowest level of each list is the `minSdk` of its module. When you change a `minSdk`, change the lowest level of its test list too.
+The tests run on SDK 26, 29 and 35. Below SDK 26, Robolectric does not run its native graphics: its bitmaps store straight alpha, which no device does. So the host tests do not cover `minSdk` 21 of `kitecanvas-pixels` and `minSdk` 24 of `kitecanvas-pixels-compose`. An emulator run covers them.
 
 A Kotlin/Native build starts one compiler process for each target, and each process can use 3 GB of memory. Build only the platforms that your change touches, for example `./kotlin build -m kitecanvas-pixels -p macosArm64`.
 

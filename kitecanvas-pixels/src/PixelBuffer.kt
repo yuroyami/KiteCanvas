@@ -5,6 +5,9 @@ package io.github.yuroyami.kitecanvas.pixels
 /**
  * A view of 8-bit sRGB pixels in an array that the caller owns.
  *
+ * Every buffer holds 8-bit sRGB pixels, and this never changes. The buffer has no colour space field.
+ * Deeper samples or other colour spaces will come as a second buffer type, with hand-off functions of the same names.
+ *
  * Rows run from the top. The factories wrap the caller's array and never copy it,
  * so a change to the array shows in this buffer.
  */
@@ -42,35 +45,12 @@ public class PixelBuffer private constructor(
         if (x !in 0..<width || y !in 0..<height) {
             throw IndexOutOfBoundsException("($x, $y) is outside a ${width}x$height buffer")
         }
-        val a: Int
-        val r: Int
-        val g: Int
-        val b: Int
-        when (layout) {
-            PixelLayout.ArgbInt -> {
-                val p = ints[y * rowStride + x]
-                a = p ushr 24
-                r = (p shr 16) and 0xFF
-                g = (p shr 8) and 0xFF
-                b = p and 0xFF
-            }
-            PixelLayout.RgbaBytes -> {
-                val bs = bytes
-                val i = y * rowStride + x * 4
-                r = bs[i].toInt() and 0xFF
-                g = bs[i + 1].toInt() and 0xFF
-                b = bs[i + 2].toInt() and 0xFF
-                a = bs[i + 3].toInt() and 0xFF
-            }
-            PixelLayout.BgraBytes -> {
-                val bs = bytes
-                val i = y * rowStride + x * 4
-                b = bs[i].toInt() and 0xFF
-                g = bs[i + 1].toInt() and 0xFF
-                r = bs[i + 2].toInt() and 0xFF
-                a = bs[i + 3].toInt() and 0xFF
-            }
-        }
+        val i = if (layout == PixelLayout.ArgbInt) y * rowStride + x else y * rowStride + x * 4
+        val p = readArgb(layout, intArray, byteArray, i)
+        val a = p ushr 24
+        val r = (p shr 16) and 0xFF
+        val g = (p shr 8) and 0xFF
+        val b = p and 0xFF
         return when (alphaKind) {
             AlphaKind.Straight -> pack(a, r, g, b)
             AlphaKind.Opaque -> pack(255, r, g, b)
@@ -85,6 +65,7 @@ public class PixelBuffer private constructor(
     public companion object {
         /**
          * Wraps [pixels] as a [PixelLayout.ArgbInt] buffer. Does not copy.
+         * The pixels must be 8-bit sRGB. The buffer cannot check this.
          * [rowStride] counts ints per row.
          * Throws [IllegalArgumentException] for a negative size, a [rowStride] smaller than [width],
          * or an array that is too small.
@@ -102,6 +83,7 @@ public class PixelBuffer private constructor(
 
         /**
          * Wraps [pixels] as a buffer of four bytes per pixel. Does not copy.
+         * The pixels must be 8-bit sRGB. The buffer cannot check this.
          * [rowStride] counts bytes per row.
          * Throws [IllegalArgumentException] for [PixelLayout.ArgbInt], a negative size,
          * a [rowStride] smaller than `width * 4`, or an array that is too small.

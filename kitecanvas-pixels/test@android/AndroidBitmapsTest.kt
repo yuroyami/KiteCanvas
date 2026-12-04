@@ -39,6 +39,8 @@ class AndroidBitmapsTest {
         when (bytes.map { it.toInt() and 0xFF }) {
             listOf(0x11, 0x22, 0x33, 0xFF) -> PixelLayout.RgbaBytes
             listOf(0x33, 0x22, 0x11, 0xFF) -> PixelLayout.BgraBytes
+            listOf(0xFF, 0x11, 0x22, 0x33) -> PixelLayout.ArgbBytes
+            listOf(0xFF, 0x33, 0x22, 0x11) -> PixelLayout.AbgrBytes
             else -> throw AssertionError("Unknown stored byte order ${bytes.joinToString()}")
         }
     }
@@ -84,8 +86,8 @@ class AndroidBitmapsTest {
 
     @Test
     fun premultipliedBytesInBothOrdersGiveTheRightPixels() {
-        // One layout matches the stored order and takes the byte copy, the other takes the bands.
-        for (layout in listOf(PixelLayout.RgbaBytes, PixelLayout.BgraBytes)) {
+        // The layout that matches the stored order takes the byte copy, the others take the bands.
+        for (layout in PixelLayout.entries.filter { it != PixelLayout.ArgbInt }) {
             val bitmap = TestPattern.create(layout, AlphaKind.Premultiplied).toAndroidBitmap()
             assertSamePixels(expectedStored(AlphaKind.Premultiplied), bitmap.stored(), tolerance = 0)
             assertSamePixels(
@@ -105,14 +107,21 @@ class AndroidBitmapsTest {
                 for (i in ints.indices) ints[i] = ints[i] and 0x00FFFFFF
             } else {
                 val bytes = buffer.bytes
-                for (i in 3..<bytes.size step 4) bytes[i] = 0
+                for (i in alphaByte(layout)..<bytes.size step 4) bytes[i] = 0
             }
             val bitmap = buffer.toAndroidBitmap()
             assertFalse(bitmap.hasAlpha(), "$layout")
             val stored = bitmap.stored()
-            for (i in 3..<stored.bytes.size step 4) assertEquals(255, stored.bytes[i].toInt() and 0xFF, "$layout byte $i")
+            for (i in alphaByte(stored.layout)..<stored.bytes.size step 4) assertEquals(255, stored.bytes[i].toInt() and 0xFF, "$layout byte $i")
             assertSamePixels(expectedStored(AlphaKind.Opaque), stored, tolerance = 0)
         }
+    }
+
+    /** The byte of each pixel that holds alpha in a byte layout. */
+    private fun alphaByte(layout: PixelLayout): Int = when (layout) {
+        PixelLayout.RgbaBytes, PixelLayout.BgraBytes -> 3
+        PixelLayout.ArgbBytes, PixelLayout.AbgrBytes -> 0
+        PixelLayout.ArgbInt -> error("ArgbInt stores ints")
     }
 
     @Test

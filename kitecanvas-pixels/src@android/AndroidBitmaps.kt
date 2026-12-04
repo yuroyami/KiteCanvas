@@ -10,7 +10,7 @@ private const val BAND_PIXELS: Int = 65_536
 
 private const val OPAQUE_BITS: Int = -0x1000000
 
-/** The byte layout that an `ARGB_8888` bitmap stores, or null when it is neither RGBA nor BGRA. */
+/** The byte layout that an `ARGB_8888` bitmap stores, or null when it is none of the four byte layouts. */
 private val storedLayout: PixelLayout? by lazy {
     val probe = Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888)
     // Opaque, so premultiplication changes nothing.
@@ -22,6 +22,8 @@ private val storedLayout: PixelLayout? by lazy {
     when (stored) {
         listOf(0x11, 0x22, 0x33, 0xFF) -> PixelLayout.RgbaBytes
         listOf(0x33, 0x22, 0x11, 0xFF) -> PixelLayout.BgraBytes
+        listOf(0xFF, 0x11, 0x22, 0x33) -> PixelLayout.ArgbBytes
+        listOf(0xFF, 0x33, 0x22, 0x11) -> PixelLayout.AbgrBytes
         else -> null
     }
 }
@@ -33,7 +35,7 @@ private val storedLayout: PixelLayout? by lazy {
  * It writes into [reuse] when [reuse] is mutable, not recycled, of the same size and of the config `ARGB_8888`.
  * Otherwise it makes a new bitmap.
  * A [PixelLayout.ArgbInt] buffer with [AlphaKind.Straight] is copied with no temporary array.
- * A device stores the bytes of a bitmap red first, and some host renderers store them blue first.
+ * A device stores the bytes of a bitmap red first. Some host renderers store them in another order.
  * The function checks this order once. An [AlphaKind.Premultiplied] byte buffer in that order
  * with no row padding is copied as bytes, with no temporary array.
  * Every other buffer is converted in bands, and no temporary array holds more than one band.

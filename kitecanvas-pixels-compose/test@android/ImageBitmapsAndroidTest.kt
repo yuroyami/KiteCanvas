@@ -19,7 +19,7 @@ import org.robolectric.annotation.GraphicsMode
 /** The Compose hand-off on Android, on real bitmaps from Robolectric's native graphics. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [24, 29, 35])
+@Config(sdk = [26, 29, 35])
 class ImageBitmapsAndroidTest {
 
     private fun pairs(): List<Pair<PixelLayout, AlphaKind>> =

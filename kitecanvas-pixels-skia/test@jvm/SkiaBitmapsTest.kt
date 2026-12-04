@@ -57,7 +57,7 @@ class SkiaBitmapsTest {
                 PixelBuffer.ofInts(IntArray(w * h) { pattern.ints[it] and 0x00FFFFFF }, w, h, AlphaKind.Opaque)
             } else {
                 val bytes = pattern.bytes.copyOf()
-                for (i in 3..<bytes.size step 4) bytes[i] = 0
+                for (i in alphaByte(layout)..<bytes.size step 4) bytes[i] = 0
                 PixelBuffer.ofBytes(bytes, w, h, layout, AlphaKind.Opaque)
             }
             val bitmap = buffer.toSkiaBitmap()
@@ -66,6 +66,13 @@ class SkiaBitmapsTest {
             for (i in 3..<stored.size step 4) assertEquals(-1, stored[i].toInt(), "$layout, alpha byte $i")
             assertSamePixels(pattern, bitmap.toPixelBuffer())
         }
+    }
+
+    /** The byte of each pixel that holds alpha in a byte layout. */
+    private fun alphaByte(layout: PixelLayout): Int = when (layout) {
+        PixelLayout.RgbaBytes, PixelLayout.BgraBytes -> 3
+        PixelLayout.ArgbBytes, PixelLayout.AbgrBytes -> 0
+        PixelLayout.ArgbInt -> error("ArgbInt stores ints")
     }
 
     @Test

@@ -38,6 +38,8 @@ public final class io/github/yuroyami/kitecanvas/pixels/PixelBuffer$Companion {
 }
 
 public final class io/github/yuroyami/kitecanvas/pixels/PixelLayout : java/lang/Enum {
+	public static final field AbgrBytes Lio/github/yuroyami/kitecanvas/pixels/PixelLayout;
+	public static final field ArgbBytes Lio/github/yuroyami/kitecanvas/pixels/PixelLayout;
 	public static final field ArgbInt Lio/github/yuroyami/kitecanvas/pixels/PixelLayout;
 	public static final field BgraBytes Lio/github/yuroyami/kitecanvas/pixels/PixelLayout;
 	public static final field RgbaBytes Lio/github/yuroyami/kitecanvas/pixels/PixelLayout;

@@ -7,14 +7,20 @@ import io.github.yuroyami.kitecanvas.pixels.PixelLayout
 
 /** Returns the stored channels at [x], [y] as `0xAARRGGBB`, with no alpha rule applied. */
 internal fun PixelBuffer.storedArgb(x: Int, y: Int): Int {
-    if (layout == PixelLayout.ArgbInt) return ints[y * rowStride + x]
     val i = y * rowStride + x * 4
+    // One branch per layout and no else, so a new layout fails the build here.
+    return when (layout) {
+        PixelLayout.ArgbInt -> ints[y * rowStride + x]
+        PixelLayout.RgbaBytes -> bytesArgb(i, aAt = 3, rAt = 0, gAt = 1, bAt = 2)
+        PixelLayout.BgraBytes -> bytesArgb(i, aAt = 3, rAt = 2, gAt = 1, bAt = 0)
+        PixelLayout.ArgbBytes -> bytesArgb(i, aAt = 0, rAt = 1, gAt = 2, bAt = 3)
+        PixelLayout.AbgrBytes -> bytesArgb(i, aAt = 0, rAt = 3, gAt = 2, bAt = 1)
+    }
+}
+
+private fun PixelBuffer.bytesArgb(i: Int, aAt: Int, rAt: Int, gAt: Int, bAt: Int): Int {
     val bs = bytes
-    val c0 = bs[i].toInt() and 0xFF
-    val c1 = bs[i + 1].toInt() and 0xFF
-    val c2 = bs[i + 2].toInt() and 0xFF
-    val a = bs[i + 3].toInt() and 0xFF
-    return if (layout == PixelLayout.RgbaBytes) pack(a, c0, c1, c2) else pack(a, c2, c1, c0)
+    return pack(bs[i + aAt].toInt() and 0xFF, bs[i + rAt].toInt() and 0xFF, bs[i + gAt].toInt() and 0xFF, bs[i + bAt].toInt() and 0xFF)
 }
 
 internal fun pack(a: Int, r: Int, g: Int, b: Int): Int = (a shl 24) or (r shl 16) or (g shl 8) or b

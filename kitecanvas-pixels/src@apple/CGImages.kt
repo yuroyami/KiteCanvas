@@ -39,7 +39,10 @@ import platform.CoreGraphics.CGImageGetDataProvider
 import platform.CoreGraphics.CGImageGetHeight
 import platform.CoreGraphics.CGImageGetWidth
 import platform.CoreGraphics.CGImageRef
+import platform.CoreGraphics.kCGBitmapByteOrder32Big
 import platform.CoreGraphics.kCGBitmapByteOrder32Little
+import platform.CoreGraphics.kCGBitmapByteOrderDefault
+import platform.CoreGraphics.kCGBitmapByteOrderMask
 import platform.CoreGraphics.kCGColorSpaceSRGB
 import platform.CoreGraphics.CGColorRenderingIntent
 import platform.posix.memcpy
@@ -57,11 +60,18 @@ private fun bitmapInfoOf(layout: PixelLayout, alphaKind: AlphaKind): CGBitmapInf
         AlphaKind.Opaque -> CGImageAlphaInfo.kCGImageAlphaNoneSkipFirst
     }
     // Every Apple target is little-endian, so an ArgbInt array holds B, G, R, A in memory.
+    // With 8 bits per component, the default byte order is the big-endian order.
     return when (layout) {
         PixelLayout.RgbaBytes -> alphaLast.value
         PixelLayout.BgraBytes, PixelLayout.ArgbInt -> kCGBitmapByteOrder32Little or alphaFirst.value
+        PixelLayout.ArgbBytes -> kCGBitmapByteOrder32Big or alphaFirst.value
+        PixelLayout.AbgrBytes -> kCGBitmapByteOrder32Little or alphaLast.value
     }
 }
+
+/** [info] with the default byte order written as the big-endian order, which it is for 8 bits per component. */
+private fun normalized(info: CGBitmapInfo): CGBitmapInfo =
+    if ((info and kCGBitmapByteOrderMask) == kCGBitmapByteOrderDefault) info or kCGBitmapByteOrder32Big else info
 
 /**
  * Returns a new sRGB `CGImage` with a copy of the pixels of this buffer.
@@ -116,21 +126,23 @@ public fun PixelBuffer.toCGImage(): CGImageRef {
  *
  * The function always copies. An sRGB image with 8 bits per component and 32 bits per pixel,
  * in one of the forms that [toCGImage] makes, is copied with no conversion.
- * Its buffer is [PixelLayout.RgbaBytes] for alpha last and [PixelLayout.BgraBytes] for
- * little-endian alpha first, with the matching alpha kind and `rowStride` from the bytes per row.
+ * Its buffer has the byte layout that matches the byte order and the alpha position of the image:
+ * [PixelLayout.RgbaBytes], [PixelLayout.BgraBytes], [PixelLayout.ArgbBytes] or [PixelLayout.AbgrBytes].
+ * It has the matching alpha kind and `rowStride` from the bytes per row.
  * Every other image is drawn into an sRGB bitmap and comes back as [PixelLayout.RgbaBytes]
  * with [AlphaKind.Premultiplied].
  * In both cases the first row of the buffer is the top row of the image.
  */
 public fun CGImageRef.toPixelBuffer(): PixelBuffer = copyDirect() ?: copyByDrawing()
 
-/** The direct copy, or null when the image is not in one of the six forms of [toCGImage]. */
+/** The direct copy, or null when the image is not in one of the forms of [toCGImage]. */
 private fun CGImageRef.copyDirect(): PixelBuffer? {
     if (CGImageGetBitsPerComponent(this).convert<Long>() != 8L) return null
     if (CGImageGetBitsPerPixel(this).convert<Long>() != 32L) return null
     if (!isSrgb()) return null
     val info = CGImageGetBitmapInfo(this)
-    val form = forms.firstOrNull { (layout, alphaKind) -> bitmapInfoOf(layout, alphaKind) == info } ?: return null
+    val form = forms.firstOrNull { (layout, alphaKind) -> normalized(bitmapInfoOf(layout, alphaKind)) == normalized(info) }
+        ?: return null
 
     val width = CGImageGetWidth(this).convert<Long>()
     val height = CGImageGetHeight(this).convert<Long>()
@@ -153,9 +165,9 @@ private fun CGImageRef.copyDirect(): PixelBuffer? {
     }
 }
 
-/** The six forms of [toCGImage] that [copyDirect] reads, as their byte layout and alpha kind. */
+/** The forms of [toCGImage] that [copyDirect] reads, as their byte layout and alpha kind. */
 private val forms: List<Pair<PixelLayout, AlphaKind>> =
-    listOf(PixelLayout.RgbaBytes, PixelLayout.BgraBytes).flatMap { layout -> AlphaKind.entries.map { layout to it } }
+    PixelLayout.entries.filter { it != PixelLayout.ArgbInt }.flatMap { layout -> AlphaKind.entries.map { layout to it } }
 
 private fun CGImageRef.isSrgb(): Boolean {
     val name = CGColorSpaceCopyName(CGImageGetColorSpace(this)) ?: return false

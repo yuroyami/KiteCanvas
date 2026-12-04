@@ -213,7 +213,13 @@ class ConvertTest {
         val bytes = ByteArray(pixels.size * 4)
         for ((n, p) in pixels.withIndex()) {
             val (a, r, g, b) = p.toList()
-            val order = if (layout == PixelLayout.RgbaBytes) listOf(r, g, b, a) else listOf(b, g, r, a)
+            val order = when (layout) {
+                PixelLayout.ArgbInt -> error("handled above")
+                PixelLayout.RgbaBytes -> listOf(r, g, b, a)
+                PixelLayout.BgraBytes -> listOf(b, g, r, a)
+                PixelLayout.ArgbBytes -> listOf(a, r, g, b)
+                PixelLayout.AbgrBytes -> listOf(a, b, g, r)
+            }
             for (k in 0..3) bytes[n * 4 + k] = order[k].toByte()
         }
         return PixelBuffer.ofBytes(bytes, width, height, layout, alphaKind)

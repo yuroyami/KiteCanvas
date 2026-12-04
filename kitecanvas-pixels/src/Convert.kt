@@ -104,40 +104,42 @@ private fun alphaOp(from: AlphaKind, to: AlphaKind): Int = when {
     else -> if (to == AlphaKind.Straight) OP_UNPREMULTIPLY else OP_UNPREMULTIPLY_OPAQUE
 }
 
-/** Reads the stored channels at [i] as `0xAARRGGBB`. */
+/** Reads the stored channels at [i] as `0xAARRGGBB`. [i] is an int index for [PixelLayout.ArgbInt], else a byte index. */
 @Suppress("NOTHING_TO_INLINE")
-private inline fun readArgb(layout: PixelLayout, ints: IntArray?, bytes: ByteArray?, i: Int): Int = when (layout) {
+internal inline fun readArgb(layout: PixelLayout, ints: IntArray?, bytes: ByteArray?, i: Int): Int = when (layout) {
     PixelLayout.ArgbInt -> ints!![i]
-    PixelLayout.RgbaBytes -> {
-        val bs = bytes!!
-        pack(bs[i + 3].toInt() and 0xFF, bs[i].toInt() and 0xFF, bs[i + 1].toInt() and 0xFF, bs[i + 2].toInt() and 0xFF)
-    }
-    PixelLayout.BgraBytes -> {
-        val bs = bytes!!
-        pack(bs[i + 3].toInt() and 0xFF, bs[i + 2].toInt() and 0xFF, bs[i + 1].toInt() and 0xFF, bs[i].toInt() and 0xFF)
+    PixelLayout.RgbaBytes -> packBytes(bytes!!, i, aAt = 3, rAt = 0, gAt = 1, bAt = 2)
+    PixelLayout.BgraBytes -> packBytes(bytes!!, i, aAt = 3, rAt = 2, gAt = 1, bAt = 0)
+    PixelLayout.ArgbBytes -> packBytes(bytes!!, i, aAt = 0, rAt = 1, gAt = 2, bAt = 3)
+    PixelLayout.AbgrBytes -> packBytes(bytes!!, i, aAt = 0, rAt = 3, gAt = 2, bAt = 1)
+}
+
+/** Writes `0xAARRGGBB` pixel [p] at [i]. [i] is an int index for [PixelLayout.ArgbInt], else a byte index. */
+@Suppress("NOTHING_TO_INLINE")
+internal inline fun writeArgb(layout: PixelLayout, ints: IntArray?, bytes: ByteArray?, i: Int, p: Int) {
+    when (layout) {
+        PixelLayout.ArgbInt -> ints!![i] = p
+        PixelLayout.RgbaBytes -> unpackBytes(bytes!!, i, p, aAt = 3, rAt = 0, gAt = 1, bAt = 2)
+        PixelLayout.BgraBytes -> unpackBytes(bytes!!, i, p, aAt = 3, rAt = 2, gAt = 1, bAt = 0)
+        PixelLayout.ArgbBytes -> unpackBytes(bytes!!, i, p, aAt = 0, rAt = 1, gAt = 2, bAt = 3)
+        PixelLayout.AbgrBytes -> unpackBytes(bytes!!, i, p, aAt = 0, rAt = 3, gAt = 2, bAt = 1)
     }
 }
 
-/** Writes `0xAARRGGBB` pixel [p] at [i]. */
 @Suppress("NOTHING_TO_INLINE")
-private inline fun writeArgb(layout: PixelLayout, ints: IntArray?, bytes: ByteArray?, i: Int, p: Int) {
-    when (layout) {
-        PixelLayout.ArgbInt -> ints!![i] = p
-        PixelLayout.RgbaBytes -> {
-            val bs = bytes!!
-            bs[i] = (p shr 16).toByte()
-            bs[i + 1] = (p shr 8).toByte()
-            bs[i + 2] = p.toByte()
-            bs[i + 3] = (p ushr 24).toByte()
-        }
-        PixelLayout.BgraBytes -> {
-            val bs = bytes!!
-            bs[i] = p.toByte()
-            bs[i + 1] = (p shr 8).toByte()
-            bs[i + 2] = (p shr 16).toByte()
-            bs[i + 3] = (p ushr 24).toByte()
-        }
-    }
+private inline fun packBytes(bs: ByteArray, i: Int, aAt: Int, rAt: Int, gAt: Int, bAt: Int): Int = pack(
+    bs[i + aAt].toInt() and 0xFF,
+    bs[i + rAt].toInt() and 0xFF,
+    bs[i + gAt].toInt() and 0xFF,
+    bs[i + bAt].toInt() and 0xFF,
+)
+
+@Suppress("NOTHING_TO_INLINE")
+private inline fun unpackBytes(bs: ByteArray, i: Int, p: Int, aAt: Int, rAt: Int, gAt: Int, bAt: Int) {
+    bs[i + aAt] = (p ushr 24).toByte()
+    bs[i + rAt] = (p shr 16).toByte()
+    bs[i + gAt] = (p shr 8).toByte()
+    bs[i + bAt] = p.toByte()
 }
 
 @Suppress("NOTHING_TO_INLINE")

@@ -2,7 +2,11 @@
 
 package io.github.yuroyami.kitecanvas.pixels
 
-/** How the alpha channel of a [PixelBuffer] relates to its colour channels. */
+/**
+ * How the alpha channel of a [PixelBuffer] relates to its colour channels.
+ *
+ * The set is complete. A `when` over it needs no `else`.
+ */
 public enum class AlphaKind {
     /** The colour channels are not multiplied by alpha. */
     Straight,

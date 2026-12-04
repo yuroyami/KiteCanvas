@@ -32,11 +32,12 @@ test-dependencies@android:
   - $libs.robolectric
 
 # The Robolectric test runner needs JUnit 4.
-# minSdk is the lowest level that the Android tests pass on. Below 26, Robolectric's native graphics fails them.
+# minSdk 21: KitePDF and libmpv-kotlin-multiplatform declare 21. The Robolectric tests start at 26,
+# where Robolectric runs its native graphics. An emulator run at 21 decides if 21 stays.
 settings@android:
   junit: junit-4
   android:
-    minSdk: 26
+    minSdk: 21
 
 # The BufferedImage tests draw with Graphics2D and need no display.
 test-settings@jvm:

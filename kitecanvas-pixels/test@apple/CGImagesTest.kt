@@ -73,7 +73,8 @@ class CGImagesTest {
         for ((layout, alphaKind) in pairs()) {
             val back = TestPattern.create(layout, alphaKind).toCGImage().use { it.toPixelBuffer() }
             assertEquals(alphaKind, back.alphaKind, "$layout $alphaKind")
-            val expectedLayout = if (layout == PixelLayout.RgbaBytes) PixelLayout.RgbaBytes else PixelLayout.BgraBytes
+            // An ArgbInt array holds B, G, R, A in memory on every Apple target.
+            val expectedLayout = if (layout == PixelLayout.ArgbInt) PixelLayout.BgraBytes else layout
             assertEquals(expectedLayout, back.layout, "$layout $alphaKind")
             assertSamePixels(TestPattern.create(layout, alphaKind), back, tolerance = 0)
         }
@@ -91,7 +92,11 @@ class CGImagesTest {
                 assertEquals(TestPattern.WIDTH * 4L, CGImageGetBytesPerRow(image).convert<Long>(), name)
                 assertEquals(expectedAlphaInfo(layout, alphaKind), CGImageGetAlphaInfo(image), name)
                 val order = (CGImageGetBitmapInfo(image) and kCGBitmapByteOrderMask).convert<Long>()
-                val expectedOrder = if (layout == PixelLayout.RgbaBytes) kCGBitmapByteOrderDefault else kCGBitmapByteOrder32Little
+                val expectedOrder = when (layout) {
+                    PixelLayout.RgbaBytes -> kCGBitmapByteOrderDefault
+                    PixelLayout.ArgbBytes -> kCGBitmapByteOrder32Big
+                    PixelLayout.ArgbInt, PixelLayout.BgraBytes, PixelLayout.AbgrBytes -> kCGBitmapByteOrder32Little
+                }
                 assertEquals(expectedOrder.convert<Long>(), order, name)
                 val space = CGColorSpaceCopyName(CGImageGetColorSpace(image))
                 try {
@@ -104,7 +109,10 @@ class CGImagesTest {
     }
 
     private fun expectedAlphaInfo(layout: PixelLayout, alphaKind: AlphaKind): CGImageAlphaInfo {
-        val last = layout == PixelLayout.RgbaBytes
+        val last = when (layout) {
+            PixelLayout.RgbaBytes, PixelLayout.AbgrBytes -> true
+            PixelLayout.ArgbInt, PixelLayout.BgraBytes, PixelLayout.ArgbBytes -> false
+        }
         return when (alphaKind) {
             AlphaKind.Straight -> if (last) CGImageAlphaInfo.kCGImageAlphaLast else CGImageAlphaInfo.kCGImageAlphaFirst
             AlphaKind.Premultiplied -> if (last) CGImageAlphaInfo.kCGImageAlphaPremultipliedLast else CGImageAlphaInfo.kCGImageAlphaPremultipliedFirst
@@ -213,21 +221,19 @@ class CGImagesTest {
     }
 
     @Test
-    fun bigEndianRgbaImageIsDrawnIntoPremultipliedRgba() {
-        // An sRGB image in a form that toCGImage does not make: alpha first in big-endian order, so A, R, G, B in memory.
-        val pattern = TestPattern.create(PixelLayout.ArgbInt, AlphaKind.Premultiplied)
-        val bytes = ByteArray(pattern.ints.size * 4)
-        for ((i, p) in pattern.ints.withIndex()) {
-            bytes[i * 4] = (p ushr 24).toByte()
-            bytes[i * 4 + 1] = (p shr 16).toByte()
-            bytes[i * 4 + 2] = (p shr 8).toByte()
-            bytes[i * 4 + 3] = p.toByte()
-        }
+    fun bigEndianArgbImageIsCopiedAsArgbBytes() {
+        // An sRGB image with alpha first in big-endian order, so A, R, G, B in memory, as an ArgbBytes buffer stores it.
+        val pattern = TestPattern.create(PixelLayout.ArgbBytes, AlphaKind.Premultiplied)
         val space = CGColorSpaceCreateWithName(kCGColorSpaceSRGB)
         val info = kCGBitmapByteOrder32Big or CGImageAlphaInfo.kCGImageAlphaPremultipliedFirst.value
-        val image = imageFromBytes(bytes, pattern.width, pattern.height, 32, pattern.width * 4, space, info)
+        val image = imageFromBytes(pattern.bytes, pattern.width, pattern.height, 32, pattern.width * 4, space, info)
         CGColorSpaceRelease(space)
-        checkDrawnCopy(image, pattern, "big-endian ARGB")
+        image.use {
+            val buffer = it.toPixelBuffer()
+            assertEquals(PixelLayout.ArgbBytes, buffer.layout)
+            assertEquals(AlphaKind.Premultiplied, buffer.alphaKind)
+            assertSamePixels(pattern, buffer, tolerance = 0)
+        }
     }
 
     private fun checkDrawnCopy(image: CGImageRef, expected: PixelBuffer, name: String) {
