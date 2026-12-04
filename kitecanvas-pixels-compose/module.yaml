@@ -49,8 +49,11 @@ test-dependencies@jvm:
 test-dependencies@android:
   - $libs.robolectric
 
+# Compose Multiplatform 1.13.0 needs minSdk 24.
 settings@android:
   junit: junit-4
+  android:
+    minSdk: 24
 
 settings:
   kotlin:

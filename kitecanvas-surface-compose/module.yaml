@@ -20,6 +20,11 @@ dependencies:
   - $libs.compose.foundation
   - $libs.compose.ui
 
+# Compose Multiplatform 1.13.0 needs minSdk 24.
+settings@android:
+  android:
+    minSdk: 24
+
 settings:
   android:
     namespace: io.github.yuroyami.kitecanvas.surface.compose

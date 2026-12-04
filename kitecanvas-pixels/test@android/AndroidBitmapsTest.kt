@@ -24,7 +24,7 @@ import kotlin.test.assertTrue
 /** The Android hand-off, on real bitmaps from Robolectric's native graphics. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [29, 35])
+@Config(sdk = [26, 29, 35])
 class AndroidBitmapsTest {
 
     private fun pairs(): List<Pair<PixelLayout, AlphaKind>> =

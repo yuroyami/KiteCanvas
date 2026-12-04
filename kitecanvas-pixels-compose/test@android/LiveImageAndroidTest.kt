@@ -22,7 +22,7 @@ import org.robolectric.annotation.GraphicsMode
 /** The live image on Android, on real bitmaps from Robolectric's native graphics. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [29, 35])
+@Config(sdk = [24, 29, 35])
 class LiveImageAndroidTest {
 
     private fun pairs(): List<Pair<PixelLayout, AlphaKind>> =
