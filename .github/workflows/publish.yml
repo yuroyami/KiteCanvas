@@ -1,0 +1,141 @@
+name: Publish
+
+# A release of the five published modules: built on one Mac, checked, signed and sent to Maven Central
+# as one deployment. It runs when the owner publishes a GitHub release, and by hand as a dry run that
+# builds, signs and checks the zip without uploading it. It never runs on a pull request.
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Build, sign and check the zip without uploading it
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+env:
+  KOTLIN_CLI_NO_WELCOME_BANNER: 1
+  MODULES: kitecanvas-pixels kitecanvas-pixels-testkit kitecanvas-pixels-skia kitecanvas-pixels-compose kitecanvas-pixels-browser
+
+# Apple targets build only on a Mac, and a release publishes every target from one build. The secrets sit
+# on the steps that sign or upload, not on the job, so the steps that download and run the toolchain never see them.
+jobs:
+  publish:
+    name: Publish to Maven Central
+    runs-on: macos-26
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Cache the Kotlin Toolchain downloads
+        uses: actions/cache@v6
+        with:
+          path: ~/Library/Caches/JetBrains/Kotlin
+          key: kotlin-toolchain-${{ runner.os }}-${{ hashFiles('kotlin', 'project.yaml', '**/module.yaml', '*.module-template.yaml', 'libs.versions.toml', 'build-plugins/**/module.yaml') }}
+          restore-keys: kotlin-toolchain-${{ runner.os }}-
+
+      - name: Install the Android SDK platform
+        run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2" "build-tools;37.0.0"'
+
+      # settings.publishing.version of library.module-template.yaml, which every module publishes at.
+      - name: Read the version
+        id: version
+        run: |
+          version=$(awk '/^  publishing:/ { found = 1 } found && /^    version:/ { print $2; exit }' library.module-template.yaml)
+          test -n "$version"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "Publishing KiteCanvas $version"
+
+      # A release whose tag does not name the version would publish another version than it says.
+      - name: Check that the tag names the version
+        if: ${{ github.event_name == 'release' }}
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          if [ "$TAG" != "$VERSION" ] && [ "$TAG" != "v$VERSION" ]; then
+            echo "::error::the release tag $TAG does not name version $VERSION of library.module-template.yaml"
+            exit 1
+          fi
+
+      # The toolchain starts one 3 GB compiler JVM for each native task with no limit, so each call
+      # compiles one module for one platform. The API checks and the publish read these klibs.
+      - name: Compile every platform, one module and one platform at a time
+        run: |
+          for m in $MODULES; do
+            tasks=$(./kotlin show tasks | sed -nE "s/^task (:$m:compile([A-Za-z0-9]+Release|Js|WasmJs|WasmWasi))( .*)?$/\1/p" | grep -vE 'Test|AndroidRelease$')
+            test -n "$tasks"
+            for task in $tasks; do
+              echo "::group::$task"
+              ./kotlin task "$task"
+              echo "::endgroup::"
+            done
+          done
+          ./kotlin build -p jvm -p android
+
+      - name: Check the public API against the dumps
+        run: ./kotlin check abi androidAbi klibAbi klibOnlyAbi
+
+      # Each module.yaml names its modules with -m, so the publish takes exactly the five modules.
+      - name: List the modules for the toolchain
+        id: modules
+        run: |
+          args=""
+          for m in $MODULES; do
+            test -f "$m/module.yaml" || { echo "::error::$m has no module.yaml"; exit 1; }
+            args="$args -m $m"
+          done
+          echo "args=$args" >> "$GITHUB_OUTPUT"
+
+      # Every run first publishes to Maven Local, signed, and checks what a user would get.
+      # Only files that pass go to Maven Central.
+      - name: Build and sign into Maven Local
+        env:
+          KOTLIN_TOOLCHAIN_SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
+          KOTLIN_TOOLCHAIN_SIGNING_KEY_PASSPHRASE: ${{ secrets.SIGNING_KEY_PASSWORD }}
+        # shellcheck disable=SC2086
+        run: ./kotlin publish mavenLocal --non-transitive ${{ steps.modules.outputs.args }}
+
+      - name: Check the published files
+        run: python3 scripts/check-published.py --version "${{ steps.version.outputs.version }}"
+
+      # The toolchain zips each module on its own and would upload one deployment for each module. The
+      # script merges the zips into one, so Central checks the whole release and publishes all of it or nothing.
+      - name: Build the Maven Central zip
+        env:
+          KOTLIN_TOOLCHAIN_SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
+          KOTLIN_TOOLCHAIN_SIGNING_KEY_PASSPHRASE: ${{ secrets.SIGNING_KEY_PASSWORD }}
+        run: |
+          # The module names split into words on purpose.
+          # shellcheck disable=SC2086
+          scripts/central-zip.sh build/central-bundle.zip $MODULES
+
+      # The zip holds the files of scripts/central-files.txt and nothing else: no surface or vector file.
+      - name: Compare the zip with the committed file list
+        run: python3 scripts/check-central-zip.py build/central-bundle.zip "${{ steps.version.outputs.version }}"
+
+      # publishingMode of library.module-template.yaml sets what Central does after its checks:
+      # auto publishes the deployment, manual waits until the owner clicks Publish on the Central Portal.
+      - name: Upload to Maven Central
+        if: ${{ github.event_name == 'release' || !inputs.dry_run }}
+        env:
+          MAVEN_CENTRAL_USERNAME: ${{ secrets.MAVEN_CENTRAL_USERNAME }}
+          MAVEN_CENTRAL_PASSWORD: ${{ secrets.MAVEN_CENTRAL_PASSWORD }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          mode=$(awk '/^    mavenCentral:/ { found = 1 } found && /^      publishingMode:/ { print $2; exit }' library.module-template.yaml)
+          case $mode in
+            auto) type=AUTOMATIC ;;
+            manual) type=USER_MANAGED ;;
+            *)
+              echo "::error::publishingMode of library.module-template.yaml is '$mode', not auto or manual"
+              exit 1
+              ;;
+          esac
+          scripts/central-upload.sh build/central-bundle.zip "KiteCanvas $VERSION" "$type"
