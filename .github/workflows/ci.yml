@@ -302,7 +302,7 @@ jobs:
           - api: 21
             target: default
             tasks: ':pixels:connectedAndroidTest'
-          - api: 37
+          - api: '37.0'
             target: google_apis
             tasks: 'connectedAndroidTest'
     steps:
