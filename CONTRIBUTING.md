@@ -12,6 +12,8 @@ KiteCanvas has three layers. A library gives its result to the layer that fits.
 | Surface | `kitecanvas-surface`, `kitecanvas-surface-compose` | Host a native video or GPU surface in a platform view or in Compose. |
 | Vector | `kitecanvas-vector` | Draw paths and strokes in plain Kotlin, the same on every target. |
 
+The surface and vector modules build, but they are not published yet. Their publishing turns on in the release that ships their layer.
+
 ## The gate
 
 Run these commands before every commit. All of them must pass.
@@ -34,7 +36,10 @@ The Android code has host tests. They run on the JVM with Robolectric, so they n
 
 ```sh
 ./kotlin test -p android -m kitecanvas-pixels
+./kotlin test -p android -m kitecanvas-pixels-compose
 ```
+
+The tests of `kitecanvas-pixels` run on SDK 26, 29 and 35. The tests of `kitecanvas-pixels-compose` run on SDK 24, 29 and 35. The lowest level of each list is the `minSdk` of its module. When you change a `minSdk`, change the lowest level of its test list too.
 
 A Kotlin/Native build starts one compiler process for each target, and each process can use 3 GB of memory. Build only the platforms that your change touches, for example `./kotlin build -m kitecanvas-pixels -p macosArm64`.
 
