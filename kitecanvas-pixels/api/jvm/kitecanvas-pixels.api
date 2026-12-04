@@ -8,6 +8,8 @@ public final class io/github/yuroyami/kitecanvas/pixels/AlphaKind : java/lang/En
 }
 
 public final class io/github/yuroyami/kitecanvas/pixels/BufferedImagesKt {
+	public static final fun asBufferedImage (Lio/github/yuroyami/kitecanvas/pixels/PixelBuffer;)Ljava/awt/image/BufferedImage;
+	public static final fun asPixelBuffer (Ljava/awt/image/BufferedImage;)Lio/github/yuroyami/kitecanvas/pixels/PixelBuffer;
 	public static final fun toBufferedImage (Lio/github/yuroyami/kitecanvas/pixels/PixelBuffer;)Ljava/awt/image/BufferedImage;
 	public static final fun toPixelBuffer (Ljava/awt/image/BufferedImage;)Lio/github/yuroyami/kitecanvas/pixels/PixelBuffer;
 }

@@ -11,6 +11,14 @@ package io.github.yuroyami.kitecanvas.pixels
  */
 public fun PixelBuffer.converted(layout: PixelLayout, alphaKind: AlphaKind): PixelBuffer {
     if (layout == this.layout && alphaKind == this.alphaKind) return this
+    return copied(layout, alphaKind)
+}
+
+/**
+ * Returns a copy of the pixels of this buffer in [layout] with [alphaKind], even when both already match.
+ * The copy has a new array with no row padding and offset 0.
+ */
+internal fun PixelBuffer.copied(layout: PixelLayout, alphaKind: AlphaKind): PixelBuffer {
     val pixels = width.toLong() * height
     val target = if (layout == PixelLayout.ArgbInt) {
         require(pixels <= Int.MAX_VALUE) { "A ${width}x$height buffer does not fit in one IntArray" }
