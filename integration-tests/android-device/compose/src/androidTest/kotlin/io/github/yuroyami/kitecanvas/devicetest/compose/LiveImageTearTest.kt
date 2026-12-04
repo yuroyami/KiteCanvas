@@ -70,18 +70,13 @@ class LiveImageTearTest {
             Thread.sleep(500)
             val view = content ?: fail("The activity has no content view")
             val origin = IntArray(2)
-            val bars = IntArray(2)
-            InstrumentationRegistry.getInstrumentation().runOnMainSync {
-                view.getLocationOnScreen(origin)
-                // An edge-to-edge window draws under the system bars, so the check skips them.
-                @Suppress("DEPRECATION")
-                view.rootWindowInsets?.let { bars[0] = it.systemWindowInsetTop; bars[1] = it.systemWindowInsetBottom }
-            }
-            // Four pixels in from each edge, where the scaled image has no blend with the background.
-            val left = origin[0] + 4
-            val top = origin[1] + bars[0] + 4
-            val right = origin[0] + view.width - 4
-            val bottom = origin[1] + view.height - bars[1] - 4
+            InstrumentationRegistry.getInstrumentation().runOnMainSync { view.getLocationOnScreen(origin) }
+            // The middle half of the view. An edge-to-edge window draws under the system bars, and on
+            // API 37 the old inset API reports less than the bars cover, so the check stays clear of every edge.
+            val left = origin[0] + view.width / 4
+            val top = origin[1] + view.height / 4
+            val right = origin[0] + view.width * 3 / 4
+            val bottom = origin[1] + view.height * 3 / 4
             // The first frame of the window can take seconds on an emulator. Until it is on screen, a
             // screenshot shows the starting window. The check starts once the screen shows a frame.
             val deadline = System.nanoTime() + 10_000_000_000L
