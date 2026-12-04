@@ -1,0 +1,89 @@
+name: Docs
+
+# Builds the MkDocs Material site and the Dokka API reference into one folder, with the API reference at /api/
+# to match the "API reference" link in mkdocs.yml. The job uploads the folder as the "site" artifact.
+#
+# GitHub Pages is not turned on for this repository yet, so the workflow has no deploy job and no push trigger.
+# When Pages is on, add the push trigger and a deploy job as in the other Kite libraries.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A newer run cancels the older one. The run only builds, so nothing is lost.
+concurrency:
+  group: docs-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  KOTLIN_CLI_NO_WELCOME_BANNER: 1
+
+jobs:
+  build:
+    # The API reference documents src@apple, and only a Mac has the Apple platform libraries.
+    runs-on: macos-26
+    # A cold toolchain cache downloads Kotlin/Native and its LLVM first. A job that times out saves no cache.
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.x'
+
+      - name: Install MkDocs Material
+        run: pip install -r docs/requirements.txt
+
+      - name: Build the docs site
+        run: mkdocs build --strict --site-dir site
+
+      - name: Cache the Kotlin Toolchain downloads
+        uses: actions/cache@v6
+        with:
+          path: ~/Library/Caches/JetBrains/Kotlin
+          key: kotlin-toolchain-${{ runner.os }}-${{ hashFiles('kotlin', 'project.yaml', '**/module.yaml', '*.module-template.yaml', 'libs.versions.toml', 'build-plugins/**/module.yaml') }}
+          restore-keys: kotlin-toolchain-${{ runner.os }}-
+
+      # The src@android pages resolve the Android API from this platform.
+      # The runner has sdkmanager only under the SDK, not on PATH.
+      - name: Install the Android SDK platform
+        run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2"'
+
+      # The src@apple pages read the Kotlin/Native platform libraries from the toolchain cache.
+      # One native compile puts Kotlin/Native there.
+      - name: Download Kotlin/Native
+        run: ./kotlin task :kitecanvas-pixels:compileMacosArm64Debug
+
+      - name: Generate the Dokka API reference
+        run: |
+          # `do` is a command of the kotlin script here, not the shell keyword.
+          # `dokkaSite` reads the output of `dokka`, so it runs `dokka` first.
+          # shellcheck disable=SC1010
+          ./kotlin do dokkaSite
+
+      - name: Verify the complete API reference
+        run: |
+          for module in kitecanvas-pixels kitecanvas-pixels-compose kitecanvas-pixels-skia kitecanvas-pixels-testkit
+          do
+            test -f "build/dokka/html/$module/index.html"
+          done
+          if grep -rl 'ERROR CLASS' build/dokka/html; then exit 1; fi
+
+      - name: Merge the API reference into the site
+        run: |
+          mkdir -p site/api
+          cp -r build/dokka/html/. site/api/
+          touch site/.nojekyll
+
+      - name: Upload the site
+        uses: actions/upload-artifact@v7
+        with:
+          name: site
+          path: site
+          # The action leaves out dot files unless asked, and the site has a .nojekyll file.
+          include-hidden-files: true
