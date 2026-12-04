@@ -27,8 +27,9 @@ product:
 apply:
   - //library.module-template.yaml
 
+# Exported: PixelBuffer is in the public API.
 dependencies:
-  - //kitecanvas-pixels
+  - //kitecanvas-pixels: exported
 
 settings:
   android:

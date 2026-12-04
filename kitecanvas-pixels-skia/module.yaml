@@ -18,9 +18,10 @@ product:
 apply:
   - //library.module-template.yaml
 
+# Both are exported: their types are in the public API.
 dependencies:
   - //kitecanvas-pixels: exported
-  - $libs.skiko
+  - $libs.skiko: exported
 
 # The test pattern, the checkerboard and the pixel comparison for the pattern tests.
 test-dependencies:
