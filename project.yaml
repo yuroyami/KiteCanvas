@@ -1,5 +1,6 @@
 modules:
   - build-plugins/abi-check
+  - build-plugins/dokka
   - build-plugins/klib-abi-check
   - kitecanvas-pixels
   - kitecanvas-pixels-browser
@@ -12,4 +13,5 @@ modules:
 
 plugins:
   - //build-plugins/abi-check
+  - //build-plugins/dokka
   - //build-plugins/klib-abi-check

@@ -187,3 +187,20 @@ plugins:
     # `./kotlin check klibAbi` reads the klib of each of these platforms. Compile each one first,
     # one platform for each call: `./kotlin task :kitecanvas-pixels:compile<Platform>Release`.
     klibPlatforms: [ iosArm64, iosSimulatorArm64, iosX64, macosArm64, tvosArm64, tvosSimulatorArm64, watchosArm64, watchosDeviceArm64, watchosSimulatorArm64, linuxX64, linuxArm64, mingwX64, js, wasmJs, wasmWasi ]
+  dokka:
+    enabled: true
+    moduleName: kitecanvas-pixels
+    includes: [ Module.md ]
+    # The hand-offs to BufferedImage, Bitmap and CGImage live in these platform folders.
+    platformSourceDirs: [ src@jvm, src@android, src@apple ]
+    customStyleSheets: [ ../docs/api-theme/kite.css ]
+    templatesDir: ../dokka-templates
+    footerMessage: Apache-2.0 · KiteCanvas is part of the Kite family.
+    sourceLinkUrl: https://github.com/yuroyami/KiteCanvas/blob/main/kitecanvas-pixels/src
+    # `./kotlin do dokkaSite` merges the pages of these modules into build/dokka/html.
+    siteName: KiteCanvas
+    siteModules: [ kitecanvas-pixels, kitecanvas-pixels-compose, kitecanvas-pixels-skia, kitecanvas-pixels-testkit ]
+    siteIncludes:
+      - ../kitecanvas-pixels-compose/Module.md
+      - ../kitecanvas-pixels-skia/Module.md
+      - ../kitecanvas-pixels-testkit/Module.md

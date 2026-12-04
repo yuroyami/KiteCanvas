@@ -135,3 +135,11 @@ plugins:
     # `./kotlin check klibAbi` reads the klib of each of these platforms. Compile each one first,
     # one platform for each call: `./kotlin task :kitecanvas-pixels-skia:compile<Platform>Release`.
     klibPlatforms: [ js, wasmJs, iosArm64, iosSimulatorArm64, iosX64, macosArm64, tvosArm64, tvosSimulatorArm64, linuxX64, linuxArm64 ]
+  dokka:
+    enabled: true
+    moduleName: kitecanvas-pixels-skia
+    includes: [ Module.md ]
+    customStyleSheets: [ ../docs/api-theme/kite.css ]
+    templatesDir: ../dokka-templates
+    footerMessage: Apache-2.0 · KiteCanvas is part of the Kite family.
+    sourceLinkUrl: https://github.com/yuroyami/KiteCanvas/blob/main/kitecanvas-pixels-skia/src
