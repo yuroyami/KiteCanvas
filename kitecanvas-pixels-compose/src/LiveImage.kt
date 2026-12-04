@@ -7,8 +7,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import io.github.yuroyami.kitecanvas.pixels.AlphaKind
 import io.github.yuroyami.kitecanvas.pixels.PixelBuffer
 import io.github.yuroyami.kitecanvas.pixels.convertInto
-import kotlin.concurrent.atomics.AtomicBoolean
-import kotlin.concurrent.atomics.ExperimentalAtomicApi
+import kotlinx.atomicfu.atomic
 
 /**
  * One Compose image that takes new pixels many times per second, for example a video frame.
@@ -22,7 +21,6 @@ import kotlin.concurrent.atomics.ExperimentalAtomicApi
  * Throws [IllegalArgumentException] for a width or a height of 0,
  * or when one frame does not fit in one `ByteArray`.
  */
-@OptIn(ExperimentalAtomicApi::class)
 public class LiveImage(
     /** The width in pixels. */
     public val width: Int,
@@ -36,7 +34,7 @@ public class LiveImage(
     private var scratch: StagingBuffer
     private var pending: StagingBuffer
     private var dirty = false
-    private val locked = AtomicBoolean(false)
+    private val locked = atomic(false)
     private val versionState = mutableIntStateOf(0)
 
     init {
@@ -99,13 +97,13 @@ public class LiveImage(
 
     // A spin lock. Each holder keeps it for one swap or one install.
     private fun lock() {
-        while (!locked.compareAndSet(expectedValue = false, newValue = true)) {
+        while (!locked.compareAndSet(expect = false, update = true)) {
             // Spin.
         }
     }
 
     private fun unlock() {
-        locked.store(false)
+        locked.value = false
     }
 }
 

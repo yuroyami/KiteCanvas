@@ -24,6 +24,8 @@ dependencies:
   - $libs.compose.ui.graphics: exported
   # LiveImage keeps its version as Compose state.
   - $libs.compose.runtime
+  # The lock of LiveImage.
+  - $libs.atomicfu
 
 dependencies@skiko:
   - //kitecanvas-pixels-skia
