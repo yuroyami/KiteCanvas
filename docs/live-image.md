@@ -1,0 +1,60 @@
+# LiveImage
+
+Module: `kitecanvas-pixels-compose`.
+
+`LiveImage` is one Compose image that takes new pixels many times per second, for example video frames.
+`toImageBitmap` makes a new image for each call. `LiveImage` keeps one image and copies each new frame into it.
+
+```kotlin
+@OptIn(ExperimentalKiteCanvasApi::class)
+@Composable
+fun Player(frames: Flow<PixelBuffer>) {
+    val live = remember { LiveImage(width = 640, height = 360) }
+    LaunchedEffect(frames) {
+        frames.collect { frame -> live.write(frame) }
+    }
+    Image(painter = live.painter, contentDescription = null)
+}
+```
+
+## How it works
+
+- `write(pixels)` copies a frame into the image. A later change to `pixels` does not show in the image.
+- One thread at a time calls `write`. It can be any thread.
+- `painter` draws the newest frame and draws again after each write.
+- `version` is Compose state. It starts at 0 and grows by one after each write.
+- Before the first write the image is transparent.
+
+Draw with `painter`. If you read `bitmap` yourself, read it inside a draw scope on the thread that draws, and read it
+again in each draw. Do not keep the result for a later draw.
+
+## Opaque frames
+
+`LiveImage(width, height, opaque = true)` ignores the alpha of each frame and draws every pixel with alpha 255.
+Before the first write it is black. Use it for video, which has no transparency.
+
+## Errors
+
+- The constructor throws `IllegalArgumentException` for a width or a height of 0, or when one frame does not fit in
+  one `ByteArray`.
+- `write` throws `IllegalArgumentException` when the frame size differs from the image size.
+
+## Limits in 0.1.0
+
+- A test on the JVM shows that a draw never shows parts of two frames. No test proves this on the other platforms yet.
+- `LiveImage` has no `close()`. The garbage collector frees its platform image.
+
+## The experimental marker
+
+`@ExperimentalKiteCanvasApi` marks an API that can change in any release, with no notice in the API difference.
+In 0.1.0 it marks `LiveImage` and the two [browser hand-offs](handoffs/browser.md).
+
+The marker is an opt-in at the error level, so code that uses a marked API does not compile without an opt-in.
+Opt in on the call site:
+
+```kotlin
+@OptIn(ExperimentalKiteCanvasApi::class)
+```
+
+Or opt in for a whole module with the compiler option
+`-opt-in=io.github.yuroyami.kitecanvas.pixels.ExperimentalKiteCanvasApi`.

@@ -1,0 +1,44 @@
+# Skia: Bitmap and Image
+
+Module: `kitecanvas-pixels-skia`. It runs where Skiko runs: the JVM desktop, iOS, macOS, tvOS, Linux, JS and wasmJs.
+
+```kotlin
+val image: Image = buffer.toSkiaImage()
+canvas.drawImage(image, 0f, 0f)
+image.close()
+```
+
+Skia has only `to…` hand-offs. Both directions copy.
+
+| Function | Copies? | Gives |
+|---|---|---|
+| `PixelBuffer.toSkiaBitmap()` | Yes | An immutable Skia `Bitmap` |
+| `PixelBuffer.toSkiaImage()` | Yes | A Skia `Image` |
+| `Bitmap.toPixelBuffer()` | Yes | A `BgraBytes` buffer |
+
+## Make a bitmap or an image
+
+Skia copies the pixels into its own memory, so your array can change afterwards.
+
+- A `Straight` or `Premultiplied` buffer gives premultiplied pixels in the 32-bit colour type of the platform.
+- An `Opaque` buffer gives an opaque bitmap with alpha 255 in every pixel.
+- The bitmap has no colour space, which Skia reads as sRGB.
+
+`toSkiaImage` makes the image from `toSkiaBitmap`, so the rules and the errors are the same.
+
+## Read a bitmap
+
+`Bitmap.toPixelBuffer` returns 8-bit sRGB pixels. Skia converts a bitmap in another colour space, such as Display P3,
+while it reads. The alpha kind follows the alpha type of the bitmap:
+
+| Skia alpha type | Alpha kind |
+|---|---|
+| `PREMUL` | `Premultiplied` |
+| `UNPREMUL` | `Straight` |
+| `OPAQUE` | `Opaque` |
+
+## Errors
+
+- `toSkiaBitmap` and `toSkiaImage` throw `IllegalArgumentException` for a width or a height of 0, or when the pixels
+  do not fit in one `ByteArray`. They throw `IllegalStateException` when Skia refuses the pixels.
+- `toPixelBuffer` throws `IllegalArgumentException` for any other alpha type, or when Skia cannot read the pixels.

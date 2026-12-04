@@ -1,0 +1,45 @@
+# Apple: CGImage
+
+Module: `kitecanvas-pixels`, on iOS, macOS, tvOS and watchOS.
+
+```kotlin
+val image = buffer.toCGImage()
+try {
+    val uiImage = UIImage.imageWithCGImage(image)
+    imageView.image = uiImage
+} finally {
+    CGImageRelease(image)   // you own the CGImage
+}
+```
+
+Apple has only `to…` hand-offs. Both directions copy.
+
+| Function | Copies? | Gives |
+|---|---|---|
+| `PixelBuffer.toCGImage()` | Yes, once, with no conversion | An sRGB `CGImage` that you release |
+| `CGImageRef.toPixelBuffer()` | Yes | A byte buffer |
+
+## Make a CGImage
+
+`toCGImage` copies the bytes once and converts none of them. Core Graphics reads every layout and alpha kind as it
+is stored. The image has 8 bits per component and 32 bits per pixel. Its bytes per row come from `rowStride`.
+
+You own the result. Release it with `CGImageRelease` when you no longer need it.
+
+## Read a CGImage
+
+`CGImageRef.toPixelBuffer` takes one of two paths:
+
+- An sRGB or DeviceRGB image with 8 bits per component and 32 bits per pixel, in one of the forms that `toCGImage`
+  makes, is copied with no conversion. The buffer gets the matching byte layout, alpha kind and `rowStride`.
+  DeviceRGB values count as sRGB values.
+- Every other image is drawn into an sRGB bitmap. That buffer is `RgbaBytes` with `Premultiplied` alpha.
+
+In both cases the first row of the buffer is the top row of the image.
+
+## Errors
+
+- `toCGImage` throws `IllegalArgumentException` for a width or a height of 0,
+  and `IllegalStateException` when Core Graphics makes no image.
+- `toPixelBuffer` throws `IllegalArgumentException` when the image does not fit in one `ByteArray`,
+  or when Core Graphics cannot make the bitmap to draw into.

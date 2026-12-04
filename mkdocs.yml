@@ -1,0 +1,85 @@
+site_name: KiteCanvas
+site_url: https://yuroyami.github.io/KiteCanvas/
+site_description: Hand pixels to the image type of each platform and back, from Kotlin Multiplatform common code.
+site_author: yuroyami
+copyright: Apache-2.0
+
+repo_name: yuroyami/KiteCanvas
+repo_url: https://github.com/yuroyami/KiteCanvas
+edit_uri: edit/main/docs/
+
+docs_dir: docs
+
+theme:
+  name: material
+  language: en
+  icon:
+    repo: fontawesome/brands/github
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: black
+      accent: deep purple
+      toggle:
+        icon: material/weather-night
+        name: Switch to dark mode
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: black
+      accent: deep purple
+      toggle:
+        icon: material/weather-sunny
+        name: Switch to light mode
+  features:
+    - navigation.instant
+    - navigation.tracking
+    - navigation.sections
+    - navigation.indexes
+    - navigation.top
+    - toc.follow
+    - content.code.copy
+    - content.code.annotate
+    - content.tabs.link
+    - search.suggest
+    - search.highlight
+    - search.share
+
+extra_css:
+  - theme/kite.css
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - md_in_html
+  - tables
+  - pymdownx.details
+  - pymdownx.superfences
+  - pymdownx.inlinehilite
+  - pymdownx.snippets
+  - pymdownx.tabbed:
+      alternate_style: true
+  - pymdownx.highlight:
+      anchor_linenums: true
+      line_spans: __span
+  - toc:
+      permalink: true
+      toc_depth: 3
+
+plugins:
+  - search
+
+nav:
+  - Home: index.md
+  - Guides:
+      - The pixel buffer: pixel-buffer.md
+      - JVM BufferedImage: handoffs/jvm.md
+      - Android Bitmap: handoffs/android.md
+      - Apple CGImage: handoffs/apple.md
+      - Skia Bitmap and Image: handoffs/skia.md
+      - Compose ImageBitmap: handoffs/compose.md
+      - Browser ImageData: handoffs/browser.md
+      - LiveImage: live-image.md
+      - The test kit: test-kit.md
+  - Reference:
+      - Targets and versions: targets-and-versions.md
+      - API reference: https://yuroyami.github.io/KiteCanvas/api/
