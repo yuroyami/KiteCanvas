@@ -12,7 +12,9 @@ import io.github.yuroyami.kitecanvas.pixels.testkit.checkerboard
 import io.github.yuroyami.kitecanvas.pixels.testkit.sourceOver
 import org.jetbrains.skia.Bitmap
 import org.jetbrains.skia.ColorAlphaType
+import org.jetbrains.skia.ColorSpace
 import org.jetbrains.skia.ColorType
+import org.jetbrains.skia.Image
 import org.jetbrains.skia.ImageInfo
 import org.jetbrains.skia.Surface
 import kotlin.math.abs
@@ -73,6 +75,35 @@ class SkiaBitmapsTest {
         PixelLayout.RgbaBytes, PixelLayout.BgraBytes -> 3
         PixelLayout.ArgbBytes, PixelLayout.AbgrBytes -> 0
         PixelLayout.ArgbInt -> error("ArgbInt stores ints")
+    }
+
+    @Test
+    fun displayP3BitmapComesBackAsSrgb() {
+        val w = TestPattern.WIDTH
+        val h = TestPattern.HEIGHT
+        // The pattern bytes, read as Display P3 values.
+        val p3Bytes = TestPattern.create(PixelLayout.BgraBytes, AlphaKind.Premultiplied).bytes
+        val p3Info = ImageInfo(w, h, ColorType.BGRA_8888, ColorAlphaType.PREMUL, ColorSpace.displayP3)
+        val p3 = Bitmap()
+        assertTrue(p3.installPixels(p3Info, p3Bytes, w * 4))
+
+        // Skia's own conversion: draw the bitmap into an sRGB surface.
+        val srgbInfo = ImageInfo(w, h, ColorType.BGRA_8888, ColorAlphaType.PREMUL, ColorSpace.sRGB)
+        val expected = Surface.makeRaster(srgbInfo).use { surface ->
+            Image.makeFromBitmap(p3).use { surface.canvas.drawImage(it, 0f, 0f) }
+            val bytes = Bitmap().use { b ->
+                assertTrue(b.allocPixels(srgbInfo))
+                assertTrue(surface.readPixels(b, 0, 0))
+                assertNotNull(b.readPixels(srgbInfo, w * 4, 0, 0))
+            }
+            PixelBuffer.ofBytes(bytes, w, h, PixelLayout.BgraBytes, AlphaKind.Premultiplied)
+        }
+        val back = p3.toPixelBuffer()
+        p3.close()
+
+        assertSamePixels(expected, back, tolerance = 1)
+        // The values change, so the read converted them.
+        assertTrue(p3Bytes.indices.any { abs((p3Bytes[it].toInt() and 0xFF) - (back.bytes[it].toInt() and 0xFF)) > 1 })
     }
 
     @Test

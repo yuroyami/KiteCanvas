@@ -10,6 +10,7 @@ import io.github.yuroyami.kitecanvas.pixels.PixelLayout
 import io.github.yuroyami.kitecanvas.pixels.convertInto
 import org.jetbrains.skia.Bitmap
 import org.jetbrains.skia.ColorAlphaType
+import org.jetbrains.skia.ColorSpace
 import org.jetbrains.skia.ColorType
 import org.jetbrains.skia.Image
 import org.jetbrains.skia.ImageInfo
@@ -75,6 +76,8 @@ public fun PixelBuffer.toSkiaImage(): Image {
 /**
  * Returns the pixels of this bitmap as a new [PixelLayout.BgraBytes] buffer. Copies the pixels.
  *
+ * The result holds 8-bit sRGB pixels. Skia converts a bitmap in another colour space, such as Display P3,
+ * to sRGB while it reads.
  * The alpha kind follows the alpha type of the bitmap: [ColorAlphaType.PREMUL] gives
  * [AlphaKind.Premultiplied], [ColorAlphaType.UNPREMUL] gives [AlphaKind.Straight] and
  * [ColorAlphaType.OPAQUE] gives [AlphaKind.Opaque].
@@ -90,7 +93,8 @@ public fun Bitmap.toPixelBuffer(): PixelBuffer {
     }
     val w = width
     val h = height
-    val info = ImageInfo(w, h, ColorType.BGRA_8888, alphaType)
+    // Skia converts from the colour space of the bitmap while it reads. A bitmap with no colour space counts as sRGB.
+    val info = ImageInfo(w, h, ColorType.BGRA_8888, alphaType, ColorSpace.sRGB)
     val bytes = requireNotNull(readPixels(info, w * 4, 0, 0)) { "Skia cannot read the pixels of a ${w}x$h bitmap" }
     return PixelBuffer.ofBytes(bytes, w, h, PixelLayout.BgraBytes, kind)
 }
