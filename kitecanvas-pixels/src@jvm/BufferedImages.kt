@@ -99,6 +99,7 @@ public fun BufferedImage.asPixelBuffer(): PixelBuffer =
  * Returns a [PixelBuffer] with a copy of the pixels of this image. Always copies.
  *
  * The buffer has a new array, so a later change to the image does not show in the buffer.
+ * The function picks the layout, so read `layout` on the result.
  * An image that [asPixelBuffer] takes keeps its stored values and its alpha kind.
  * Every other image is read through [BufferedImage.getRGB], which converts it to 8-bit sRGB.
  * That copy is [AlphaKind.Straight],

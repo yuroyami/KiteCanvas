@@ -5,7 +5,6 @@ package io.github.yuroyami.kitecanvas.pixels.compose
 import androidx.compose.ui.graphics.ImageBitmap
 import io.github.yuroyami.kitecanvas.pixels.AlphaKind
 import io.github.yuroyami.kitecanvas.pixels.PixelBuffer
-import io.github.yuroyami.kitecanvas.pixels.PixelLayout
 
 /**
  * Returns a Compose image with the pixels of this buffer. Copies the pixels.
@@ -18,15 +17,13 @@ import io.github.yuroyami.kitecanvas.pixels.PixelLayout
 public expect fun PixelBuffer.toImageBitmap(): ImageBitmap
 
 /**
- * Returns the pixels of this image as a new buffer. Copies the pixels.
+ * Returns the pixels of this image as a new buffer with a new array. Copies the pixels.
  *
- * The layout and the alpha kind of the result depend on the platform.
- * On Android the result is [PixelLayout.ArgbInt] with [AlphaKind.Straight], or [AlphaKind.Opaque]
- * when the image has no alpha.
- * On the other platforms the result is [PixelLayout.BgraBytes]. Its alpha kind follows the Skia alpha type
- * of the image: [AlphaKind.Premultiplied] for an image from [toImageBitmap], [AlphaKind.Opaque] for an
- * opaque image, and [AlphaKind.Straight] for an unpremultiplied one.
- * The pixels are 8-bit sRGB on every platform.
+ * The pixels are 8-bit sRGB on every platform. The function picks the layout, so read `layout` on the result.
+ * The alpha kind is [AlphaKind.Opaque] for an image with no alpha.
+ * Otherwise it is [AlphaKind.Straight] on Android. On the other platforms it follows the Skia alpha type
+ * of the image: [AlphaKind.Premultiplied] for an image from [toImageBitmap], and [AlphaKind.Straight]
+ * for an unpremultiplied one.
  * Call `converted` on the result to get one fixed layout and alpha kind.
  * The image must come from this platform's Compose and hold a bitmap, as an image from
  * [toImageBitmap] does. Throws [IllegalArgumentException] for any other image,

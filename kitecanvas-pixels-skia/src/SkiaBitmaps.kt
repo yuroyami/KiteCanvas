@@ -19,8 +19,8 @@ import org.jetbrains.skia.ImageInfo
  * Returns an immutable Skia bitmap with the pixels of this buffer. Copies the pixels.
  *
  * Skia copies the pixels into its own memory, so the buffer's array can change afterwards.
- * A [AlphaKind.Straight] or [AlphaKind.Premultiplied] buffer gives premultiplied pixels of
- * [ColorType.N32], the 32-bit colour type of the platform, with [ColorAlphaType.PREMUL].
+ * A [AlphaKind.Straight] or [AlphaKind.Premultiplied] buffer gives premultiplied pixels in the colour type
+ * that Skia draws fastest on this platform, with [ColorAlphaType.PREMUL].
  * The bitmap has no colour space, which Skia reads as sRGB. An [AlphaKind.Opaque] buffer gives
  * [ColorAlphaType.OPAQUE] with alpha 255 in every pixel, whatever alpha the buffer stores.
  * Throws [IllegalArgumentException] for a buffer with a width or a height of 0,
@@ -75,9 +75,10 @@ public fun PixelBuffer.toSkiaImage(): Image {
 }
 
 /**
- * Returns the pixels of this bitmap as a new [PixelLayout.BgraBytes] buffer. Copies the pixels.
+ * Returns the pixels of this bitmap as a new buffer with a new array. Copies the pixels.
  *
- * The result holds 8-bit sRGB pixels. Skia converts a bitmap in another colour space, such as Display P3,
+ * The result holds 8-bit sRGB pixels. The function picks the layout, so read `layout` on the result,
+ * or call `converted` to get one fixed layout. Skia converts a bitmap in another colour space, such as Display P3,
  * to sRGB while it reads.
  * The alpha kind follows the alpha type of the bitmap: [ColorAlphaType.PREMUL] gives
  * [AlphaKind.Premultiplied], [ColorAlphaType.UNPREMUL] gives [AlphaKind.Straight] and

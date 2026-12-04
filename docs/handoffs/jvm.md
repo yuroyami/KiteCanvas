@@ -15,7 +15,7 @@ val shown = buffer.toBufferedImage()     // a copy, safe to keep
 | `PixelBuffer.asBufferedImage()` | No. The image shares the array. | An `ArgbInt` buffer only | An image of the type that matches the alpha kind |
 | `PixelBuffer.toBufferedImage()` | Yes | Any buffer | An image with its own `IntArray` |
 | `BufferedImage.asPixelBuffer()` | No. The buffer shares the array. | `TYPE_INT_ARGB`, `TYPE_INT_ARGB_PRE` or `TYPE_INT_RGB` with one `DataBufferInt` bank | An `ArgbInt` buffer |
-| `BufferedImage.toPixelBuffer()` | Yes | Any image | An `ArgbInt` buffer |
+| `BufferedImage.toPixelBuffer()` | Yes | Any image | A new buffer. Read its `layout`. |
 
 The image type follows the alpha kind: `Straight` gives `TYPE_INT_ARGB`, `Premultiplied` gives `TYPE_INT_ARGB_PRE`
 and `Opaque` gives `TYPE_INT_RGB`.

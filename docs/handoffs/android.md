@@ -18,7 +18,7 @@ directions copy.
 | Function | Copies? | Gives |
 |---|---|---|
 | `PixelBuffer.toAndroidBitmap(reuse)` | Yes | A mutable `ARGB_8888` bitmap |
-| `Bitmap.toPixelBuffer()` | Yes | An `ArgbInt` buffer |
+| `Bitmap.toPixelBuffer()` | Yes | A new buffer. Read its `layout`. |
 
 ## Write into a bitmap
 
@@ -38,7 +38,8 @@ Every other buffer is converted in bands of rows.
 ## Read a bitmap
 
 `Bitmap.toPixelBuffer` reads with `Bitmap.getPixels`, which gives 8-bit sRGB values also for a bitmap in another
-colour space. The result is `Straight` when `hasAlpha()` is true, else `Opaque`.
+colour space. The function picks the layout, so read `layout` on the result.
+The result is `Straight` when `hasAlpha()` is true, else `Opaque`.
 
 !!! warning
     A `HARDWARE` bitmap cannot be read. Copy it to a software bitmap first, for example with

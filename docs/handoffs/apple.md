@@ -17,7 +17,7 @@ Apple has only `to…` hand-offs. Both directions copy.
 | Function | Copies? | Gives |
 |---|---|---|
 | `PixelBuffer.toCGImage()` | Yes, once, with no conversion | An sRGB `CGImage` that you release |
-| `CGImageRef.toPixelBuffer()` | Yes | A byte buffer |
+| `CGImageRef.toPixelBuffer()` | Yes | A new buffer. Read its `layout`. |
 
 ## Make a CGImage
 
@@ -31,9 +31,11 @@ You own the result. Release it with `CGImageRelease` when you no longer need it.
 `CGImageRef.toPixelBuffer` takes one of two paths:
 
 - An sRGB or DeviceRGB image with 8 bits per component and 32 bits per pixel, in one of the forms that `toCGImage`
-  makes, is copied with no conversion. The buffer gets the matching byte layout, alpha kind and `rowStride`.
-  DeviceRGB values count as sRGB values.
-- Every other image is drawn into an sRGB bitmap. That buffer is `RgbaBytes` with `Premultiplied` alpha.
+  makes, is copied with no conversion. The buffer keeps the alpha kind of the image, and its `rowStride` is the
+  bytes per row. DeviceRGB values count as sRGB values.
+- Every other image is drawn into an sRGB bitmap. That buffer has `Premultiplied` alpha.
+
+The function picks the layout, so read `layout` on the result.
 
 In both cases the first row of the buffer is the top row of the image.
 

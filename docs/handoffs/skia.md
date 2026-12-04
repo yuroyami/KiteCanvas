@@ -14,13 +14,14 @@ Skia has only `to…` hand-offs. Both directions copy.
 |---|---|---|
 | `PixelBuffer.toSkiaBitmap()` | Yes | An immutable Skia `Bitmap` |
 | `PixelBuffer.toSkiaImage()` | Yes | A Skia `Image` |
-| `Bitmap.toPixelBuffer()` | Yes | A `BgraBytes` buffer |
+| `Bitmap.toPixelBuffer()` | Yes | A new buffer. Read its `layout`. |
 
 ## Make a bitmap or an image
 
 Skia copies the pixels into its own memory, so your array can change afterwards.
 
-- A `Straight` or `Premultiplied` buffer gives premultiplied pixels in the 32-bit colour type of the platform.
+- A `Straight` or `Premultiplied` buffer gives premultiplied pixels in the colour type that Skia draws fastest on
+  this platform.
 - An `Opaque` buffer gives an opaque bitmap with alpha 255 in every pixel.
 - The bitmap has no colour space, which Skia reads as sRGB.
 
@@ -28,7 +29,8 @@ Skia copies the pixels into its own memory, so your array can change afterwards.
 
 ## Read a bitmap
 
-`Bitmap.toPixelBuffer` returns 8-bit sRGB pixels. Skia converts a bitmap in another colour space, such as Display P3,
+`Bitmap.toPixelBuffer` returns 8-bit sRGB pixels in a new array. The function picks the layout, so read `layout`
+on the result. Skia converts a bitmap in another colour space, such as Display P3,
 while it reads. The alpha kind follows the alpha type of the bitmap:
 
 | Skia alpha type | Alpha kind |

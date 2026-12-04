@@ -103,7 +103,7 @@ val pixels = bitmap.toPixelBuffer()
 pixels.argbAt(0, 0) // the top left pixel as straight 0xAARRGGBB
 ```
 
-Every read gives 8-bit sRGB pixels. The layout of the result depends on the platform. Call
+Every read gives 8-bit sRGB pixels in a new array. The read picks the layout, so read `layout` on the result, or call
 `converted(layout, alphaKind)` when you need one fixed form.
 
 ### Show video frames in Compose

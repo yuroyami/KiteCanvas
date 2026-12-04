@@ -124,16 +124,15 @@ public fun PixelBuffer.toCGImage(): CGImageRef {
 }
 
 /**
- * Returns a new [PixelBuffer] with a copy of the pixels of this image.
+ * Returns a new [PixelBuffer] with a new array and a copy of the pixels of this image.
  *
- * The function always copies. An sRGB or DeviceRGB image with 8 bits per component and 32 bits per pixel,
+ * The function always copies, and the pixels are 8-bit sRGB. The function picks the layout,
+ * so read `layout` on the result.
+ * An sRGB or DeviceRGB image with 8 bits per component and 32 bits per pixel,
  * in one of the forms that [toCGImage] makes, is copied with no conversion.
  * Its DeviceRGB values count as sRGB values, so a DeviceRGB image from another library keeps its values.
- * Its buffer has the byte layout that matches the byte order and the alpha position of the image:
- * [PixelLayout.RgbaBytes], [PixelLayout.BgraBytes], [PixelLayout.ArgbBytes] or [PixelLayout.AbgrBytes].
- * It has the matching alpha kind and `rowStride` from the bytes per row.
- * Every other image is drawn into an sRGB bitmap and comes back as [PixelLayout.RgbaBytes]
- * with [AlphaKind.Premultiplied].
+ * Its buffer keeps the alpha kind of the image, and its `rowStride` is the bytes per row.
+ * Every other image is drawn into an sRGB bitmap and comes back with [AlphaKind.Premultiplied].
  * In both cases the first row of the buffer is the top row of the image.
  * Throws [IllegalArgumentException] when the image does not fit in one `ByteArray`,
  * or when Core Graphics cannot make a bitmap context to draw it into.

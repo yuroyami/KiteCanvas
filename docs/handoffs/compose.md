@@ -16,7 +16,7 @@ For frames that change many times per second, use [LiveImage](../live-image.md) 
 | Function | Copies? | Gives |
 |---|---|---|
 | `PixelBuffer.toImageBitmap()` | Yes | A Compose `ImageBitmap` |
-| `ImageBitmap.toPixelBuffer()` | Yes | A buffer in the layout of the platform |
+| `ImageBitmap.toPixelBuffer()` | Yes | A new buffer. Read its `layout`. |
 
 ## Make an image
 
@@ -29,12 +29,13 @@ On the other platforms it wraps a bitmap from the [Skia hand-off](skia.md).
 
 ## Read an image
 
-The pixels are 8-bit sRGB on every platform. The layout and the alpha kind depend on the platform:
+The pixels are 8-bit sRGB in a new array on every platform. The function picks the layout, so read `layout` on the
+result. The alpha kind depends on the platform:
 
-| Platform | Layout | Alpha kind |
-|---|---|---|
-| Android | `ArgbInt` | `Straight`, or `Opaque` when the image has no alpha |
-| All others | `BgraBytes` | Follows the Skia alpha type, as in the [Skia hand-off](skia.md#read-a-bitmap) |
+| Platform | Alpha kind |
+|---|---|
+| Android | `Straight`, or `Opaque` when the image has no alpha |
+| All others | Follows the Skia alpha type, as in the [Skia hand-off](skia.md#read-a-bitmap) |
 
 An image from `toImageBitmap` reads back as `Premultiplied` on the Skia platforms, or as `Opaque` when the buffer was opaque.
 
