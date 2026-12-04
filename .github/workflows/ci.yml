@@ -1,0 +1,349 @@
+name: CI
+
+# Builds and tests the published modules on every platform. Every job builds with the Kotlin Toolchain
+# (the ./kotlin script), which downloads its own JDK, Kotlin/Native and Node into a cache folder.
+#
+# The jobs and the platforms that they compile:
+#
+# | Job       | Compiles                                                        | Runs the tests of            |
+# |-----------|-----------------------------------------------------------------|------------------------------|
+# | jvm       | jvm, android                                                    | jvm, android (host)          |
+# | linux     | linuxX64, linuxArm64                                            | linuxX64                     |
+# | windows   | mingwX64                                                        | mingwX64                     |
+# | apple     | macosArm64, iosSimulatorArm64                                   | macosArm64, iosSimulatorArm64|
+# | web       | js, wasmJs, wasmWasi                                            | js, wasmJs, wasmWasi         |
+# | api       | every platform of every published module (release klibs)       | none                         |
+# | emulator  | the device tests in integration-tests/android-device            | android at API 21 and 37     |
+#
+# The api job also checks the API dumps, links the iOS release framework, publishes to its local Maven
+# repository, checks the published files, builds the consumer project and hands the files to the emulator job.
+#
+# The toolchain starts one Kotlin/Native compiler JVM with a 3 GB heap for each native task, with no limit.
+# So each `./kotlin` call compiles one module for one native platform.
+
+on:
+  push:
+    branches: [main]
+    # A change to the docs alone starts no run. A commit with [skip ci] in its message starts none either.
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
+  workflow_dispatch:
+
+# A newer run on the same branch cancels the older one.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  KOTLIN_CLI_NO_WELCOME_BANNER: 1
+
+jobs:
+  jvm:
+    name: JVM and Android host tests, JVM and Android API
+    runs-on: ubuntu-26.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Cache the Kotlin Toolchain downloads
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/JetBrains/Kotlin
+          key: kotlin-toolchain-${{ runner.os }}-${{ hashFiles('kotlin', 'project.yaml', '**/module.yaml', '*.module-template.yaml', 'libs.versions.toml', 'build-plugins/**/module.yaml') }}
+          restore-keys: kotlin-toolchain-${{ runner.os }}-
+
+      # The runner has sdkmanager only under the SDK, not on PATH.
+      - name: Install the Android SDK platform
+        run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2" "build-tools;37.0.0"'
+
+      - name: Test on the JVM
+        run: ./kotlin test -p jvm
+
+      # Robolectric runs the Android tests on the host JVM, with its native graphics.
+      - name: Test on Android (host)
+        run: |
+          ./kotlin test -p android -m kitecanvas-pixels
+          ./kotlin test -p android -m kitecanvas-pixels-compose
+
+      # A failure means that the public API changed. If the change is intended, run
+      # ./kotlin do updateAbi or updateAndroidAbi and commit the api/ files with it.
+      - name: Check the JVM API
+        run: ./kotlin check abi
+
+      # The check reads the Android classes of each module that has Android.
+      - name: Check the Android API
+        run: |
+          ./kotlin build -p android
+          ./kotlin check androidAbi
+
+  linux:
+    name: Linux native
+    runs-on: ubuntu-26.04
+    timeout-minutes: 90
+    env:
+      # The toolchain never runs fewer than 3 tasks at once. With more cores it starts more compilers.
+      KOTLIN_CLI_JAVA_OPTIONS: -XX:ActiveProcessorCount=3
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Cache the Kotlin Toolchain downloads
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/JetBrains/Kotlin
+          key: kotlin-toolchain-${{ runner.os }}-${{ hashFiles('kotlin', 'project.yaml', '**/module.yaml', '*.module-template.yaml', 'libs.versions.toml', 'build-plugins/**/module.yaml') }}
+          restore-keys: kotlin-toolchain-${{ runner.os }}-
+
+      # The Skia test program links Skiko's Linux library, which needs fontconfig, FreeType and libGL.
+      - name: Install the libraries that Skiko links
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libfontconfig-dev libfreetype-dev libgl1
+
+      - name: Test on Linux x64
+        run: |
+          for m in kitecanvas-pixels kitecanvas-pixels-testkit kitecanvas-pixels-skia; do
+            echo "::group::$m"
+            ./kotlin test -p linuxX64 -m "$m"
+            echo "::endgroup::"
+          done
+
+      # This x64 runner has no arm64 copies of the Skiko libraries, so linuxArm64 compiles the libraries only.
+      - name: Compile Linux arm64
+        run: |
+          for m in kitecanvas-pixels kitecanvas-pixels-testkit kitecanvas-pixels-skia; do
+            ./kotlin task ":$m:compileLinuxArm64Debug"
+          done
+
+  windows:
+    name: Windows native
+    runs-on: windows-2025
+    timeout-minutes: 90
+    env:
+      KOTLIN_CLI_JAVA_OPTIONS: -XX:ActiveProcessorCount=3
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Cache the Kotlin Toolchain downloads
+        uses: actions/cache@v6
+        with:
+          path: ~\AppData\Local\JetBrains\Kotlin
+          key: kotlin-toolchain-${{ runner.os }}-${{ hashFiles('kotlin', 'project.yaml', '**/module.yaml', '*.module-template.yaml', 'libs.versions.toml', 'build-plugins/**/module.yaml') }}
+          restore-keys: kotlin-toolchain-${{ runner.os }}-
+
+      - name: Test on Windows x64
+        shell: cmd
+        run: |
+          kotlin.bat test -p mingwX64 -m kitecanvas-pixels || exit /b 1
+          kotlin.bat test -p mingwX64 -m kitecanvas-pixels-testkit || exit /b 1
+
+  apple:
+    name: macOS and iOS simulator tests
+    runs-on: macos-26
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Cache the Kotlin Toolchain downloads
+        uses: actions/cache@v6
+        with:
+          path: ~/Library/Caches/JetBrains/Kotlin
+          key: kotlin-toolchain-${{ runner.os }}-${{ hashFiles('kotlin', 'project.yaml', '**/module.yaml', '*.module-template.yaml', 'libs.versions.toml', 'build-plugins/**/module.yaml') }}
+          restore-keys: kotlin-toolchain-${{ runner.os }}-
+
+      # Every Apple target compiles the same Apple code, so macOS and one simulator run the tests.
+      # The api job compiles the other Apple targets.
+      - name: Test on macOS and the iOS simulator
+        run: |
+          for platform in macosArm64 iosSimulatorArm64; do
+            for m in kitecanvas-pixels kitecanvas-pixels-testkit kitecanvas-pixels-skia kitecanvas-pixels-compose; do
+              echo "::group::$m ($platform)"
+              ./kotlin test -p "$platform" -m "$m"
+              echo "::endgroup::"
+            done
+          done
+
+  web:
+    name: JS, wasmJs and wasmWasi tests
+    runs-on: ubuntu-26.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Cache the Kotlin Toolchain downloads
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/JetBrains/Kotlin
+          key: kotlin-toolchain-${{ runner.os }}-${{ hashFiles('kotlin', 'project.yaml', '**/module.yaml', '*.module-template.yaml', 'libs.versions.toml', 'build-plugins/**/module.yaml') }}
+          restore-keys: kotlin-toolchain-${{ runner.os }}-
+
+      # The browser runner talks to Chrome over the WebSocket of Node 22 and later.
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+
+      # The one Chrome version that the tests run in, from scripts/web-tests/chrome-for-testing.txt.
+      - name: Install Chrome for Testing
+        run: |
+          version=$(tr -d '[:space:]' < scripts/web-tests/chrome-for-testing.txt)
+          installed=$(npx --yes @puppeteer/browsers@3.3.1 install "chrome@$version" --path "$RUNNER_TEMP/chrome")
+          echo "$installed"
+          chrome=$(echo "$installed" | tail -1 | cut -d' ' -f2-)
+          test -x "$chrome"
+          echo "CHROME=$chrome" >> "$GITHUB_ENV"
+
+      # The script links the tests of each module, one module and one platform for each call.
+      - name: Test JS, wasmJs and wasmWasi
+        env:
+          CI: 'true'
+        run: python3 scripts/web-tests/run.py
+
+  api:
+    name: Every platform, klib API, framework, published files and consumer
+    runs-on: macos-26
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Cache the Kotlin Toolchain downloads
+        uses: actions/cache@v6
+        with:
+          path: ~/Library/Caches/JetBrains/Kotlin
+          key: kotlin-toolchain-${{ runner.os }}-${{ hashFiles('kotlin', 'project.yaml', '**/module.yaml', '*.module-template.yaml', 'libs.versions.toml', 'build-plugins/**/module.yaml') }}
+          restore-keys: kotlin-toolchain-${{ runner.os }}-
+
+      - name: Install the Android SDK platform
+        run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2" "build-tools;37.0.0"'
+
+      # The release klib of every platform of the five published modules. The klib API check, the
+      # framework and the publish read them. One module and one platform for each call.
+      - name: Compile every platform, one module and one platform at a time
+        run: |
+          tasks=$(./kotlin show tasks | sed -nE 's/^task (:kitecanvas-pixels[a-z-]*:compile[A-Za-z0-9]+Release)( .*)?$/\1/p' | grep -vE 'Test|AndroidRelease$')
+          test -n "$tasks"
+          for task in $tasks; do
+            echo "::group::$task"
+            ./kotlin task "$task"
+            echo "::endgroup::"
+          done
+          for m in kitecanvas-pixels kitecanvas-pixels-testkit kitecanvas-pixels-skia kitecanvas-pixels-compose kitecanvas-pixels-browser; do
+            for task in $(./kotlin show tasks | sed -nE "s/^task (:$m:compile(Js|WasmJs|WasmWasi))( .*)?$/\1/p"); do
+              ./kotlin task "$task"
+            done
+          done
+
+      # A failure means that the public API changed. If the change is intended, run
+      # ./kotlin do updateKlibAbi or updateKlibOnlyAbi and commit the api/ files with it.
+      - name: Check the klib API
+        run: ./kotlin check klibAbi klibOnlyAbi
+
+      - name: Link the iOS release framework
+        run: python3 scripts/apple_frameworks.py --platforms iosArm64 --build-type release
+
+      # Maven Local needs no signing key. The publish writes unsigned files.
+      - name: Publish the five modules to the local Maven repository
+        run: |
+          ./kotlin publish mavenLocal --non-transitive -m kitecanvas-pixels -m kitecanvas-pixels-testkit \
+            -m kitecanvas-pixels-skia -m kitecanvas-pixels-compose -m kitecanvas-pixels-browser
+
+      - name: Check the published files
+        run: python3 scripts/check-published.py
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+
+      # The consumer resolves the modules by coordinates, for the JVM, Android, iOS and wasmJs.
+      - name: Build the consumer project
+        working-directory: integration-tests/consumer
+        run: ./gradlew --no-daemon --max-workers=2 build
+
+      - name: Copy the published files for the emulator job
+        run: |
+          mkdir -p build/local-maven/io/github
+          cp -R "$HOME/.m2/repository/io/github/yuroyami" build/local-maven/io/github/
+
+      - name: Hand the published files to the emulator job
+        uses: actions/upload-artifact@v7
+        with:
+          name: local-maven
+          path: build/local-maven/
+          if-no-files-found: error
+          retention-days: 3
+
+  emulator:
+    name: Android device tests on API ${{ matrix.api }}
+    needs: api
+    runs-on: ubuntu-26.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # The minSdk of kitecanvas-pixels. kitecanvas-pixels-compose starts at 24, so it sits this one out.
+          - api: 21
+            target: default
+            tasks: ':pixels:connectedAndroidTest'
+          - api: 37
+            target: google_apis
+            tasks: 'connectedAndroidTest'
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: local-maven
+          path: build/local-maven
+
+      # The device test build reads the KiteCanvas modules from the local Maven repository.
+      - name: Put the published files into the local Maven repository
+        run: |
+          mkdir -p "$HOME/.m2/repository"
+          cp -R build/local-maven/. "$HOME/.m2/repository/"
+
+      - name: Install the Android SDK platform
+        run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2" "build-tools;37.0.0"'
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Run the device tests
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api }}
+          arch: x86_64
+          target: ${{ matrix.target }}
+          disable-animations: true
+          working-directory: integration-tests/android-device
+          script: ./gradlew --no-daemon --max-workers=2 ${{ matrix.tasks }}
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: device-test-report-api-${{ matrix.api }}
+          path: integration-tests/android-device/*/build/reports/androidTests
+          if-no-files-found: warn

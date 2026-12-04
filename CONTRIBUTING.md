@@ -16,34 +16,44 @@ The surface and vector modules build, but they are not published yet. Their publ
 
 ## The gate
 
-Run these commands before every commit. All of them must pass.
-
-```sh
-./kotlin build -p jvm
-```
-
-```sh
-./kotlin test -p jvm
-```
-
-```sh
-./kotlin check abi
-```
+Every change runs the JVM part of the gate. Then it runs the part for each kind of code that it touches. All of the commands must pass.
 
 To work on one module, add `-m <module>`, for example `./kotlin test -p jvm -m kitecanvas-pixels`.
 
-The Android code has host tests. They run on the JVM with Robolectric, so they need no device and no emulator. They need the Android SDK in `ANDROID_HOME`. Run them when your change touches Android code or common code:
+| The change touches | Run |
+|---|---|
+| Any code | `./kotlin test -p jvm` and `./kotlin check abi` |
+| Common code or Android code | The Android host tests and `./kotlin check androidAbi` |
+| Common code or Apple code | The macOS tests and `compileMetadataApple` |
+| Common code or web code | `python3 scripts/web-tests/run.py` |
+| A public declaration | The API check of each kind of dump (see "Public API") |
+| `module.yaml`, `project.yaml`, a template or `libs.versions.toml` | The local publish and `python3 scripts/check-published.py` |
+
+A Kotlin/Native build starts one compiler process for each target, and each process can use 3 GB of memory. Build only the platforms that your change touches, one module and one platform for each call. CI (`.github/workflows/ci.yml`) builds and tests the other platforms.
+
+### JVM
+
+```sh
+./kotlin test -p jvm
+./kotlin check abi
+```
+
+### Android
+
+The Android code has host tests. They run on the JVM with Robolectric, so they need no device and no emulator. They need the Android SDK in `ANDROID_HOME`:
 
 ```sh
 ./kotlin test -p android -m kitecanvas-pixels
 ./kotlin test -p android -m kitecanvas-pixels-compose
+./kotlin build -p android
+./kotlin check androidAbi
 ```
 
 The tests run on SDK 26, 29 and 35. Below SDK 26, Robolectric does not run its native graphics: its bitmaps store straight alpha, which no device does. So the host tests do not cover `minSdk` 21 of `kitecanvas-pixels` and `minSdk` 24 of `kitecanvas-pixels-compose`. An emulator run covers them.
 
-A Kotlin/Native build starts one compiler process for each target, and each process can use 3 GB of memory. Build only the platforms that your change touches, for example `./kotlin build -m kitecanvas-pixels -p macosArm64`.
+### Apple
 
-The Apple code has native tests. On a Mac they run as a macOS program, with no simulator. Run them when your change touches Apple code:
+The Apple code has native tests. On a Mac they run as a macOS program, with no simulator:
 
 ```sh
 ./kotlin test -p macosArm64 -m kitecanvas-pixels
@@ -55,6 +65,8 @@ The Apple code has native tests. On a Mac they run as a macOS program, with no s
 ./kotlin task :kitecanvas-pixels:compileMetadataApple
 ```
 
+### Web
+
 The web code has tests on JS, wasmJs and wasmWasi. `./kotlin test` cannot run the JS and wasmWasi tests, so a script runs them all. It runs the JS and wasmJs tests in headless Chrome, and the wasmWasi tests in Node. It needs Node and Python 3:
 
 ```sh
@@ -65,6 +77,29 @@ python3 scripts/web-tests/run.py --module kitecanvas-pixels --platform wasmJs
 The modules that use Skia run their web tests on wasmJs only. The toolchain does not put the Skiko runtime beside their JS tests.
 
 The run fails when a test fails, when a module runs no test, and when a test is ignored. It prints the Chrome version. It uses `$CHROME` when that is set, else the installed Google Chrome. CI uses the Chrome for Testing version that `scripts/web-tests/chrome-for-testing.txt` names.
+
+### Build files
+
+A change to a `module.yaml`, `project.yaml`, a template or `libs.versions.toml` can change what a user downloads. Publish the five modules to the local Maven repository, then check the files:
+
+```sh
+./kotlin publish mavenLocal --non-transitive -m kitecanvas-pixels -m kitecanvas-pixels-testkit \
+  -m kitecanvas-pixels-skia -m kitecanvas-pixels-compose -m kitecanvas-pixels-browser
+python3 scripts/check-published.py
+```
+
+The publish compiles every platform of the modules at once. On a laptop, compile each native platform first, one module and one platform for each call, for example `./kotlin task :kitecanvas-pixels:compileIosArm64Release`.
+
+The check reads each `.pom` and `.module` file. It checks the Maven Central fields, the version, the exported dependencies, every platform, the `minSdk` of each AAR, and that no surface or vector module is published.
+
+`integration-tests/consumer` is a Gradle project that resolves the five modules by coordinates for the JVM, Android, iOS and wasmJs, as an app does. Build it after the local publish:
+
+```sh
+cd integration-tests/consumer
+./gradlew --no-daemon --max-workers=2 build
+```
+
+With `-PkitecanvasRepository=<URL>` it reads another repository, for example a staged Maven Central deployment.
 
 ### Android device tests
 
@@ -79,6 +114,20 @@ cd integration-tests/android-device
 ```
 
 Publish `kitecanvas-pixels-testkit`, `kitecanvas-pixels-skia` and `kitecanvas-pixels-compose` the same way. A publish compiles every platform of the module, so compile each native platform first, one for each call.
+
+### CI jobs
+
+`.github/workflows/ci.yml` runs on each push to `main` and by hand. A commit with `[skip ci]` in its message, or a change to Markdown files alone, starts no run. Each platform of the published modules has a job that compiles it:
+
+| Job | Compiles | Runs the tests of |
+|---|---|---|
+| `jvm` | `jvm`, `android` | `jvm`, `android` (host) |
+| `linux` | `linuxX64`, `linuxArm64` | `linuxX64` |
+| `windows` | `mingwX64` | `mingwX64` |
+| `apple` | `macosArm64`, `iosSimulatorArm64` | `macosArm64`, `iosSimulatorArm64` |
+| `web` | `js`, `wasmJs`, `wasmWasi` | `js`, `wasmJs`, `wasmWasi` |
+| `api` | every platform of every published module | none: it checks the klib API, links the iOS framework, publishes locally, checks the published files and builds the consumer project |
+| `emulator` | the device tests | `android` on an emulator at API 21 and 37 |
 
 ### Targets that are only compiled
 
