@@ -1,13 +1,18 @@
 /* Copyright 2026 yuroyami. Apache License, Version 2.0 (see LICENSE). */
 
+@file:OptIn(ExperimentalKiteCanvasApi::class)
+
 package io.github.yuroyami.kitecanvas.pixels.compose
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.unit.dp
 import io.github.yuroyami.kitecanvas.pixels.AlphaKind
+import io.github.yuroyami.kitecanvas.pixels.ExperimentalKiteCanvasApi
 import io.github.yuroyami.kitecanvas.pixels.PixelBuffer
 import io.github.yuroyami.kitecanvas.pixels.PixelLayout
 import io.github.yuroyami.kitecanvas.pixels.converted
@@ -19,7 +24,6 @@ import java.util.concurrent.atomic.AtomicReference
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
-import kotlin.test.assertSame
 import kotlin.test.assertTrue
 import kotlin.test.fail
 import org.jetbrains.skia.Bitmap
@@ -45,7 +49,7 @@ class LiveImageTest {
     fun everyWriteShowsForEveryLayoutAndAlphaKind() {
         var largest = 0
         for ((layout, alphaKind) in pairs()) {
-            val live = LiveImage(TestPattern.WIDTH, TestPattern.HEIGHT, alphaKind)
+            val live = LiveImage(TestPattern.WIDTH, TestPattern.HEIGHT, opaque = alphaKind == AlphaKind.Opaque)
             for (frame in listOf(TestPattern.create(layout, alphaKind), secondFrame(layout, alphaKind))) {
                 live.write(frame)
                 val back = live.bitmap.toPixelBuffer()
@@ -59,9 +63,9 @@ class LiveImageTest {
     }
 
     @Test
-    fun bitmapStaysTheSameAndVersionCountsWrites() {
+    fun versionCountsWrites() {
         for (alphaKind in AlphaKind.entries) {
-            val live = LiveImage(4, 3, alphaKind)
+            val live = LiveImage(4, 3, opaque = alphaKind == AlphaKind.Opaque)
             val first = live.bitmap
             assertEquals(0, live.version)
             val before = first.toPixelBuffer()
@@ -70,14 +74,13 @@ class LiveImageTest {
             for (n in 1..3) {
                 live.write(PixelBuffer.ofInts(IntArray(12) { 0x80FF0000.toInt() }, 4, 3, AlphaKind.Straight))
                 assertEquals(n, live.version)
-                assertSame(first, live.bitmap)
             }
         }
     }
 
     @Test
     fun aFrameOfAnotherSizeThrows() {
-        val live = LiveImage(4, 3, AlphaKind.Straight)
+        val live = LiveImage(4, 3)
         assertFailsWith<IllegalArgumentException> { live.write(PixelBuffer.ofInts(IntArray(12), 3, 4, AlphaKind.Straight)) }
         assertFailsWith<IllegalArgumentException> { live.write(PixelBuffer.ofInts(IntArray(15), 5, 3, AlphaKind.Straight)) }
         assertEquals(0, live.version)
@@ -90,7 +93,7 @@ class LiveImageTest {
         val allocatedBytes = com.sun.management.ThreadMXBean::class.java.getMethod("getCurrentThreadAllocatedBytes")
         val size = 256
         val frame = PixelBuffer.ofBytes(ByteArray(size * size * 4) { it.toByte() }, size, size, PixelLayout.RgbaBytes, AlphaKind.Straight)
-        val live = LiveImage(size, size, AlphaKind.Straight)
+        val live = LiveImage(size, size)
 
         // Warm up, so the JIT and class loading do not count.
         repeat(50) {
@@ -115,7 +118,7 @@ class LiveImageTest {
         val red = 0xFFFF0000.toInt()
         val blue = 0xFF0000FF.toInt()
         val frames = listOf(solid(size, red), solid(size, blue))
-        val live = LiveImage(size, size, AlphaKind.Straight)
+        val live = LiveImage(size, size)
         live.write(frames[0])
 
         val stop = AtomicBoolean(false)
@@ -157,7 +160,7 @@ class LiveImageTest {
     @Test
     fun aSceneDrawsAgainAfterEachWrite() {
         val size = 16
-        val live = LiveImage(size, size, AlphaKind.Opaque)
+        val live = LiveImage(size, size, opaque = true)
         var draws = 0
         val scene = ImageComposeScene(size, size) {
             Canvas(Modifier.size(size.dp)) {
@@ -174,6 +177,26 @@ class LiveImageTest {
                 val rendered = centre(scene.render())
                 assertEquals(n + 2, draws, "Draws after write ${n + 1}")
                 assertEquals(colour, rendered, "Colour after write ${n + 1}")
+            }
+        } finally {
+            scene.close()
+        }
+    }
+
+    @Test
+    fun anImageWithThePainterShowsEachWrite() {
+        val size = 16
+        val live = LiveImage(size, size)
+        val scene = ImageComposeScene(size, size) {
+            Image(painter = live.painter, contentDescription = null, modifier = Modifier.size(size.dp))
+        }
+        try {
+            assertEquals(Size(size.toFloat(), size.toFloat()), live.painter.intrinsicSize)
+            assertEquals(0, centre(scene.render()), "Before the first write")
+            val colours = listOf(0xFFFF0000.toInt(), 0xFF0000FF.toInt(), 0xFF00FF00.toInt(), 0xFFFF0000.toInt())
+            for ((n, colour) in colours.withIndex()) {
+                live.write(solid(size, colour))
+                assertEquals(colour, centre(scene.render()), "Colour after write ${n + 1}")
             }
         } finally {
             scene.close()

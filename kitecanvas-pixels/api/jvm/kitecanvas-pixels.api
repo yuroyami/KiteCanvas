@@ -19,6 +19,9 @@ public final class io/github/yuroyami/kitecanvas/pixels/Convert {
 	public static final fun converted (Lio/github/yuroyami/kitecanvas/pixels/PixelBuffer;Lio/github/yuroyami/kitecanvas/pixels/PixelLayout;Lio/github/yuroyami/kitecanvas/pixels/AlphaKind;)Lio/github/yuroyami/kitecanvas/pixels/PixelBuffer;
 }
 
+public abstract interface annotation class io/github/yuroyami/kitecanvas/pixels/ExperimentalKiteCanvasApi : java/lang/annotation/Annotation {
+}
+
 public final class io/github/yuroyami/kitecanvas/pixels/PixelBuffer {
 	public static final field Companion Lio/github/yuroyami/kitecanvas/pixels/PixelBuffer$Companion;
 	public final fun argbAt (II)I

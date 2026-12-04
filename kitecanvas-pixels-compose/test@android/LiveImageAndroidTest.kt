@@ -1,9 +1,12 @@
 /* Copyright 2026 yuroyami. Apache License, Version 2.0 (see LICENSE). */
 
+@file:OptIn(ExperimentalKiteCanvasApi::class)
+
 package io.github.yuroyami.kitecanvas.pixels.compose
 
 import androidx.compose.ui.graphics.asAndroidBitmap
 import io.github.yuroyami.kitecanvas.pixels.AlphaKind
+import io.github.yuroyami.kitecanvas.pixels.ExperimentalKiteCanvasApi
 import io.github.yuroyami.kitecanvas.pixels.PixelBuffer
 import io.github.yuroyami.kitecanvas.pixels.PixelLayout
 import io.github.yuroyami.kitecanvas.pixels.converted
@@ -12,7 +15,6 @@ import io.github.yuroyami.kitecanvas.pixels.testkit.assertSamePixels
 import kotlin.math.abs
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
-import kotlin.test.assertSame
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -40,7 +42,7 @@ class LiveImageAndroidTest {
     fun everyWriteShowsForEveryLayoutAndAlphaKind() {
         var largest = 0
         for ((layout, alphaKind) in pairs()) {
-            val live = LiveImage(TestPattern.WIDTH, TestPattern.HEIGHT, alphaKind)
+            val live = LiveImage(TestPattern.WIDTH, TestPattern.HEIGHT, opaque = alphaKind == AlphaKind.Opaque)
             for (frame in listOf(TestPattern.create(layout, alphaKind), secondFrame(layout, alphaKind))) {
                 live.write(frame)
                 val kind = imageKind(alphaKind)
@@ -56,9 +58,9 @@ class LiveImageAndroidTest {
     }
 
     @Test
-    fun bitmapStaysTheSameAndVersionCountsWrites() {
+    fun versionCountsWrites() {
         for (alphaKind in AlphaKind.entries) {
-            val live = LiveImage(4, 3, alphaKind)
+            val live = LiveImage(4, 3, opaque = alphaKind == AlphaKind.Opaque)
             val first = live.bitmap
             assertEquals(0, live.version)
             assertEquals(alphaKind != AlphaKind.Opaque, first.asAndroidBitmap().hasAlpha(), "$alphaKind")
@@ -68,14 +70,13 @@ class LiveImageAndroidTest {
             for (n in 1..3) {
                 live.write(PixelBuffer.ofInts(IntArray(12) { 0x80FF0000.toInt() }, 4, 3, AlphaKind.Straight))
                 assertEquals(n, live.version)
-                assertSame(first, live.bitmap)
             }
         }
     }
 
     @Test
     fun aFrameOfAnotherSizeThrows() {
-        val live = LiveImage(4, 3, AlphaKind.Straight)
+        val live = LiveImage(4, 3)
         assertFailsWith<IllegalArgumentException> { live.write(PixelBuffer.ofInts(IntArray(12), 3, 4, AlphaKind.Straight)) }
         assertFailsWith<IllegalArgumentException> { live.write(PixelBuffer.ofInts(IntArray(15), 5, 3, AlphaKind.Straight)) }
         assertEquals(0, live.version)
