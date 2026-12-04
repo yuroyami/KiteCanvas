@@ -1,6 +1,6 @@
 /* Copyright 2026 yuroyami. Apache License, Version 2.0 (see LICENSE). */
 
-@file:JvmName("ImageBitmaps")
+@file:kotlin.jvm.JvmName("ImageBitmaps")
 
 package io.github.yuroyami.kitecanvas.pixels.compose
 
