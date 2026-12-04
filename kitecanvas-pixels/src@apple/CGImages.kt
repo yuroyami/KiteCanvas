@@ -15,11 +15,13 @@ import platform.CoreFoundation.CFDataGetLength
 import platform.CoreFoundation.CFDataGetMutableBytePtr
 import platform.CoreFoundation.CFDataSetLength
 import platform.CoreFoundation.CFStringCompare
+import platform.CoreFoundation.CFStringRef
 import platform.CoreFoundation.kCFCompareEqualTo
 import platform.CoreFoundation.CFRelease
 import platform.CoreGraphics.CGBitmapContextCreate
 import platform.CoreGraphics.CGBitmapInfo
 import platform.CoreGraphics.CGColorSpaceCopyName
+import platform.CoreGraphics.CGColorSpaceCreateDeviceRGB
 import platform.CoreGraphics.CGColorSpaceCreateWithName
 import platform.CoreGraphics.CGColorSpaceRelease
 import platform.CoreGraphics.CGContextDrawImage
@@ -124,8 +126,9 @@ public fun PixelBuffer.toCGImage(): CGImageRef {
 /**
  * Returns a new [PixelBuffer] with a copy of the pixels of this image.
  *
- * The function always copies. An sRGB image with 8 bits per component and 32 bits per pixel,
+ * The function always copies. An sRGB or DeviceRGB image with 8 bits per component and 32 bits per pixel,
  * in one of the forms that [toCGImage] makes, is copied with no conversion.
+ * Its DeviceRGB values count as sRGB values, so a DeviceRGB image from another library keeps its values.
  * Its buffer has the byte layout that matches the byte order and the alpha position of the image:
  * [PixelLayout.RgbaBytes], [PixelLayout.BgraBytes], [PixelLayout.ArgbBytes] or [PixelLayout.AbgrBytes].
  * It has the matching alpha kind and `rowStride` from the bytes per row.
@@ -141,7 +144,7 @@ public fun CGImageRef.toPixelBuffer(): PixelBuffer = copyDirect() ?: copyByDrawi
 private fun CGImageRef.copyDirect(): PixelBuffer? {
     if (CGImageGetBitsPerComponent(this).convert<Long>() != 8L) return null
     if (CGImageGetBitsPerPixel(this).convert<Long>() != 32L) return null
-    if (!isSrgb()) return null
+    if (!isSrgbOrDeviceRgb()) return null
     val info = CGImageGetBitmapInfo(this)
     val form = forms.firstOrNull { (layout, alphaKind) -> normalized(bitmapInfoOf(layout, alphaKind)) == normalized(info) }
         ?: return null
@@ -171,14 +174,22 @@ private fun CGImageRef.copyDirect(): PixelBuffer? {
 private val forms: List<Pair<PixelLayout, AlphaKind>> =
     PixelLayout.entries.filter { it != PixelLayout.ArgbInt }.flatMap { layout -> AlphaKind.entries.map { layout to it } }
 
-private fun CGImageRef.isSrgb(): Boolean {
+/** True when the colour space of the image is named sRGB, or has the name of the DeviceRGB space. */
+private fun CGImageRef.isSrgbOrDeviceRgb(): Boolean {
     val name = CGColorSpaceCopyName(CGImageGetColorSpace(this)) ?: return false
+    val deviceSpace = CGColorSpaceCreateDeviceRGB()
+    val deviceName = CGColorSpaceCopyName(deviceSpace)
+    CGColorSpaceRelease(deviceSpace)
     try {
-        return CFStringCompare(name, kCGColorSpaceSRGB, 0.convert()).convert<Long>() == kCFCompareEqualTo.convert<Long>()
+        return name.sameText(kCGColorSpaceSRGB) || (deviceName != null && name.sameText(deviceName))
     } finally {
         CFRelease(name)
+        if (deviceName != null) CFRelease(deviceName)
     }
 }
+
+private fun CFStringRef.sameText(other: CFStringRef?): Boolean =
+    CFStringCompare(this, other, 0.convert()).convert<Long>() == kCFCompareEqualTo.convert<Long>()
 
 /** Draws the image into a premultiplied RGBA sRGB bitmap and returns its bytes, top row first. */
 private fun CGImageRef.copyByDrawing(): PixelBuffer {

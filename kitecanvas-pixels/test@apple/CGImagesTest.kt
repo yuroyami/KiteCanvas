@@ -24,6 +24,7 @@ import platform.CoreGraphics.CGBitmapInfo
 import platform.CoreGraphics.CGColorSpaceRef
 import platform.CoreGraphics.CGColorSpaceCopyName
 import platform.CoreGraphics.CGColorSpaceCreateDeviceGray
+import platform.CoreGraphics.CGColorSpaceCreateDeviceRGB
 import platform.CoreGraphics.CGColorSpaceCreateWithName
 import platform.CoreGraphics.CGColorSpaceRelease
 import platform.CoreGraphics.CGContextDrawImage
@@ -92,12 +93,7 @@ class CGImagesTest {
                 assertEquals(TestPattern.WIDTH * 4L, CGImageGetBytesPerRow(image).convert<Long>(), name)
                 assertEquals(expectedAlphaInfo(layout, alphaKind), CGImageGetAlphaInfo(image), name)
                 val order = (CGImageGetBitmapInfo(image) and kCGBitmapByteOrderMask).convert<Long>()
-                val expectedOrder = when (layout) {
-                    PixelLayout.RgbaBytes -> kCGBitmapByteOrderDefault
-                    PixelLayout.ArgbBytes -> kCGBitmapByteOrder32Big
-                    PixelLayout.ArgbInt, PixelLayout.BgraBytes, PixelLayout.AbgrBytes -> kCGBitmapByteOrder32Little
-                }
-                assertEquals(expectedOrder.convert<Long>(), order, name)
+                assertEquals(expectedOrder(layout).convert<Long>(), order, name)
                 val space = CGColorSpaceCopyName(CGImageGetColorSpace(image))
                 try {
                     assertTrue(space != null && CFStringCompare(space, kCGColorSpaceSRGB, 0.convert()).convert<Long>() == kCFCompareEqualTo.convert<Long>(), "$name is not sRGB")
@@ -106,6 +102,12 @@ class CGImagesTest {
                 }
             }
         }
+    }
+
+    private fun expectedOrder(layout: PixelLayout): CGBitmapInfo = when (layout) {
+        PixelLayout.RgbaBytes -> kCGBitmapByteOrderDefault
+        PixelLayout.ArgbBytes -> kCGBitmapByteOrder32Big
+        PixelLayout.ArgbInt, PixelLayout.BgraBytes, PixelLayout.AbgrBytes -> kCGBitmapByteOrder32Little
     }
 
     private fun expectedAlphaInfo(layout: PixelLayout, alphaKind: AlphaKind): CGImageAlphaInfo {
@@ -146,25 +148,33 @@ class CGImagesTest {
     }
 
     @Test
-    fun patternDrawsOverACheckerboardLikeSourceOver() {
+    fun patternDrawsOverACheckerboardLikeSourceOver() = drawsLikeSourceOver(deviceRgb = false)
+
+    @Test
+    fun deviceRgbPatternDrawsOverACheckerboardLikeSourceOverInADeviceRgbContext() = drawsLikeSourceOver(deviceRgb = true)
+
+    private fun drawsLikeSourceOver(deviceRgb: Boolean) {
         val w = TestPattern.WIDTH
         val h = TestPattern.HEIGHT
         var largest = 0
         for ((layout, alphaKind) in pairs()) {
             val pattern = TestPattern.create(layout, alphaKind)
             val expected = sourceOver(pattern, checkerboard(w, h))
-            val bytes = drawInBitmap(w, h, checkerboard(w, h), pattern)
+            val bytes = drawInBitmap(w, h, deviceRgb, checkerboard(w, h), pattern)
             val actual = PixelBuffer.ofBytes(bytes, w, h, PixelLayout.RgbaBytes, AlphaKind.Opaque)
             largest = maxOf(largest, largestDifference(expected, actual))
             assertSamePixels(expected, actual, tolerance = 1)
         }
-        println("CGImagesTest draw: largest difference $largest")
+        println("CGImagesTest draw, DeviceRGB $deviceRgb: largest difference $largest")
     }
 
-    /** Draws each buffer in [layers] in order into a premultiplied RGBA sRGB bitmap and returns its bytes. */
-    private fun drawInBitmap(w: Int, h: Int, vararg layers: PixelBuffer): ByteArray {
+    /**
+     * Draws each buffer in [layers] in order into a premultiplied RGBA bitmap and returns its bytes.
+     * When [deviceRgb] is true, the images and the bitmap are DeviceRGB, else sRGB.
+     */
+    private fun drawInBitmap(w: Int, h: Int, deviceRgb: Boolean, vararg layers: PixelBuffer): ByteArray {
         val bytes = ByteArray(w * h * 4)
-        val space = CGColorSpaceCreateWithName(kCGColorSpaceSRGB)
+        val space = if (deviceRgb) CGColorSpaceCreateDeviceRGB() else CGColorSpaceCreateWithName(kCGColorSpaceSRGB)
         bytes.usePinned { pinned ->
             val context = CGBitmapContextCreate(
                 pinned.addressOf(0),
@@ -176,7 +186,7 @@ class CGImagesTest {
                 CGImageAlphaInfo.kCGImageAlphaPremultipliedLast.value,
             )!!
             for (layer in layers) {
-                layer.toCGImage().use { image ->
+                (if (deviceRgb) deviceRgbImage(layer) else layer.toCGImage()).use { image ->
                     CGContextDrawImage(context, CGContextGetClipBoundingBox(context), image)
                 }
             }
@@ -184,6 +194,34 @@ class CGImagesTest {
         }
         CGColorSpaceRelease(space)
         return bytes
+    }
+
+    /** A DeviceRGB image with the bytes of [buffer], in the form that [toCGImage] gives the same layout. */
+    private fun deviceRgbImage(buffer: PixelBuffer): CGImageRef {
+        // An ArgbInt array holds B, G, R, A in memory on every Apple target.
+        val bytes = if (buffer.layout == PixelLayout.ArgbInt) buffer.converted(PixelLayout.BgraBytes, buffer.alphaKind) else buffer
+        val info = expectedOrder(buffer.layout) or expectedAlphaInfo(buffer.layout, buffer.alphaKind).value
+        val space = CGColorSpaceCreateDeviceRGB()
+        try {
+            return imageFromBytes(bytes.bytes, bytes.width, bytes.height, 32, bytes.rowStride, space, info)
+        } finally {
+            CGColorSpaceRelease(space)
+        }
+    }
+
+    @Test
+    fun deviceRgbImageIsCopiedWithNoConversion() {
+        for ((layout, alphaKind) in pairs()) {
+            val pattern = TestPattern.create(layout, alphaKind)
+            deviceRgbImage(pattern).use { image ->
+                val back = image.toPixelBuffer()
+                val expectedLayout = if (layout == PixelLayout.ArgbInt) PixelLayout.BgraBytes else layout
+                // The layout and the alpha kind of the image show that the direct copy ran, not a draw.
+                assertEquals(expectedLayout, back.layout, "$layout $alphaKind")
+                assertEquals(alphaKind, back.alphaKind, "$layout $alphaKind")
+                assertSamePixels(pattern, back, tolerance = 0)
+            }
+        }
     }
 
     @Test
