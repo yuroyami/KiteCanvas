@@ -1,9 +1,10 @@
 [versions] #######################################################################################
-# The Kotlin version is in library.module-template.yaml, the Compose version in compose.module-template.yaml.
+# The Kotlin version is in library.module-template.yaml. The Compose compiler in compose.module-template.yaml
+# follows the Kotlin version.
 # The Skiko version that Compose Multiplatform 1.13.0 depends on.
 skiko = "0.156.1"
-# The toolchain has no $compose entry for ui-graphics, so it is set here. Keep it at the Compose version.
-composeUiGraphics = "1.13.0"
+# The Compose Multiplatform version of the Compose modules.
+compose = "1.13.0"
 # The Android tests of kitecanvas-pixels run on the host JVM with Robolectric's native graphics.
 robolectric = "4.19-beta-1"
 
@@ -18,10 +19,13 @@ skiko-awt-runtime-linux-arm64 = { module = "org.jetbrains.skiko:skiko-awt-runtim
 skiko-awt-runtime-windows-x64 = { module = "org.jetbrains.skiko:skiko-awt-runtime-windows-x64", version.ref = "skiko" }
 skiko-awt-runtime-windows-arm64 = { module = "org.jetbrains.skiko:skiko-awt-runtime-windows-arm64", version.ref = "skiko" }
 
-# kitecanvas-pixels-compose.
-compose-ui-graphics = { module = "org.jetbrains.compose.ui:ui-graphics", version.ref = "composeUiGraphics" }
+# kitecanvas-pixels-compose and kitecanvas-surface-compose.
+compose-runtime = { module = "org.jetbrains.compose.runtime:runtime", version.ref = "compose" }
+compose-ui-graphics = { module = "org.jetbrains.compose.ui:ui-graphics", version.ref = "compose" }
+compose-ui = { module = "org.jetbrains.compose.ui:ui", version.ref = "compose" }
+compose-foundation = { module = "org.jetbrains.compose.foundation:foundation", version.ref = "compose" }
 # Since Compose 1.13, the Skia conversions of ImageBitmap are in ui-skiko, not in ui-graphics.
-compose-ui-skiko = { module = "org.jetbrains.compose.ui:ui-skiko", version.ref = "composeUiGraphics" }
+compose-ui-skiko = { module = "org.jetbrains.compose.ui:ui-skiko", version.ref = "compose" }
 
 # kitecanvas-pixels, Android tests.
 robolectric = { module = "org.robolectric:robolectric", version.ref = "robolectric" }

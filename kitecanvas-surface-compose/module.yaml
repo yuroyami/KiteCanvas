@@ -17,8 +17,8 @@ apply:
 
 dependencies:
   - //kitecanvas-surface: exported
-  - $compose.foundation
-  - $compose.ui
+  - $libs.compose.foundation
+  - $libs.compose.ui
 
 settings:
   android:

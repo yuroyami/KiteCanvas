@@ -1,6 +1,12 @@
-# The Compose Multiplatform version of kitecanvas-pixels-compose and kitecanvas-surface-compose.
-# The $compose.* libraries follow it. Keep composeUiGraphics in libs.versions.toml at the same version.
+# The Compose compiler for kitecanvas-pixels-compose and kitecanvas-surface-compose, without
+# `compose: enabled`. That setting adds components-resources to the POM, and the modules have no resources.
+# The modules declare their Compose libraries themselves, in libs.versions.toml.
+# These are the plugin and the options that `compose: enabled` passes. Keep the version at the Kotlin version.
 settings:
-  compose:
-    enabled: true
-    version: 1.13.0
+  kotlin:
+    compilerPlugins:
+      - id: androidx.compose.compiler.plugins.kotlin
+        dependency: org.jetbrains.kotlin:kotlin-compose-compiler-plugin-embeddable:2.5.0
+        options:
+          generateFunctionKeyMetaAnnotations: "true"
+          sourceInformation: "true"

@@ -23,7 +23,7 @@ dependencies:
   - //kitecanvas-pixels: exported
   - $libs.compose.ui.graphics: exported
   # LiveImage keeps its version as Compose state.
-  - $compose.runtime
+  - $libs.compose.runtime
 
 dependencies@skiko:
   - //kitecanvas-pixels-skia
@@ -42,8 +42,8 @@ test-dependencies@jvm:
   - $libs.skiko.awt.runtime.windows.x64
   - $libs.skiko.awt.runtime.windows.arm64
   # The scene test of LiveImage renders a composition into an image.
-  - $compose.ui
-  - $compose.foundation
+  - $libs.compose.ui
+  - $libs.compose.foundation
 
 # The Android tests run on the host JVM with Robolectric's native graphics.
 test-dependencies@android:
