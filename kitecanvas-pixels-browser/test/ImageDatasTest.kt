@@ -64,17 +64,29 @@ class ImageDatasTest {
         for (i in 0..<16 * 4 * 4) assertEquals((i * 7 + 3) and 0xFF, buffer.bytes[i].toInt() and 0xFF, "byte $i")
     }
 
+    /**
+     * Byte i of an image that holds every value of two neighbouring bytes, 0x0000 to 0xFFFF, in both pairs of a pixel.
+     * Pixel v has red and green, and blue and alpha, set to the low and the high byte of v.
+     * The wasmJs transfer puts two bytes into one string character, so this covers every lone surrogate.
+     */
+    private fun everyPairByte(i: Int): Int {
+        val v = i / 4
+        return if (i % 2 == 0) v and 0xFF else v shr 8
+    }
+
     @Test
-    fun everyPairOfBytesSurvivesARoundTrip() {
-        // Every value of two neighbouring bytes, 0x0000 to 0xFFFF, in straight RGBA that no conversion changes.
-        val bytes = ByteArray(256 * 128 * 4) { if (it % 2 == 0) (it / 2).toByte() else ((it / 2) shr 8).toByte() }
-        val source = PixelBuffer.ofBytes(bytes, 256, 128, PixelLayout.RgbaBytes, AlphaKind.Straight)
-        val image = source.toImageData()
-        val back = image.toPixelBuffer()
-        for (i in bytes.indices) {
-            assertEquals(bytes[i].toInt() and 0xFF, byteAt(image, i), "ImageData byte $i")
-            assertEquals(bytes[i], back.bytes[i], "read-back byte $i")
-        }
+    fun everyPairOfBytesSurvivesTheHandOffInBothPositionsOfAPixel() {
+        // Straight RGBA, which no conversion changes.
+        val bytes = ByteArray(256 * 256 * 4) { everyPairByte(it).toByte() }
+        val image = PixelBuffer.ofBytes(bytes, 256, 256, PixelLayout.RgbaBytes, AlphaKind.Straight).toImageData()
+        for (i in bytes.indices) assertEquals(everyPairByte(i), byteAt(image, i), "ImageData byte $i")
+    }
+
+    @Test
+    fun everyPairOfBytesSurvivesTheReadBackInBothPositionsOfAPixel() {
+        // JavaScript fills the ImageData, so only the read-back is under test.
+        val buffer = filledImageData(256, 256) { everyPairByte(it) }.toPixelBuffer()
+        for (i in 0..<256 * 256 * 4) assertEquals(everyPairByte(i), buffer.bytes[i].toInt() and 0xFF, "read-back byte $i")
     }
 
     @Test

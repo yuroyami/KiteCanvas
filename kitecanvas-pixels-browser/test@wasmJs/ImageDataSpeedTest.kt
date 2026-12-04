@@ -34,19 +34,23 @@ class ImageDataSpeedTest {
             copyJavaScriptFrame()
             reference[run] = now() - start
         }
-        val oursMs = ours.sorted()[RUNS / 2]
-        val referenceMs = reference.sorted()[RUNS / 2]
+        // The smallest time of each side: a busy machine makes runs slower, never faster.
+        val oursMs = ours.min()
+        val referenceMs = reference.min()
         val ratio = oursMs / referenceMs
-        println("wasmJs toImageData 1920x1080: median $oursMs ms, JavaScript bulk copy $referenceMs ms, ratio $ratio")
+        println("wasmJs toImageData 1920x1080: fastest $oursMs ms, JavaScript bulk copy $referenceMs ms, ratio $ratio")
         assertTrue(ratio < MAX_RATIO, "toImageData took $oursMs ms, $ratio times the $referenceMs ms of a JavaScript copy")
     }
 
     private companion object {
-        const val RUNS = 11
+        const val RUNS = 7
 
-        // Recorded on 2026-12-04 in Chrome 156 on a MacBook Air M2: medians of 14.5 to 14.7 ms against 0.7 to 0.8 ms,
-        // ratios of 18.3 to 21.0. The bound leaves room for a slower machine, and the timer steps by 0.1 ms.
-        const val MAX_RATIO = 30.0
+        // The bound catches a transfer with one JavaScript call for each byte. KitePlayer measured such a transfer
+        // at 160 to 240 ms for a 1080p frame, about 200 times a bulk copy.
+        // Recorded on 2026-12-04 in Chrome 156 on a MacBook Air M2, with other builds running: fastest runs of
+        // 19.2 to 20.3 ms against 0.9 to 1.0 ms, ratios of 20.0 to 21.3. The bound leaves room for a loaded machine,
+        // and the timer steps by 0.1 ms.
+        const val MAX_RATIO = 60.0
     }
 }
 
