@@ -15,6 +15,15 @@ interface AbiCheckSettings {
      */
     val klibPlatforms: List<String> get() = emptyList()
 
+    /**
+     * Also checks the Android classes against `<androidDumpDir>/<module>.api`. Use it when the Android code
+     * has API that the JVM code does not have. The check reads the classes that `./kotlin build -p android` wrote.
+     */
+    val android: Boolean get() = false
+
+    /** Directory of the committed Android ABI dump, relative to the module directory. */
+    val androidDumpDir: String get() = "api/android"
+
     /** Directory of the committed klib ABI dump, relative to the module directory. The file is `<module>.klib.api`. */
     val klibDumpDir: String get() = "api"
 }

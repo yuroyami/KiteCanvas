@@ -117,5 +117,8 @@ test-settings@macosArm64:
 plugins:
   abi-check:
     enabled: true
-    # `./kotlin check klibAbi` needs a `./kotlin build` of each of these platforms first.
+    # `./kotlin check androidAbi` reads the Android classes. Run `./kotlin build -p android -m kitecanvas-pixels-compose` first.
+    android: true
+    # `./kotlin check klibAbi` reads the klib of each of these platforms. Compile each one first,
+    # one platform for each call: `./kotlin task :kitecanvas-pixels-compose:compile<Platform>Release`.
     klibPlatforms: [ js, wasmJs, iosArm64, iosSimulatorArm64, macosArm64 ]

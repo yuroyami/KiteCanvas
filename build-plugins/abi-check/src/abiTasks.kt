@@ -15,6 +15,8 @@ import kotlin.io.path.copyTo
 import kotlin.io.path.createParentDirectories
 import kotlin.io.path.exists
 import kotlin.io.path.extension
+import kotlin.io.path.getLastModifiedTime
+import kotlin.io.path.isDirectory
 import kotlin.io.path.isRegularFile
 import kotlin.io.path.Path
 import kotlin.io.path.readText
@@ -26,8 +28,10 @@ import kotlin.io.path.writeText
 fun dumpJvmAbi(
     @Input classes: CompilationArtifact,
     @Output dumpFile: Path,
-) {
-    val classFiles = classes.artifact.walk()
+) = writeJvmDump(classes.artifact, dumpFile)
+
+private fun writeJvmDump(classesDir: Path, dumpFile: Path) {
+    val classFiles = classesDir.walk()
         .filter { it.isRegularFile() && it.extension == "class" }
         .map { it.toFile() }
         .sortedBy { it.path }
@@ -35,6 +39,48 @@ fun dumpJvmAbi(
     val dump = StringBuilder()
     AbiTools.getInstance(AbiTools::class.java.classLoader).printJvmDump(dump, classFiles, AbiFilters.EMPTY)
     dumpFile.createParentDirectories().writeText(dump)
+}
+
+/**
+ * Writes the ABI dump of the module's Android classes. No plugin reference gives them, so this reads
+ * them from the build folder: run `./kotlin build -p android` first. Writes an empty file when [enabled] is false.
+ */
+@TaskAction(ExecutionAvoidance.Disabled)
+fun dumpAndroidAbi(
+    moduleName: String,
+    enabled: Boolean,
+    // A String, not an @Input Path: the build folder holds this task's own output.
+    buildDir: String,
+    @Output dumpFile: Path,
+) {
+    if (!enabled) {
+        dumpFile.createParentDirectories().writeText("")
+        return
+    }
+    val classes = Path(buildDir, "artifacts", "CompiledJvmArtifact", "${moduleName}androiddebug", "kotlin-output")
+    check(classes.isDirectory()) { "No Android classes of $moduleName at $classes. Run `./kotlin build -p android` first." }
+    writeJvmDump(classes, dumpFile)
+}
+
+/** Fails when the built Android dump differs from the committed one. Does nothing when [enabled] is false. */
+@TaskAction(ExecutionAvoidance.Disabled)
+fun checkAndroidAbi(
+    moduleName: String,
+    enabled: Boolean,
+    @Input builtDump: Path,
+    @Input(inferTaskDependency = false) committedDump: Path,
+) {
+    if (enabled) compareDumps(moduleName, builtDump, committedDump, "updateAndroidAbi")
+}
+
+/** Overwrites the committed Android dump with the built one. Does nothing when [enabled] is false. */
+@TaskAction
+fun updateAndroidAbi(
+    enabled: Boolean,
+    @Input builtDump: Path,
+    @Output committedDump: Path,
+) {
+    if (enabled) builtDump.copyTo(committedDump.createParentDirectories(), overwrite = true)
 }
 
 /** Fails when the built JVM dump differs from the committed one. Line endings are ignored. */
@@ -94,11 +140,12 @@ fun dumpKlibAbi(
     val merged: KlibDump = tools.createKlibDump()
     for (platform in platforms) {
         val task = platform.replaceFirstChar { it.uppercase() }
-        // Native platforms compile a debug and a release klib, which are the same. Web platforms compile one.
+        // Native platforms compile a debug and a release klib. Web platforms compile one. The newest one counts.
         val klib = listOf("Debug", "Release", "").map { "_${moduleName}_compile$task$it" }
             .map { Path(buildDir, "tasks", it, "$moduleName.klib") }
-            .firstOrNull { it.exists() }
-            ?: error("No $platform klib of $moduleName. Run `./kotlin build -p $platform` first.")
+            .filter { it.exists() }
+            .maxByOrNull { it.getLastModifiedTime() }
+            ?: error("No $platform klib of $moduleName. Run `./kotlin task :$moduleName:compile${task}Release` first.")
         val dump = tools.extractKlibAbi(klib.toFile())
         println("$platform: ${dump.targets}")
         merged.merge(dump)

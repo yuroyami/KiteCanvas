@@ -132,5 +132,6 @@ test-settings@linuxArm64:
 plugins:
   abi-check:
     enabled: true
-    # `./kotlin check klibAbi` needs a `./kotlin build` of each of these platforms first.
+    # `./kotlin check klibAbi` reads the klib of each of these platforms. Compile each one first,
+    # one platform for each call: `./kotlin task :kitecanvas-pixels-skia:compile<Platform>Release`.
     klibPlatforms: [ js, wasmJs, iosArm64, iosSimulatorArm64, iosX64, macosArm64, tvosArm64, tvosSimulatorArm64, linuxX64, linuxArm64 ]

@@ -83,5 +83,8 @@ test-settings@wasmJs:
 plugins:
   abi-check:
     enabled: true
-    # `./kotlin check klibAbi` needs a `./kotlin build` of each of these platforms first.
+    # `./kotlin check androidAbi` reads the Android classes. Run `./kotlin build -p android -m kitecanvas-surface` first.
+    android: true
+    # `./kotlin check klibAbi` reads the klib of each of these platforms. Compile each one first,
+    # one platform for each call: `./kotlin task :kitecanvas-surface:compile<Platform>Release`.
     klibPlatforms: [ iosArm64, iosSimulatorArm64, iosX64, macosArm64, js, wasmJs ]
