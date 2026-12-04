@@ -90,7 +90,9 @@ class LiveImageTearTest {
                 val first = screen.getPixel(left, top)
                 screen.recycle()
                 if (colours.any { near(it, first) }) break
-                if (System.nanoTime() > deadline) fail("After 10 s the screen shows ${hex(first)}, not a frame of the LiveImage")
+                if (System.nanoTime() > deadline) {
+                    fail("After 10 s the screen shows ${hex(first)}, not a frame of the LiveImage. ${diagnosis(view, live, left, top, right, bottom)}")
+                }
                 Thread.sleep(100)
             }
             repeat(screenshots) { shot ->
@@ -115,6 +117,25 @@ class LiveImageTearTest {
         println("LiveImage tear test: ${writes.get()} writes, $screenshots screenshots, ${seen.size} colours seen")
         // The screenshots must catch several frames, or the writer did not race the renderer.
         assertTrue(seen.size > 1, "All $screenshots screenshots show one frame")
+    }
+
+    /** What is on screen when no frame shows: the focused window, the samples and the state of the image. */
+    private fun diagnosis(view: View, live: LiveImage, left: Int, top: Int, right: Int, bottom: Int): String {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val screen = instrumentation.uiAutomation.takeScreenshot()
+        val points = listOf(left to top, right to top, (left + right) / 2 to (top + bottom) / 2, left to bottom, right to bottom)
+        val samples = points.joinToString { (x, y) ->
+            if (screen != null && x in 0 until screen.width && y in 0 until screen.height) "($x, $y) ${hex(screen.getPixel(x, y))}" else "($x, $y) outside"
+        }
+        val focus = instrumentation.uiAutomation.executeShellCommand("dumpsys window windows").use { fd ->
+            android.os.ParcelFileDescriptor.AutoCloseInputStream(fd).bufferedReader().readLines()
+                .filter { "mCurrentFocus" in it || "mFocusedApp" in it }.joinToString(" | ") { it.trim() }
+        }
+        var focused = false
+        var shown = false
+        instrumentation.runOnMainSync { focused = view.hasWindowFocus(); shown = view.isShown }
+        return "Screen ${screen?.width}x${screen?.height}, view ${view.width}x${view.height}, shown $shown, focus $focused, " +
+            "version ${live.version}. Samples: $samples. Windows: $focus"
     }
 
     private fun near(a: Int, b: Int): Boolean =
