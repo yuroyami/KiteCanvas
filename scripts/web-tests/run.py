@@ -29,9 +29,14 @@ BROWSER_MODULES = (
     "kitecanvas-pixels-testkit",
     "kitecanvas-pixels-browser",
 )
+# The modules that need the Skiko runtime run on wasmJs only. The toolchain links their JS tests
+# without skiko.mjs and skiko.wasm, so Skiko cannot start on JS.
+SKIKO_MODULES = (
+    "kitecanvas-pixels-skia",
+)
 MODULES = {
     "js": BROWSER_MODULES,
-    "wasmJs": BROWSER_MODULES,
+    "wasmJs": BROWSER_MODULES + SKIKO_MODULES,
     "wasmWasi": ("kitecanvas-pixels", "kitecanvas-pixels-testkit"),
 }
 ARTIFACTS = ROOT / "build/artifacts/CompiledWebArtifact"

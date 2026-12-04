@@ -16,6 +16,7 @@ import org.jetbrains.skia.ColorSpace
 import org.jetbrains.skia.ColorType
 import org.jetbrains.skia.Image
 import org.jetbrains.skia.ImageInfo
+import org.jetbrains.skia.impl.Managed
 import org.jetbrains.skia.Surface
 import kotlin.math.abs
 import kotlin.test.Test
@@ -89,9 +90,9 @@ class SkiaBitmapsTest {
 
         // Skia's own conversion: draw the bitmap into an sRGB surface.
         val srgbInfo = ImageInfo(w, h, ColorType.BGRA_8888, ColorAlphaType.PREMUL, ColorSpace.sRGB)
-        val expected = Surface.makeRaster(srgbInfo).use { surface ->
-            Image.makeFromBitmap(p3).use { surface.canvas.drawImage(it, 0f, 0f) }
-            val bytes = Bitmap().use { b ->
+        val expected = Surface.makeRaster(srgbInfo).closing { surface ->
+            Image.makeFromBitmap(p3).closing { surface.canvas.drawImage(it, 0f, 0f) }
+            val bytes = Bitmap().closing { b ->
                 assertTrue(b.allocPixels(srgbInfo))
                 assertTrue(surface.readPixels(b, 0, 0))
                 assertNotNull(b.readPixels(srgbInfo, w * 4, 0, 0))
@@ -109,7 +110,7 @@ class SkiaBitmapsTest {
     @Test
     fun bitmapWithNoAlphaTypeThrows() {
         // A new bitmap has no pixels and the alpha type UNKNOWN.
-        Bitmap().use { assertFailsWith<IllegalArgumentException> { it.toPixelBuffer() } }
+        Bitmap().closing { assertFailsWith<IllegalArgumentException> { it.toPixelBuffer() } }
     }
 
     @Test
@@ -181,3 +182,11 @@ class SkiaBitmapsTest {
         assertEquals(0, differ, "values that differ")
     }
 }
+
+/** Runs [block] and closes this Skia object after it. Skia objects are not AutoCloseable on every target. */
+private inline fun <T : Managed, R> T.closing(block: (T) -> R): R =
+    try {
+        block(this)
+    } finally {
+        close()
+    }

@@ -62,6 +62,8 @@ python3 scripts/web-tests/run.py
 python3 scripts/web-tests/run.py --module kitecanvas-pixels --platform wasmJs
 ```
 
+The modules that use Skia run their web tests on wasmJs only. The toolchain does not put the Skiko runtime beside their JS tests.
+
 The run fails when a test fails, when a module runs no test, and when a test is ignored. It prints the Chrome version. It uses `$CHROME` when that is set, else the installed Google Chrome. CI uses the Chrome for Testing version that `scripts/web-tests/chrome-for-testing.txt` names.
 
 ## Rules
