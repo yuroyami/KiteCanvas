@@ -33,6 +33,7 @@ BROWSER_MODULES = (
 # without skiko.mjs and skiko.wasm, so Skiko cannot start on JS.
 SKIKO_MODULES = (
     "kitecanvas-pixels-skia",
+    "kitecanvas-pixels-compose",
 )
 MODULES = {
     "js": BROWSER_MODULES,

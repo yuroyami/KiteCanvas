@@ -17,7 +17,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 
-/** The Compose hand-off on the JVM, where Compose draws with Skia. */
+/** The Compose hand-off on every platform where Compose draws with Skia. */
 class ImageBitmapsTest {
 
     /** An image with no platform bitmap behind it, as a third-party ImageBitmap could be. */
@@ -51,7 +51,7 @@ class ImageBitmapsTest {
             largest = maxOf(largest, largestDifference(expected, back))
             assertSamePixels(expected, back, tolerance = 0)
         }
-        println("JVM round trip: largest difference $largest")
+        println("Round trip: largest difference $largest")
     }
 
     @Test
@@ -79,7 +79,7 @@ class ImageBitmapsTest {
             largest = maxOf(largest, largestDifference(expected, actual))
             assertSamePixels(expected, actual, tolerance = 1)
         }
-        println("JVM readPixels: largest difference $largest")
+        println("readPixels: largest difference $largest")
     }
 }
 
