@@ -42,9 +42,6 @@ fun Gradient() {
 
 ## Install
 
-> [!IMPORTANT]
-> 0.1.0 is not on Maven Central yet. The lines below work after the release.
-
 ```kotlin
 commonMain.dependencies {
     implementation("io.github.yuroyami:kitecanvas-pixels-compose:0.1.0")

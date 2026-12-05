@@ -30,9 +30,6 @@ so you do not add it a second time.
 
 ## Add the dependency
 
-!!! warning
-    0.1.0 is not on Maven Central yet. The lines below work after the release.
-
 === "Gradle"
 
     ```kotlin

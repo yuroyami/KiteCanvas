@@ -20,8 +20,7 @@ settings:
   publishing:
     enabled: true
     group: io.github.yuroyami
-    # A pre-release version, so that a local build in ~/.m2 never takes the place of a release.
-    version: 0.1.0-rc1
+    version: 0.1.0
     pom:
       url: https://github.com/yuroyami/KiteCanvas
       licenses:
