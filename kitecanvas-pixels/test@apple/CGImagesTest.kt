@@ -41,6 +41,7 @@ import platform.CoreGraphics.CGImageGetBitsPerPixel
 import platform.CoreGraphics.CGImageGetBytesPerRow
 import platform.CoreGraphics.CGImageGetColorSpace
 import platform.CoreGraphics.CGImageGetHeight
+import platform.CoreGraphics.CGImageGetShouldInterpolate
 import platform.CoreGraphics.CGImageGetWidth
 import platform.CoreGraphics.CGImageRef
 import platform.CoreGraphics.CGImageRelease
@@ -54,6 +55,7 @@ import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class CGImagesTest {
@@ -133,6 +135,17 @@ class CGImagesTest {
                 assertEquals(buffer.rowStride * elementBytes, back.rowStride.toLong(), "$layout $alphaKind")
                 assertSamePixels(TestPattern.create(layout, alphaKind), back, tolerance = 0)
             }
+        }
+    }
+
+    @Test
+    fun interpolateSetsTheSmoothingFlagAndKeepsThePixels() {
+        val buffer = TestPattern.create(PixelLayout.RgbaBytes, AlphaKind.Straight)
+        buffer.toCGImage().use { assertFalse(CGImageGetShouldInterpolate(it), "default") }
+        buffer.toCGImage(interpolate = false).use { assertFalse(CGImageGetShouldInterpolate(it), "false") }
+        buffer.toCGImage(interpolate = true).use { image ->
+            assertTrue(CGImageGetShouldInterpolate(image), "true")
+            assertSamePixels(buffer, image.toPixelBuffer(), tolerance = 0)
         }
     }
 

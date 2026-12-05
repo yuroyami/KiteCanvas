@@ -69,7 +69,7 @@ final fun (io.github.yuroyami.kitecanvas.pixels/PixelBuffer).io.github.yuroyami.
 final fun (io.github.yuroyami.kitecanvas.pixels/PixelBuffer).io.github.yuroyami.kitecanvas.pixels/converted(io.github.yuroyami.kitecanvas.pixels/PixelLayout, io.github.yuroyami.kitecanvas.pixels/AlphaKind): io.github.yuroyami.kitecanvas.pixels/PixelBuffer // io.github.yuroyami.kitecanvas.pixels/converted|converted@io.github.yuroyami.kitecanvas.pixels.PixelBuffer(io.github.yuroyami.kitecanvas.pixels.PixelLayout;io.github.yuroyami.kitecanvas.pixels.AlphaKind){}[0]
 
 // Targets: [apple]
-final fun (io.github.yuroyami.kitecanvas.pixels/PixelBuffer).io.github.yuroyami.kitecanvas.pixels/toCGImage(): kotlinx.cinterop/CPointer<cnames.structs/CGImage> // io.github.yuroyami.kitecanvas.pixels/toCGImage|toCGImage@io.github.yuroyami.kitecanvas.pixels.PixelBuffer(){}[0]
+final fun (io.github.yuroyami.kitecanvas.pixels/PixelBuffer).io.github.yuroyami.kitecanvas.pixels/toCGImage(kotlin/Boolean = ...): kotlinx.cinterop/CPointer<cnames.structs/CGImage> // io.github.yuroyami.kitecanvas.pixels/toCGImage|toCGImage@io.github.yuroyami.kitecanvas.pixels.PixelBuffer(kotlin.Boolean){}[0]
 
 // Targets: [apple]
 final fun (kotlinx.cinterop/CPointer<cnames.structs/CGImage>).io.github.yuroyami.kitecanvas.pixels/toPixelBuffer(): io.github.yuroyami.kitecanvas.pixels/PixelBuffer // io.github.yuroyami.kitecanvas.pixels/toPixelBuffer|toPixelBuffer@kotlinx.cinterop.CPointer<cnames.structs.CGImage>(){}[0]

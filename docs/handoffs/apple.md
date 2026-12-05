@@ -24,6 +24,9 @@ Apple has only `to…` hand-offs. Both directions copy.
 `toCGImage` copies the bytes once and converts none of them. Core Graphics reads every layout and alpha kind as it
 is stored. The image has 8 bits per component and 32 bits per pixel. Its bytes per row come from `rowStride`.
 
+By default the image asks Core Graphics for no smoothing when it is drawn at another size, so pixels stay sharp.
+`toCGImage(interpolate = true)` asks for smoothing, for example for a photo that is scaled down.
+
 You own the result. Release it with `CGImageRelease` when you no longer need it.
 
 ## Read a CGImage

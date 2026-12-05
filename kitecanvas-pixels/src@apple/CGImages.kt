@@ -81,11 +81,13 @@ private fun normalized(info: CGBitmapInfo): CGBitmapInfo =
  * The function copies the pixels once and converts none of them, so a later change to the array
  * does not show in the image. The image has 8 bits per component and 32 bits per pixel.
  * Its bytes per row come from `rowStride`.
+ * When [interpolate] is true, the image asks Core Graphics to smooth it when it is drawn at another size.
+ * When it is false, the default, the image asks for no smoothing.
  * The caller owns the image and releases it with `CGImageRelease`.
  * Throws [IllegalArgumentException] for a buffer with a width or a height of 0,
  * and [IllegalStateException] when Core Graphics makes no image.
  */
-public fun PixelBuffer.toCGImage(): CGImageRef {
+public fun PixelBuffer.toCGImage(interpolate: Boolean = false): CGImageRef {
     require(width > 0 && height > 0) { "A CGImage cannot be ${width}x$height" }
     val elementBytes = if (layout == PixelLayout.ArgbInt) 4L else 1L
     val bytesPerRow = rowStride * elementBytes
@@ -115,7 +117,7 @@ public fun PixelBuffer.toCGImage(): CGImageRef {
         bitmapInfoOf(layout, alphaKind),
         provider,
         null,
-        false,
+        interpolate,
         CGColorRenderingIntent.kCGRenderingIntentDefault,
     )
     CGColorSpaceRelease(space)
