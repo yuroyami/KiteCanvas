@@ -38,10 +38,8 @@ settings:
     publishSources: true
     mavenCentral:
       enabled: true
-      # The publish workflow reads this too. manual for the first release: Central checks the upload and
-      # holds it, the consumer project tests it, and then the owner publishes it by hand.
-      # Change it to auto after 0.1.0: Central then publishes a release right after its checks.
-      publishingMode: manual
+      # The publish workflow reads this too. With auto, Central publishes a release right after its checks.
+      publishingMode: auto
 
 # Applies only to the modules that build for Android.
 settings@android:
