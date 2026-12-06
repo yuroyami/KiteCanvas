@@ -92,6 +92,12 @@ The publish compiles every platform of the modules at once. On a laptop, compile
 
 The check reads each `.pom` and `.module` file. It checks the Maven Central fields, the version, the exported dependencies, every platform, the `minSdk` of each AAR, and that no surface or vector module is published.
 
+The release zip may hold only the files that `scripts/central-files.txt` lists. When you add a platform to a published module, add the five files of each new artifact to that list. This check compares the list with the module files and needs no publish:
+
+```sh
+python3 scripts/check-published.py --central-list
+```
+
 `integration-tests/consumer` is a Gradle project that resolves the five modules by coordinates for the JVM, Android, iOS and wasmJs, as an app does. Build it after the local publish:
 
 ```sh

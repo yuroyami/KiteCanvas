@@ -13,6 +13,9 @@ It reads each .pom and .module file of the five published modules and fails when
 
 Usage: python3 scripts/check-published.py [--repository <Maven folder>] [--version <version>]
 The defaults are ~/.m2/repository and the version in library.module-template.yaml.
+
+With --central-list it publishes nothing and reads no Maven folder. It checks that scripts/central-files.txt
+names one artifact for each platform in the module.yaml of each published module, and no other artifact.
 """
 import argparse
 from pathlib import Path
@@ -147,11 +150,47 @@ def check_aar(path, min_sdk):
         fail(f"{path}: minSdk {found}, not {min_sdk}")
 
 
+def check_central_list():
+    """Compares the artifacts of scripts/central-files.txt with the platforms of each published module.yaml."""
+    path = ROOT / "scripts/central-files.txt"
+    lines = [l.strip() for l in path.read_text().splitlines() if l.strip() and not l.startswith("#")]
+    prefix = GROUP.replace(".", "/") + "/"
+    listed = {}
+    for line in lines:
+        if not line.startswith(prefix):
+            fail(f"{path.name}: {line} is not in the group {GROUP}")
+            continue
+        artifact = line[len(prefix):].split("/", 1)[0]
+        listed.setdefault(artifact, set()).add(line.rsplit("/", 1)[1].replace(f"{artifact}-{{version}}", ""))
+    expected = set()
+    for module in MODULES:
+        expected |= {module} | {f"{module}-{p.lower()}" for p in platforms(module)}
+    for artifact in sorted(expected - listed.keys()):
+        fail(f"{path.name}: no files for {artifact}, but its module.yaml has the platform")
+    for artifact in sorted(listed.keys() - expected):
+        fail(f"{path.name}: {artifact} is listed, but no published module.yaml has its platform")
+    for artifact in sorted(expected & listed.keys()):
+        for kind in (".pom", ".module", "-sources.jar"):
+            if kind not in listed[artifact]:
+                fail(f"{path.name}: {artifact} has no {kind} file")
+    if errors:
+        print(f"{path.name} does not match the module files ({len(errors)} problems):", file=sys.stderr)
+        for error in errors:
+            print(f"  {error}", file=sys.stderr)
+        sys.exit(1)
+    print(f"{path.name} matches the platforms of {len(MODULES)} modules: {len(expected)} artifacts")
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--repository", type=Path, default=Path.home() / ".m2/repository")
     parser.add_argument("--version")
+    parser.add_argument("--central-list", action="store_true",
+                        help="check scripts/central-files.txt against the module files, with no publish")
     args = parser.parse_args()
+    if args.central_list:
+        check_central_list()
+        return
     version = args.version or template_version()
     base = args.repository / GROUP.replace(".", "/")
     libraries = catalog()

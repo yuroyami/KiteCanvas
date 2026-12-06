@@ -235,6 +235,11 @@ jobs:
           key: kotlin-toolchain-${{ runner.os }}-${{ hashFiles('kotlin', 'project.yaml', '**/module.yaml', '*.module-template.yaml', 'libs.versions.toml', 'build-plugins/**/module.yaml') }}
           restore-keys: kotlin-toolchain-${{ runner.os }}-
 
+      # The release zip may hold only the files of scripts/central-files.txt. A platform that a module.yaml
+      # adds needs its lines there too, or the publish fails. This check needs no build.
+      - name: Check the Maven Central file list against the module files
+        run: python3 scripts/check-published.py --central-list
+
       - name: Install the Android SDK platform
         run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2" "build-tools;37.0.0"'
 
