@@ -45,12 +45,11 @@ class ImageDataSpeedTest {
     private companion object {
         const val RUNS = 7
 
-        // The bound catches a transfer with one JavaScript call for each byte. KitePlayer measured such a transfer
-        // at 160 to 240 ms for a 1080p frame, about 200 times a bulk copy.
-        // Recorded on 2026-12-04 in Chrome 156 on a MacBook Air M2, with other builds running: fastest runs of
-        // 19.2 to 20.3 ms against 0.9 to 1.0 ms, ratios of 20.0 to 21.3. The bound leaves room for a loaded machine,
-        // and the timer steps by 0.1 ms.
-        const val MAX_RATIO = 60.0
+        // The bound catches a transfer with one JavaScript call for each byte, about 200 times a bulk copy.
+        // It also catches a return to a copy of one byte at a time, which gave ratios of 20.0 to 21.3.
+        // The copy of four bytes at a time through the linear memory, in Chrome 156 on a MacBook Air M2:
+        // fastest runs of 9.6 to 9.8 ms against 0.8 to 0.9 ms, ratios of 10.7 to 12.0. The timer steps by 0.1 ms.
+        const val MAX_RATIO = 17.0
     }
 }
 
