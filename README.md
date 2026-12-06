@@ -119,7 +119,6 @@ Image(painter = live.painter, contentDescription = null)
 
 - Every `PixelBuffer` holds 8-bit sRGB pixels. 16-bit samples, float samples and wide colour spaces are not supported.
 - The `LiveImage` test that a draw never shows parts of two frames runs on the JVM only.
-- `LiveImage` has no `close()`. The garbage collector frees its platform image.
 - The Skia and Compose tests run on wasmJs, not on JS.
 - The Android host tests use Robolectric from API 26. API 21 to 25 has no host test.
 

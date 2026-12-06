@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.asSkiaBitmap
 import androidx.compose.ui.unit.dp
 import io.github.yuroyami.kitecanvas.pixels.AlphaKind
 import io.github.yuroyami.kitecanvas.pixels.ExperimentalKiteCanvasApi
@@ -19,6 +20,7 @@ import io.github.yuroyami.kitecanvas.pixels.converted
 import io.github.yuroyami.kitecanvas.pixels.testkit.TestPattern
 import io.github.yuroyami.kitecanvas.pixels.testkit.assertSamePixels
 import java.lang.management.ManagementFactory
+import kotlinx.atomicfu.locks.withLock
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.test.Test
@@ -201,6 +203,72 @@ class LiveImageTest {
         } finally {
             scene.close()
         }
+    }
+
+    @Test
+    fun aWriteAfterCloseThrows() {
+        val live = LiveImage(4, 3)
+        val frame = PixelBuffer.ofInts(IntArray(12) { 0xFFFF0000.toInt() }, 4, 3, AlphaKind.Straight)
+        live.write(frame)
+        live.close()
+        assertFailsWith<IllegalStateException> { live.write(frame) }
+        assertFailsWith<IllegalStateException> { live.bitmap }
+        // A second close does nothing.
+        live.close()
+        assertEquals(1, live.version)
+    }
+
+    @Test
+    fun closeFreesTheSkiaBitmap() {
+        val live = LiveImage(4, 3)
+        val skia = live.bitmap.asSkiaBitmap()
+        assertTrue(!skia.isClosed)
+        live.close()
+        assertTrue(skia.isClosed, "The Skia bitmap is still open after close")
+    }
+
+    @Test
+    fun thePainterDrawsNothingAfterClose() {
+        val size = 16
+        val live = LiveImage(size, size, opaque = true)
+        val scene = ImageComposeScene(size, size) {
+            Image(painter = live.painter, contentDescription = null, modifier = Modifier.size(size.dp))
+        }
+        try {
+            live.write(solid(size, 0xFF0000FF.toInt()))
+            assertEquals(0xFF0000FF.toInt(), centre(scene.render()))
+            live.close()
+            assertEquals(0, centre(scene.render()), "After close")
+        } finally {
+            scene.close()
+        }
+    }
+
+    @Test
+    fun aWriterThatWaitsForTheLockDoesNotSpin() {
+        val live = LiveImage(4, 3)
+        val frame = PixelBuffer.ofInts(IntArray(12) { 0xFFFF0000.toInt() }, 4, 3, AlphaKind.Straight)
+        val mx = ManagementFactory.getThreadMXBean()
+        val holdMillis = 500L
+        var waitedNanos = 0L
+        var cpuNanos = 0L
+        val writer = Thread {
+            val wall = System.nanoTime()
+            val cpu = mx.currentThreadCpuTime
+            live.write(frame)
+            cpuNanos = mx.currentThreadCpuTime - cpu
+            waitedNanos = System.nanoTime() - wall
+        }
+        // The test holds the frame lock, as a long install would, while the writer waits for it.
+        live.frameLock.withLock {
+            writer.start()
+            Thread.sleep(holdMillis)
+        }
+        writer.join(10_000)
+        println("JVM LiveImage: the writer waited ${waitedNanos / 1_000_000} ms and used ${cpuNanos / 1_000_000} ms of CPU")
+        assertTrue(waitedNanos >= holdMillis * 1_000_000 / 2, "The writer did not wait for the lock")
+        assertTrue(cpuNanos < waitedNanos / 4, "The writer used ${cpuNanos / 1_000_000} ms of CPU while it waited")
+        assertEquals(1, live.version)
     }
 
     private fun centre(image: org.jetbrains.skia.Image): Int {

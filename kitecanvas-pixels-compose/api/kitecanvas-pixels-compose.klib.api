@@ -22,6 +22,7 @@ final class io.github.yuroyami.kitecanvas.pixels.compose/LiveImage { // io.githu
     final val width // io.github.yuroyami.kitecanvas.pixels.compose/LiveImage.width|{}width[0]
         final fun <get-width>(): kotlin/Int // io.github.yuroyami.kitecanvas.pixels.compose/LiveImage.width.<get-width>|<get-width>(){}[0]
 
+    final fun close() // io.github.yuroyami.kitecanvas.pixels.compose/LiveImage.close|close(){}[0]
     final fun write(io.github.yuroyami.kitecanvas.pixels/PixelBuffer) // io.github.yuroyami.kitecanvas.pixels.compose/LiveImage.write|write(io.github.yuroyami.kitecanvas.pixels.PixelBuffer){}[0]
 }
 

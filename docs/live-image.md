@@ -10,6 +10,7 @@ Module: `kitecanvas-pixels-compose`.
 @Composable
 fun Player(frames: Flow<PixelBuffer>) {
     val live = remember { LiveImage(width = 640, height = 360) }
+    DisposableEffect(live) { onDispose { live.close() } }
     LaunchedEffect(frames) {
         frames.collect { frame -> live.write(frame) }
     }
@@ -24,6 +25,9 @@ fun Player(frames: Flow<PixelBuffer>) {
 - `painter` draws the newest frame and draws again after each write.
 - `version` is Compose state. It starts at 0 and grows by one after each write.
 - Before the first write the image is transparent.
+- A thread that waits for the frame lock blocks. It does not spin.
+- `close()` frees the platform image. On Android it recycles the bitmap. On the other platforms it closes the Skia
+  bitmap. After `close()`, the painter draws nothing.
 
 Draw with `painter`. If you read `bitmap` yourself, read it inside a draw scope on the thread that draws, and read it
 again in each draw. Do not keep the result for a later draw.
@@ -38,11 +42,11 @@ Before the first write it is black. Use it for video, which has no transparency.
 - The constructor throws `IllegalArgumentException` for a width or a height of 0, or when one frame does not fit in
   one `ByteArray`.
 - `write` throws `IllegalArgumentException` when the frame size differs from the image size.
+- `write` and `bitmap` throw `IllegalStateException` after `close()`.
 
-## Limits in 0.1.0
+## Limits
 
 - A test on the JVM shows that a draw never shows parts of two frames. No test proves this on the other platforms yet.
-- `LiveImage` has no `close()`. The garbage collector frees its platform image.
 
 ## The experimental marker
 

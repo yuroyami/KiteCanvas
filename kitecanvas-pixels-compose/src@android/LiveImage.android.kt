@@ -44,4 +44,8 @@ internal actual class LiveImagePlatform actual constructor(
         check(result === androidBitmap) { "toAndroidBitmap did not reuse the bitmap" }
         if (opaque) androidBitmap.setHasAlpha(false)
     }
+
+    actual fun close() {
+        androidBitmap.recycle()
+    }
 }

@@ -15,6 +15,7 @@ import io.github.yuroyami.kitecanvas.pixels.testkit.assertSamePixels
 import kotlin.math.abs
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -80,6 +81,20 @@ class LiveImageAndroidTest {
         assertFailsWith<IllegalArgumentException> { live.write(PixelBuffer.ofInts(IntArray(12), 3, 4, AlphaKind.Straight)) }
         assertFailsWith<IllegalArgumentException> { live.write(PixelBuffer.ofInts(IntArray(15), 5, 3, AlphaKind.Straight)) }
         assertEquals(0, live.version)
+    }
+
+    @Test
+    fun closeRecyclesTheBitmapAndAWriteAfterCloseThrows() {
+        val live = LiveImage(4, 3)
+        val frame = PixelBuffer.ofInts(IntArray(12) { 0xFFFF0000.toInt() }, 4, 3, AlphaKind.Straight)
+        live.write(frame)
+        val android = live.bitmap.asAndroidBitmap()
+        live.close()
+        assertTrue(android.isRecycled, "The bitmap is not recycled after close")
+        assertFailsWith<IllegalStateException> { live.write(frame) }
+        assertFailsWith<IllegalStateException> { live.bitmap }
+        live.close()
+        assertEquals(1, live.version)
     }
 
     /** The largest difference of one stored channel between two tight int buffers. Skips alpha for opaque buffers. */

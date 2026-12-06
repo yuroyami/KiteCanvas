@@ -45,6 +45,10 @@ internal actual class LiveImagePlatform actual constructor(
         check(skiaBitmap.installPixels(info, source.bytes, width * 4)) { "Skia refused the pixels of $source" }
         skiaBitmap.setImmutable()
     }
+
+    actual fun close() {
+        skiaBitmap.close()
+    }
 }
 
 private const val OPAQUE_BLACK: Int = -0x1000000

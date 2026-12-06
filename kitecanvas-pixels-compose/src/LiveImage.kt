@@ -3,6 +3,7 @@
 package io.github.yuroyami.kitecanvas.pixels.compose
 
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ImageBitmap
@@ -12,7 +13,8 @@ import androidx.compose.ui.unit.IntSize
 import io.github.yuroyami.kitecanvas.pixels.ExperimentalKiteCanvasApi
 import io.github.yuroyami.kitecanvas.pixels.PixelBuffer
 import io.github.yuroyami.kitecanvas.pixels.convertInto
-import kotlinx.atomicfu.atomic
+import kotlinx.atomicfu.locks.reentrantLock
+import kotlinx.atomicfu.locks.withLock
 import kotlin.math.roundToInt
 
 /**
@@ -22,9 +24,11 @@ import kotlin.math.roundToInt
  * Draw the image with [painter], for example `Image(painter = live.painter, contentDescription = null)`.
  * The painter draws the newest frame and draws again after each write.
  * On the JVM, a test shows that a draw never shows parts of two frames.
+ * A thread that waits for the frame lock blocks. It does not spin.
  *
  * Before the first write the image is transparent. When [opaque] is true it is black,
  * and every frame is drawn with alpha 255.
+ * Call [close] when the image leaves the screen, to free its platform image at once.
  * Throws [IllegalArgumentException] for a width or a height of 0,
  * or when one frame does not fit in one `ByteArray`.
  */
@@ -43,8 +47,14 @@ public class LiveImage @kotlin.jvm.JvmOverloads constructor(
     private var scratch: StagingBuffer
     private var pending: StagingBuffer
     private var dirty = false
-    private val locked = atomic(false)
+    private var closed = false
+
+    // Guards scratch, pending, dirty, closed and the platform image. Each holder keeps it for one swap or one install.
+    internal val frameLock = reentrantLock()
     private val versionState = mutableIntStateOf(0)
+
+    // Compose state, so a draw scope that drew the image draws again after close.
+    private val closedState = mutableStateOf(false)
 
     init {
         require(width > 0 && height > 0) { "A LiveImage cannot be ${width}x$height" }
@@ -61,26 +71,16 @@ public class LiveImage @kotlin.jvm.JvmOverloads constructor(
      * and it reads [version], so the draw scope draws again after each write.
      * Do not keep the result for a later draw. Read it again in each draw, or draw with [painter].
      * An opaque image has `hasAlpha` false.
+     * Throws [IllegalStateException] after [close].
      */
     public val bitmap: ImageBitmap
-        get() {
-            versionState.intValue
-            lock()
-            try {
-                if (dirty) {
-                    platform.install(pending.installSource)
-                    dirty = false
-                }
-            } finally {
-                unlock()
-            }
-            return platform.image
-        }
+        get() = installedImage() ?: throw IllegalStateException("The LiveImage is closed")
 
     /**
      * A painter that draws [bitmap] into its whole size. It reads [bitmap] in each draw.
      *
      * Its intrinsic size is [width] by [height] pixels. It takes the alpha and the colour filter of `Image`.
+     * After [close] it draws nothing.
      */
     public val painter: Painter = LivePainter()
 
@@ -94,33 +94,63 @@ public class LiveImage @kotlin.jvm.JvmOverloads constructor(
      * A later change to [pixels] does not show in the image.
      * One thread at a time calls it, on any thread. It can wait for the time of one install in [bitmap].
      * Throws [IllegalArgumentException] when the size of [pixels] differs from the size of the image.
+     * Throws [IllegalStateException] after [close].
      */
     public fun write(pixels: PixelBuffer) {
         require(pixels.width == width && pixels.height == height) {
             "The frame is ${pixels.width}x${pixels.height}, but the image is ${width}x$height"
         }
+        checkOpen()
         pixels.convertInto(scratch.convertTarget)
-        lock()
-        try {
+        swapIn()
+    }
+
+    /**
+     * Frees the platform image. A second call does nothing.
+     *
+     * After this call, [write] and [bitmap] throw [IllegalStateException], and [painter] draws nothing.
+     * Call it after the last draw, for example in `onDispose` of a `DisposableEffect`.
+     * On Android it recycles the bitmap. On the other platforms it closes the Skia bitmap.
+     */
+    public fun close() {
+        frameLock.withLock {
+            if (closed) return
+            closed = true
+            dirty = false
+            platform.close()
+        }
+        closedState.value = true
+    }
+
+    private fun checkOpen() {
+        frameLock.withLock { check(!closed) { "The LiveImage is closed" } }
+    }
+
+    // Shows the frame in `scratch`: it becomes `pending`, and the old `pending` takes the next frame.
+    private fun swapIn() {
+        frameLock.withLock {
+            check(!closed) { "The LiveImage is closed" }
             val filled = scratch
             scratch = pending
             pending = filled
             dirty = true
-        } finally {
-            unlock()
         }
         versionState.intValue += 1
     }
 
-    // A spin lock. Each holder keeps it for one swap or one install.
-    private fun lock() {
-        while (!locked.compareAndSet(expect = false, update = true)) {
-            // Spin.
+    // Installs the newest frame and returns the image, or returns null after close.
+    private fun installedImage(): ImageBitmap? {
+        // Reading the state makes the caller's draw scope draw again after each write and after close.
+        versionState.intValue
+        closedState.value
+        frameLock.withLock {
+            if (closed) return null
+            if (dirty) {
+                platform.install(pending.installSource)
+                dirty = false
+            }
         }
-    }
-
-    private fun unlock() {
-        locked.value = false
+        return platform.image
     }
 
     private inner class LivePainter : Painter() {
@@ -141,9 +171,9 @@ public class LiveImage @kotlin.jvm.JvmOverloads constructor(
         }
 
         override fun DrawScope.onDraw() {
-            // Reading `bitmap` here reads the frame state, so a write makes Compose draw again.
+            val image = installedImage() ?: return
             drawImage(
-                image = bitmap,
+                image = image,
                 dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()),
                 alpha = alpha,
                 colorFilter = colorFilter,
@@ -169,4 +199,7 @@ internal expect class LiveImagePlatform(width: Int, height: Int, opaque: Boolean
 
     /** Copies [source], the [StagingBuffer.installSource] of a buffer from [newStagingBuffer], into the image. */
     fun install(source: PixelBuffer)
+
+    /** Frees the platform image. [LiveImage] calls it once, and calls nothing after it. */
+    fun close()
 }
