@@ -25,6 +25,9 @@ Skia copies the pixels into its own memory, so your array can change afterwards.
 - An `Opaque` buffer gives an opaque bitmap with alpha 255 in every pixel.
 - The bitmap has no colour space, which Skia reads as sRGB.
 
+A `Premultiplied` buffer in that colour type with offset 0 goes to Skia as it is. Every other buffer is converted
+in bands of rows into the memory of the bitmap. No temporary array holds more than one band of 256 KiB.
+
 `toSkiaImage` makes the image from `toSkiaBitmap`, so the rules and the errors are the same.
 
 ## Read a bitmap

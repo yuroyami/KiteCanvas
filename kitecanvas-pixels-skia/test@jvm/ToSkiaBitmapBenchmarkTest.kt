@@ -4,6 +4,8 @@ package io.github.yuroyami.kitecanvas.pixels.skia
 
 import io.github.yuroyami.kitecanvas.pixels.AlphaKind
 import io.github.yuroyami.kitecanvas.pixels.PixelBuffer
+import io.github.yuroyami.kitecanvas.pixels.PixelLayout
+import io.github.yuroyami.kitecanvas.pixels.converted
 import org.jetbrains.skia.Bitmap
 import org.jetbrains.skia.ColorAlphaType
 import org.jetbrains.skia.ColorType
@@ -45,6 +47,33 @@ class ToSkiaBitmapBenchmarkTest {
             }
         }
         println("toSkiaBitmap median: ${median(ours)} ms, hand-written loop median: ${median(loop)} ms")
+    }
+
+    @Test
+    fun everyLayoutAndAlphaKindOfAFullHdFrame() {
+        assumeTrue(System.getenv("KITECANVAS_BENCH") == "1", "Set KITECANVAS_BENCH=1 to run the benchmark")
+        val width = 1920
+        val height = 1080
+        val random = Random(7)
+        val argb = IntArray(width * height) {
+            val a = if (random.nextInt(8) == 0) random.nextInt(256) else 255
+            (a shl 24) or (random.nextInt() and 0xFFFFFF)
+        }
+        val master = PixelBuffer.ofInts(argb, width, height, AlphaKind.Straight)
+        for (layout in PixelLayout.entries) for (alphaKind in AlphaKind.entries) {
+            val buffer = master.converted(layout, alphaKind)
+            repeat(5) { buffer.toSkiaBitmap().close() }
+            val times = LongArray(20) { timeMicros { buffer.toSkiaBitmap() } }
+            println("toSkiaBitmap 1920x1080 $layout $alphaKind: median ${median(times) / 1000} ms")
+        }
+    }
+
+    private fun timeMicros(block: () -> Bitmap): Long {
+        val start = System.nanoTime()
+        val bitmap = block()
+        val micros = (System.nanoTime() - start) / 1_000
+        bitmap.close()
+        return micros
     }
 
     private fun time(block: () -> Bitmap): Long {

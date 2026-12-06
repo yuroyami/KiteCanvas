@@ -12,8 +12,15 @@ import org.jetbrains.skia.Bitmap
 import org.jetbrains.skia.ColorAlphaType
 import org.jetbrains.skia.ColorSpace
 import org.jetbrains.skia.ColorType
+import org.jetbrains.skia.Data
+import org.jetbrains.skia.IRect
 import org.jetbrains.skia.Image
 import org.jetbrains.skia.ImageInfo
+import org.jetbrains.skia.Pixmap
+import org.jetbrains.skia.impl.use
+
+// The largest band that the band path converts at one time: 256 KiB.
+private const val BAND_BYTES: Int = 262_144
 
 /**
  * Returns an immutable Skia bitmap with the pixels of this buffer. Copies the pixels.
@@ -23,6 +30,9 @@ import org.jetbrains.skia.ImageInfo
  * that Skia draws fastest on this platform, with [ColorAlphaType.PREMUL].
  * The bitmap has no colour space, which Skia reads as sRGB. An [AlphaKind.Opaque] buffer gives
  * [ColorAlphaType.OPAQUE] with alpha 255 in every pixel, whatever alpha the buffer stores.
+ * A premultiplied buffer in that colour type with offset 0 goes to Skia as it is.
+ * Every other buffer is converted in bands of rows into the memory of the bitmap,
+ * and no temporary array holds more than one band of 256 KiB.
  * Throws [IllegalArgumentException] for a buffer with a width or a height of 0,
  * or when the pixels do not fit in one `ByteArray`.
  * Throws [IllegalStateException] when Skia refuses the pixels.
@@ -32,24 +42,13 @@ public fun PixelBuffer.toSkiaBitmap(): Bitmap {
     val n32Layout = if (ColorType.N32 == ColorType.BGRA_8888) PixelLayout.BgraBytes else PixelLayout.RgbaBytes
     val opaque = alphaKind == AlphaKind.Opaque
     val info = ImageInfo(width, height, ColorType.N32, if (opaque) ColorAlphaType.OPAQUE else ColorAlphaType.PREMUL)
+    require(width.toLong() * height * 4 <= Int.MAX_VALUE) { "A ${width}x$height buffer does not fit in one ByteArray" }
     val bitmap = Bitmap()
     val installed = if (layout == n32Layout && alphaKind == AlphaKind.Premultiplied && offset == 0) {
         // The buffer already holds what Skia needs, so Skia copies it as it is.
         bitmap.installPixels(info, bytes, rowStride)
     } else {
-        val size = width.toLong() * height * 4
-        require(size <= Int.MAX_VALUE) { "A ${width}x$height buffer does not fit in one ByteArray" }
-        val target = ByteArray(size.toInt())
-        when {
-            layout == PixelLayout.ArgbInt -> fillN32(target, bgra = n32Layout == PixelLayout.BgraBytes)
-            // Skia needs alpha 255 in an opaque bitmap, and an opaque buffer can store any alpha.
-            opaque && layout == n32Layout -> copyOpaqueN32(target)
-            else -> {
-                val targetAlpha = if (opaque) AlphaKind.Opaque else AlphaKind.Premultiplied
-                convertInto(PixelBuffer.ofBytes(target, width, height, n32Layout, targetAlpha))
-            }
-        }
-        bitmap.installPixels(info, target, width * 4)
+        bitmap.allocPixels(info) && writeInBands(bitmap, info, n32Layout)
     }
     if (!installed) {
         bitmap.close()
@@ -101,6 +100,52 @@ public fun Bitmap.toPixelBuffer(): PixelBuffer {
     return PixelBuffer.ofBytes(bytes, w, h, PixelLayout.BgraBytes, kind)
 }
 
+/**
+ * Converts this buffer into the memory of [bitmap], which has [info], in bands of rows.
+ *
+ * Each band is converted in plain Kotlin into one reused array, and Skia copies the band with no conversion.
+ * Returns false when Skia refuses a step.
+ */
+private fun PixelBuffer.writeInBands(bitmap: Bitmap, info: ImageInfo, n32Layout: PixelLayout): Boolean {
+    val target = bitmap.peekPixels() ?: return false
+    val rowBytes = width * 4
+    val bandRows = minOf(maxOf(BAND_BYTES / rowBytes, 1), height)
+    val band = ByteArray(bandRows * rowBytes)
+    val part = Pixmap()
+    try {
+        var firstRow = 0
+        while (firstRow < height) {
+            val rows = minOf(bandRows, height - firstRow)
+            subBuffer(0, firstRow, width, rows).fillN32Band(band, n32Layout)
+            if (!target.extractSubset(part, IRect.makeXYWH(0, firstRow, width, rows))) return false
+            val copied = Data.makeFromBytes(band, 0, rows * rowBytes).use { data ->
+                Pixmap.make(ImageInfo(width, rows, info.colorType, info.colorInfo.alphaType), data, rowBytes).use { it.readPixels(part) }
+            }
+            if (!copied) return false
+            firstRow += rows
+        }
+        bitmap.notifyPixelsChanged()
+        return true
+    } finally {
+        part.close()
+        target.close()
+    }
+}
+
+/** Writes this buffer into the start of [out] as tight N32 bytes, premultiplied or with alpha 255. */
+private fun PixelBuffer.fillN32Band(out: ByteArray, n32Layout: PixelLayout) {
+    val opaque = alphaKind == AlphaKind.Opaque
+    when {
+        layout == PixelLayout.ArgbInt -> fillN32(out, bgra = n32Layout == PixelLayout.BgraBytes)
+        // Skia needs alpha 255 in an opaque bitmap, and an opaque buffer can store any alpha.
+        opaque && layout == n32Layout -> copyOpaqueN32(out)
+        else -> {
+            val targetAlpha = if (opaque) AlphaKind.Opaque else AlphaKind.Premultiplied
+            convertInto(PixelBuffer.ofBytes(out, width, height, n32Layout, targetAlpha))
+        }
+    }
+}
+
 /** Copies this opaque buffer, which is in the N32 byte order, into [out] with no row padding and alpha 255. */
 private fun PixelBuffer.copyOpaqueN32(out: ByteArray) {
     val src = bytes
@@ -109,7 +154,7 @@ private fun PixelBuffer.copyOpaqueN32(out: ByteArray) {
         val from = offset + y * rowStride
         src.copyInto(out, y * rowBytes, from, from + rowBytes)
     }
-    for (i in 3..<out.size step 4) out[i] = -1
+    for (i in 3..<height * rowBytes step 4) out[i] = -1
 }
 
 /** Writes this [PixelLayout.ArgbInt] buffer into [out] as tight N32 bytes, blue first when [bgra] is true. */
@@ -150,21 +195,24 @@ private inline fun premultiplyLoop(src: IntArray, from: Int, to: Int, out: ByteA
     for (i in from..<to) {
         val p = src[i]
         val a = p ushr 24
-        // The array starts at zero, which is what alpha 0 premultiplies to.
+        var r = 0
+        var g = 0
+        var b = 0
+        // Alpha 0 premultiplies to zero in every channel. The band array is reused, so zero is written too.
         if (a != 0) {
-            var r = (p ushr 16) and 0xFF
-            var g = (p ushr 8) and 0xFF
-            var b = p and 0xFF
+            r = (p ushr 16) and 0xFF
+            g = (p ushr 8) and 0xFF
+            b = p and 0xFF
             if (a != 0xFF) {
                 r = mulDiv255(r, a)
                 g = mulDiv255(g, a)
                 b = mulDiv255(b, a)
             }
-            out[at + redAt] = r.toByte()
-            out[at + 1] = g.toByte()
-            out[at + blueAt] = b.toByte()
-            out[at + 3] = a.toByte()
         }
+        out[at + redAt] = r.toByte()
+        out[at + 1] = g.toByte()
+        out[at + blueAt] = b.toByte()
+        out[at + 3] = a.toByte()
         at += 4
     }
 }
