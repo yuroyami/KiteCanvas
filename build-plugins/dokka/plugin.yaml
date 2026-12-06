@@ -8,6 +8,7 @@ tasks:
         from: ${module.self}
         includeGenerated: true
       moduleSourceDir: ${module.rootDir}/src
+      projectDir: ${project.rootDir}
       classpath: ${module.runtimeClasspath}
       dokkaCli:
         - org.jetbrains.dokka:dokka-cli:2.3.0

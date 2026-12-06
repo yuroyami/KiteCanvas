@@ -59,6 +59,11 @@ jobs:
       - name: Download Kotlin/Native
         run: ./kotlin task :kitecanvas-pixels:compileMacosArm64Debug
 
+      # The pages of kitecanvas-pixels-browser read the wasmJs klibs of kitecanvas-pixels and kotlinx-browser.
+      # This compile writes the first one and puts the second one in the toolchain cache.
+      - name: Compile the browser module for wasmJs
+        run: ./kotlin task :kitecanvas-pixels-browser:compileWasmJs
+
       - name: Generate the Dokka API reference
         run: |
           # `do` is a command of the kotlin script here, not the shell keyword.
@@ -68,7 +73,7 @@ jobs:
 
       - name: Verify the complete API reference
         run: |
-          for module in kitecanvas-pixels kitecanvas-pixels-compose kitecanvas-pixels-skia kitecanvas-pixels-testkit
+          for module in kitecanvas-pixels kitecanvas-pixels-compose kitecanvas-pixels-skia kitecanvas-pixels-browser kitecanvas-pixels-testkit
           do
             test -f "build/dokka/html/$module/index.html"
           done

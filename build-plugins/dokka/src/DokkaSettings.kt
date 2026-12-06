@@ -29,6 +29,24 @@ interface DokkaSettings {
      */
     val platformSourceDirs: List<String> get() = emptyList()
 
+    /**
+     * Modules of this project with only web platforms, which the `dokka` command of this module documents too.
+     * The plugin cannot run in such a module, because the toolchain gives it no JVM classpath.
+     * The common code of each one is analysed for [webPlatform], and its pages go to `build/dokka/modules/<name>`.
+     * Its `Module.md`, when the module has one, gives the module and package text.
+     */
+    val webModules: List<String> get() = emptyList()
+
+    /** The platform that the common code of [webModules] is analysed for: `js` or `wasmJs`. */
+    val webPlatform: String get() = "wasmJs"
+
+    /**
+     * The libraries that [webModules] compile against, next to the standard library of [webPlatform].
+     * `//<module>` names a module of this project. `$libs.<alias>` names a library of `libs.versions.toml`.
+     * Compile [webPlatform] of each module that is named here first.
+     */
+    val webKlibs: List<String> get() = emptyList()
+
     /** Web address of the module's `src` directory. When set, each declaration links to its source line. */
     val sourceLinkUrl: String?
 

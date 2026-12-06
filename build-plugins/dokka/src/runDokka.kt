@@ -20,6 +20,7 @@ import kotlin.io.path.exists
 import kotlin.io.path.isDirectory
 import kotlin.io.path.listDirectoryEntries
 import kotlin.io.path.pathString
+import kotlin.io.path.readText
 import kotlin.io.path.writeText
 
 /**
@@ -38,6 +39,8 @@ fun runDokka(
     kotlinVersion: String,
     @Input sources: ModuleSources,
     @Input moduleSourceDir: Path,
+    // A String, not an @Input Path: the project folder holds the output of this task.
+    projectDir: String,
     @Input classpath: Classpath,
     @Input dokkaCli: Classpath,
     @Input dokkaPlugins: Classpath,
@@ -99,6 +102,101 @@ fun runDokka(
         delayTemplateSubstitution = true,
     )
     runDokkaCli(configuration, outputDir, workDir, dokkaCli)
+    settings.webModules.forEach { name ->
+        runDokkaForWebModule(settings, name, Path.of(projectDir), moduleVersion, kotlinVersion, dokkaCli, dokkaPlugins, workDir)
+    }
+}
+
+/**
+ * Documents [name], a module with only web platforms, in `build/dokka/modules/[name]`.
+ * Its common code is analysed for [DokkaSettings.webPlatform] with the libraries of [DokkaSettings.webKlibs].
+ */
+private fun runDokkaForWebModule(
+    settings: DokkaSettings,
+    name: String,
+    projectDir: Path,
+    moduleVersion: String?,
+    kotlinVersion: String,
+    dokkaCli: Classpath,
+    dokkaPlugins: Classpath,
+    workDir: Path,
+) {
+    val platform = settings.webPlatform
+    val analysis = analysisPlatform(platform)
+    check(analysis == "js" || analysis == "wasm") { "dokka.webPlatform is $platform. Use js or wasmJs." }
+    val sourceDir = projectDir.resolve("$name/src")
+    check(sourceDir.isDirectory()) { "No source folder $sourceDir. Check dokka.webModules." }
+    val classpath = platformLibraries(platform, analysis, kotlinVersion) + webKlibs(settings.webKlibs, platform, projectDir)
+    println("Dokka analyses the common code of $name for $platform with:")
+    classpath.forEach { println("  $it") }
+    val moduleText = projectDir.resolve("$name/Module.md")
+    val sourceLinkSettings = settings.sourceLinkUrl?.replace("/${settings.moduleName}/src", "/$name/src")
+    val common = DokkaSourceSet(
+        sourceSetID = SourceSetId(scopeId = name, sourceSetName = "commonMain"),
+        displayName = "common",
+        analysisPlatform = analysis,
+        sourceRoots = listOf(sourceDir.absolutePathString()),
+        classpath = classpath,
+        includes = listOf(moduleText).filter { it.exists() }.map { it.absolutePathString() },
+        sourceLinks = sourceLinkSettings?.let {
+            listOf(SourceLink(localDirectory = sourceDir.absolutePathString(), remoteUrl = it, remoteLineSuffix = "#L"))
+        } ?: emptyList(),
+        reportUndocumented = true,
+    )
+    val configuration = DokkaConfiguration(
+        moduleName = name,
+        moduleVersion = moduleVersion,
+        outputDir = projectDir.resolve("build/dokka/modules/$name").absolutePathString(),
+        sourceSets = listOf(common),
+        pluginsClasspath = dokkaPlugins.resolvedFiles.map { it.absolutePathString() },
+        pluginsConfiguration = listOf(settings.basePluginConfiguration()),
+        delayTemplateSubstitution = true,
+    )
+    runDokkaCli(configuration, projectDir.resolve("build/dokka/modules/$name"), workDir.resolve(name), dokkaCli)
+}
+
+/**
+ * The klibs of [references] for [platform]. `//<module>` reads the klib that the toolchain compiles into the build
+ * folder. `$libs.<alias>` reads the library of that alias in `libs.versions.toml` from the toolchain cache.
+ */
+private fun webKlibs(references: List<String>, platform: String, projectDir: Path): List<String> {
+    val task = "compile" + platform.replaceFirstChar { it.uppercase() }
+    val suffix = when (platform) {
+        "wasmJs" -> "wasm-js"
+        "wasmWasi" -> "wasm-wasi"
+        else -> platform.lowercase()
+    }
+    val catalog = libraryCatalog(projectDir.resolve("libs.versions.toml"))
+    return references.flatMap { reference ->
+        val klibs = when {
+            reference.startsWith("//") -> {
+                val module = reference.removePrefix("//")
+                listOf(projectDir.resolve("build/tasks/_${module}_$task/$module.klib")).filter { it.exists() }
+            }
+            reference.startsWith("\$libs.") -> {
+                val (group, artifact, version) = catalog[reference.removePrefix("\$libs.")]
+                    ?: error("libs.versions.toml has no library for $reference")
+                val dir = toolchainCache().resolve(".m2.cache/${group.replace('.', '/')}/$artifact-$suffix/$version")
+                if (dir.isDirectory()) dir.listDirectoryEntries("*.klib").sorted() else emptyList()
+            }
+            else -> error("Dokka cannot read the library $reference. Use //<module> or \$libs.<alias>.")
+        }
+        check(klibs.isNotEmpty()) { "No $platform klib for $reference. Compile $platform of it first." }
+        klibs.map { it.absolutePathString() }
+    }
+}
+
+/** The libraries of a version catalog: alias, with dots for dashes, to group, artifact and version. */
+private fun libraryCatalog(file: Path): Map<String, Triple<String, String, String>> {
+    val text = file.readText()
+    val versions = Regex("""(?m)^([\w-]+) = "([^"]+)"""").findAll(text.substringBefore("[libraries]"))
+        .associate { it.groupValues[1] to it.groupValues[2] }
+    val library = Regex("""(?m)^([\w-]+) = \{ module = "([^:"]+):([^"]+)", version(\.ref)? = "([^"]+)" \}""")
+    return library.findAll(text.substringAfter("[libraries]")).associate { match ->
+        val (alias, group, artifact, ref, version) = match.destructured
+        val resolved = if (ref.isNotEmpty()) versions[version] ?: error("No version $version in $file") else version
+        alias.replace('-', '.') to Triple(group, artifact, resolved)
+    }
 }
 
 private fun sourceLinks(settings: DokkaSettings, dir: Path): List<SourceLink> {

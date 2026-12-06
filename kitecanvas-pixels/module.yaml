@@ -233,10 +233,16 @@ plugins:
     templatesDir: ../dokka-templates
     footerMessage: Apache-2.0 · KiteCanvas is part of the Kite family.
     sourceLinkUrl: https://github.com/yuroyami/KiteCanvas/blob/main/kitecanvas-pixels/src
+    # The plugin cannot run in kitecanvas-pixels-browser, which has no JVM classpath, so this module documents it.
+    # Compile wasmJs of kitecanvas-pixels first: `./kotlin task :kitecanvas-pixels:compileWasmJs`.
+    webModules: [ kitecanvas-pixels-browser ]
+    webPlatform: wasmJs
+    webKlibs: [ "//kitecanvas-pixels", "$libs.kotlinx.browser" ]
     # `./kotlin do dokkaSite` merges the pages of these modules into build/dokka/html.
     siteName: KiteCanvas
-    siteModules: [ kitecanvas-pixels, kitecanvas-pixels-compose, kitecanvas-pixels-skia, kitecanvas-pixels-testkit ]
+    siteModules: [ kitecanvas-pixels, kitecanvas-pixels-compose, kitecanvas-pixels-skia, kitecanvas-pixels-browser, kitecanvas-pixels-testkit ]
     siteIncludes:
       - ../kitecanvas-pixels-compose/Module.md
+      - ../kitecanvas-pixels-browser/Module.md
       - ../kitecanvas-pixels-skia/Module.md
       - ../kitecanvas-pixels-testkit/Module.md
