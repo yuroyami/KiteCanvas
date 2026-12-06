@@ -7,6 +7,9 @@ const query = new URLSearchParams(location.search);
 async function awaitSkiko(entry) {
   const skiko = new URL("skiko.mjs", new URL(entry, location.href)).href;
   if (!(await fetch(skiko, { method: "HEAD" })).ok) return;
+  // On JS, Skiko's Kotlin code calls the runtime through globals. This file of the runtime sets them.
+  const globals = new URL("js-skiko-reexport-symbols.mjs", skiko).href;
+  if ((await fetch(globals, { method: "HEAD" })).ok) await import(globals);
   await (await import(skiko)).awaitSkiko;
 }
 

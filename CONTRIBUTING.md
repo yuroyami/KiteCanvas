@@ -74,7 +74,7 @@ python3 scripts/web-tests/run.py
 python3 scripts/web-tests/run.py --module kitecanvas-pixels --platform wasmJs
 ```
 
-The modules that use Skia run their web tests on wasmJs only. The toolchain does not put the Skiko runtime beside their JS tests.
+The toolchain links the JS tests of the modules that use Skia with no Skiko runtime. The script unpacks `skiko.mjs` and `skiko.wasm` from the Skiko runtime jar beside the test entry. It takes the jar from the Gradle cache or the Kotlin Toolchain cache, else it downloads the jar from Maven Central. The SHA-256 of the jar must match the one in Skiko's Gradle module file.
 
 The run fails when a test fails, when a module runs no test, and when a test is ignored. It prints the Chrome version. It uses `$CHROME` when that is set, else the installed Google Chrome. CI uses the Chrome for Testing version that `scripts/web-tests/chrome-for-testing.txt` names.
 
@@ -141,7 +141,6 @@ The tests of these targets do not run. Each target still compiles.
 | `tvosSimulatorArm64`, `watchosSimulatorArm64` | each module that has the target | No run on a tvOS or watchOS simulator. The Apple code is the same as on iOS. |
 | `linuxX64`, `linuxArm64` | `kitecanvas-pixels`, `-testkit`, `-skia` | They need a Linux host. No run yet. |
 | `mingwX64` | `kitecanvas-pixels`, `-testkit` | It needs a Windows host. No run yet. |
-| `js` | `kitecanvas-pixels-skia`, `-compose` | The toolchain gives the JS tests no Skiko runtime (#78). |
 | `android` on a device | `kitecanvas-pixels`, `-compose` | The host tests run. The device tests in `integration-tests/android-device` have no run yet. |
 
 When a change adds a test run for a target, update this table in the same change.

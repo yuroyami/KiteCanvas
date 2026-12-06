@@ -4,6 +4,9 @@
 `./kotlin test` cannot run JS or wasmWasi tests, and it gives the wasmJs tests of a module 30 seconds in Chrome.
 This script links the tests of each module with the toolchain, one module and one platform for each call,
 then runs them: JS and wasmJs in Chrome through browser.mjs, and wasmWasi in Node.
+The toolchain links the JS tests of the Skia and Compose modules with no Skiko runtime. The script unpacks
+skiko.mjs and skiko.wasm from the Skiko runtime jar beside the test entry. The jar comes from the Gradle
+cache or the Kotlin Toolchain cache, else from Maven Central, and its SHA-256 must match Skiko's module file.
 The output of each run is also written to build/web-tests/<module>-<platform>.log.
 
 A run fails when a test fails, when a module runs no test, and when a test is ignored.
@@ -14,11 +17,15 @@ Usage: python3 scripts/web-tests/run.py [--platform js|wasmJs|wasmWasi]... [--mo
 """
 import argparse
 import glob
+import hashlib
+import json
 from pathlib import Path
 import re
 import shutil
 import subprocess
 import sys
+import urllib.request
+import zipfile
 
 ROOT = Path(__file__).resolve().parents[2]
 HERE = Path(__file__).resolve().parent
@@ -29,20 +36,20 @@ BROWSER_MODULES = (
     "kitecanvas-pixels-testkit",
     "kitecanvas-pixels-browser",
 )
-# The modules that need the Skiko runtime run on wasmJs only. The toolchain links their JS tests
-# without skiko.mjs and skiko.wasm, so Skiko cannot start on JS.
+# The modules that need the Skiko runtime. On JS the script adds the runtime beside the test entry.
 SKIKO_MODULES = (
     "kitecanvas-pixels-skia",
     "kitecanvas-pixels-compose",
 )
 MODULES = {
-    "js": BROWSER_MODULES,
+    "js": BROWSER_MODULES + SKIKO_MODULES,
     "wasmJs": BROWSER_MODULES + SKIKO_MODULES,
     "wasmWasi": ("kitecanvas-pixels", "kitecanvas-pixels-testkit"),
 }
 ARTIFACTS = ROOT / "build/artifacts/CompiledWebArtifact"
 LOGS = ROOT / "build/web-tests"
 CACHE = Path.home() / ("Library/Caches/JetBrains/Kotlin" if sys.platform == "darwin" else ".cache/JetBrains/Kotlin")
+CENTRAL = "https://repo1.maven.org/maven2"
 
 
 def node():
@@ -76,11 +83,60 @@ def check_counts(module, platform, returncode, passed, failed, ignored):
         raise RuntimeError(f"the {platform} tests of {module} failed")
 
 
+def skiko_version():
+    """The Skiko version in libs.versions.toml."""
+    found = re.search(r'^skiko = "([^"]+)"', (ROOT / "libs.versions.toml").read_text(), re.M)
+    if not found:
+        raise RuntimeError("libs.versions.toml has no skiko version")
+    return found.group(1)
+
+
+def skiko_runtime_jar():
+    """The Skiko runtime jar for JS, checked against the SHA-256 in Skiko's Gradle module file."""
+    version = skiko_version()
+    path = f"org/jetbrains/skiko/skiko-js/{version}"
+    module_file = CACHE / ".m2.cache" / path / f"skiko-js-{version}.module"
+    if not module_file.is_file():
+        raise RuntimeError(f"No Skiko module file at {module_file}. Link the JS tests once with the toolchain.")
+    variants = json.loads(module_file.read_text())["variants"]
+    runtime = next(f for v in variants if v["name"] == "skikoWasmRuntimeElementsForJs" for f in v["files"])
+    candidates = [CACHE / ".m2.cache" / path / runtime["url"]]
+    candidates += sorted(Path.home().glob(f".gradle/caches/modules-2/files-2.1/org.jetbrains.skiko/skiko-js/"
+                                          f"{version}/*/{runtime['name']}"))
+    for jar in candidates:
+        if jar.is_file() and hashlib.sha256(jar.read_bytes()).hexdigest() == runtime["sha256"]:
+            return jar
+    jar = candidates[0]
+    print(f"Downloading {CENTRAL}/{path}/{runtime['url']}", flush=True)
+    with urllib.request.urlopen(f"{CENTRAL}/{path}/{runtime['url']}") as response:
+        data = response.read()
+    if hashlib.sha256(data).hexdigest() != runtime["sha256"]:
+        raise RuntimeError(f"The downloaded {runtime['url']} does not match the SHA-256 of Skiko's module file")
+    jar.write_bytes(data)
+    return jar
+
+
+def add_skiko_runtime(folder):
+    """Unpacks the JavaScript and Wasm files of the Skiko runtime into [folder], beside the test entry."""
+    with zipfile.ZipFile(skiko_runtime_jar()) as jar:
+        for name in jar.namelist():
+            if "/" not in name and name.endswith((".mjs", ".wasm")):
+                (folder / name).write_bytes(jar.read(name))
+    # The toolchain writes one ES module for each Kotlin file. Skiko's files import './skiko.mjs' from their own
+    # folder, so each such folder gets a file that exports the one runtime beside the entry.
+    for module in folder.rglob("*.mjs"):
+        if module.parent != folder and "from './skiko.mjs'" in module.read_text(errors="ignore"):
+            up = "../" * len(module.parent.relative_to(folder).parts)
+            (module.parent / "skiko.mjs").write_text(f"export * from '{up}skiko.mjs';\n")
+
+
 def browser_tests(module, platform, executable):
     """Runs the JS or wasmJs tests of [module] in headless Chrome."""
     if platform == "js":
         kotlin("task", f":{module}:linkJsTest")
         entry = ARTIFACTS / f"{module}jsTestrelease/kotlin-output/{module}_test.mjs"
+        if module in SKIKO_MODULES:
+            add_skiko_runtime(entry.parent)
     else:
         # The folder that the toolchain fills for its own browser run, beside the test resources.
         kotlin("task", f":{module}:buildWasmJsAppWasmJsTestDebug")
