@@ -16,6 +16,10 @@ product:
     - linuxX64
     - linuxArm64
     - mingwX64
+    - androidNativeArm32
+    - androidNativeArm64
+    - androidNativeX64
+    - androidNativeX86
     - js
     - wasmJs
     - wasmWasi
@@ -105,6 +109,22 @@ settings@mingwX64:
   kotlin:
     freeCompilerArgs: [ -module-name=io.github.yuroyami:kitecanvas-pixels, -Xshort-module-name=kitecanvas-pixels ]
 
+settings@androidNativeArm32:
+  kotlin:
+    freeCompilerArgs: [ -module-name=io.github.yuroyami:kitecanvas-pixels, -Xshort-module-name=kitecanvas-pixels ]
+
+settings@androidNativeArm64:
+  kotlin:
+    freeCompilerArgs: [ -module-name=io.github.yuroyami:kitecanvas-pixels, -Xshort-module-name=kitecanvas-pixels ]
+
+settings@androidNativeX64:
+  kotlin:
+    freeCompilerArgs: [ -module-name=io.github.yuroyami:kitecanvas-pixels, -Xshort-module-name=kitecanvas-pixels ]
+
+settings@androidNativeX86:
+  kotlin:
+    freeCompilerArgs: [ -module-name=io.github.yuroyami:kitecanvas-pixels, -Xshort-module-name=kitecanvas-pixels ]
+
 settings@js:
   kotlin:
     freeCompilerArgs: [ -Xir-module-name=io.github.yuroyami:kitecanvas-pixels ]
@@ -167,6 +187,22 @@ test-settings@mingwX64:
   kotlin:
     freeCompilerArgs: [ -module-name=kitecanvas-pixels_test, -Xshort-module-name=kitecanvas-pixels_test ]
 
+test-settings@androidNativeArm32:
+  kotlin:
+    freeCompilerArgs: [ -module-name=kitecanvas-pixels_test, -Xshort-module-name=kitecanvas-pixels_test ]
+
+test-settings@androidNativeArm64:
+  kotlin:
+    freeCompilerArgs: [ -module-name=kitecanvas-pixels_test, -Xshort-module-name=kitecanvas-pixels_test ]
+
+test-settings@androidNativeX64:
+  kotlin:
+    freeCompilerArgs: [ -module-name=kitecanvas-pixels_test, -Xshort-module-name=kitecanvas-pixels_test ]
+
+test-settings@androidNativeX86:
+  kotlin:
+    freeCompilerArgs: [ -module-name=kitecanvas-pixels_test, -Xshort-module-name=kitecanvas-pixels_test ]
+
 test-settings@js:
   kotlin:
     freeCompilerArgs: [ -Xir-module-name=kitecanvas-pixels_test ]
@@ -186,7 +222,7 @@ plugins:
     android: true
     # `./kotlin check klibAbi` reads the klib of each of these platforms. Compile each one first,
     # one platform for each call: `./kotlin task :kitecanvas-pixels:compile<Platform>Release`.
-    klibPlatforms: [ iosArm64, iosSimulatorArm64, iosX64, macosArm64, tvosArm64, tvosSimulatorArm64, watchosArm64, watchosDeviceArm64, watchosSimulatorArm64, linuxX64, linuxArm64, mingwX64, js, wasmJs, wasmWasi ]
+    klibPlatforms: [ iosArm64, iosSimulatorArm64, iosX64, macosArm64, tvosArm64, tvosSimulatorArm64, watchosArm64, watchosDeviceArm64, watchosSimulatorArm64, linuxX64, linuxArm64, mingwX64, androidNativeArm32, androidNativeArm64, androidNativeX64, androidNativeX86, js, wasmJs, wasmWasi ]
   dokka:
     enabled: true
     moduleName: kitecanvas-pixels

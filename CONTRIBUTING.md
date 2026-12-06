@@ -122,7 +122,7 @@ Publish `kitecanvas-pixels-testkit`, `kitecanvas-pixels-skia` and `kitecanvas-pi
 | Job | Compiles | Runs the tests of |
 |---|---|---|
 | `jvm` | `jvm`, `android` | `jvm`, `android` (host) |
-| `linux` | `linuxX64`, `linuxArm64` | `linuxX64` |
+| `linux` | `linuxX64`, `linuxArm64`, `androidNativeArm32`, `androidNativeArm64`, `androidNativeX64`, `androidNativeX86` | `linuxX64` |
 | `windows` | `mingwX64` | `mingwX64` |
 | `apple` | `macosArm64`, `iosSimulatorArm64` | `macosArm64`, `iosSimulatorArm64` |
 | `web` | `js`, `wasmJs`, `wasmWasi` | `js`, `wasmJs`, `wasmWasi` |
@@ -141,6 +141,7 @@ The tests of these targets do not run. Each target still compiles.
 | `tvosSimulatorArm64`, `watchosSimulatorArm64` | each module that has the target | No run on a tvOS or watchOS simulator. The Apple code is the same as on iOS. |
 | `linuxX64`, `linuxArm64` | `kitecanvas-pixels`, `-testkit`, `-skia` | They need a Linux host. No run yet. |
 | `mingwX64` | `kitecanvas-pixels`, `-testkit` | It needs a Windows host. No run yet. |
+| `androidNativeArm32`, `androidNativeArm64`, `androidNativeX64`, `androidNativeX86` | `kitecanvas-pixels`, `-testkit` | They run only on an Android device or emulator. No run yet. |
 | `android` on a device | `kitecanvas-pixels`, `-compose` | The host tests run. The device tests in `integration-tests/android-device` have no run yet. |
 
 When a change adds a test run for a target, update this table in the same change.

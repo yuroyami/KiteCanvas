@@ -8,7 +8,7 @@ name: CI
 # | Job       | Compiles                                                        | Runs the tests of            |
 # |-----------|-----------------------------------------------------------------|------------------------------|
 # | jvm       | jvm, android                                                    | jvm, android (host)          |
-# | linux     | linuxX64, linuxArm64                                            | linuxX64                     |
+# | linux     | linuxX64, linuxArm64, androidNative (Arm32, Arm64, X64, X86)    | linuxX64                     |
 # | windows   | mingwX64                                                        | mingwX64                     |
 # | apple     | macosArm64, iosSimulatorArm64                                   | macosArm64, iosSimulatorArm64|
 # | web       | js, wasmJs, wasmWasi                                            | js, wasmJs, wasmWasi         |
@@ -119,6 +119,15 @@ jobs:
         run: |
           for m in kitecanvas-pixels kitecanvas-pixels-testkit kitecanvas-pixels-skia; do
             ./kotlin task ":$m:compileLinuxArm64Debug"
+          done
+
+      # The Android native targets run only on a device, so the job compiles them only.
+      - name: Compile Android native
+        run: |
+          for m in kitecanvas-pixels kitecanvas-pixels-testkit; do
+            for p in AndroidNativeArm32 AndroidNativeArm64 AndroidNativeX64 AndroidNativeX86; do
+              ./kotlin task ":$m:compile${p}Debug"
+            done
           done
 
   windows:

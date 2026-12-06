@@ -7,13 +7,13 @@ of that source set.
 
 | Module | Targets |
 |---|---|
-| `kitecanvas-pixels` | 17: `jvm`, `android`, `iosArm64`, `iosSimulatorArm64`, `iosX64`, `macosArm64`, `tvosArm64`, `tvosSimulatorArm64`, `watchosArm64`, `watchosDeviceArm64`, `watchosSimulatorArm64`, `linuxX64`, `linuxArm64`, `mingwX64`, `js`, `wasmJs`, `wasmWasi` |
-| `kitecanvas-pixels-testkit` | The same 17 |
+| `kitecanvas-pixels` | 21: `jvm`, `android`, `iosArm64`, `iosSimulatorArm64`, `iosX64`, `macosArm64`, `tvosArm64`, `tvosSimulatorArm64`, `watchosArm64`, `watchosDeviceArm64`, `watchosSimulatorArm64`, `linuxX64`, `linuxArm64`, `mingwX64`, `androidNativeArm32`, `androidNativeArm64`, `androidNativeX64`, `androidNativeX86`, `js`, `wasmJs`, `wasmWasi` |
+| `kitecanvas-pixels-testkit` | The same 21 |
 | `kitecanvas-pixels-skia` | 11: `jvm`, `js`, `wasmJs`, `iosArm64`, `iosSimulatorArm64`, `iosX64`, `macosArm64`, `tvosArm64`, `tvosSimulatorArm64`, `linuxX64`, `linuxArm64` |
 | `kitecanvas-pixels-compose` | 7: `jvm`, `android`, `js`, `wasmJs`, `iosArm64`, `iosSimulatorArm64`, `macosArm64` |
 | `kitecanvas-pixels-browser` | 2: `js`, `wasmJs` |
 
-On the targets with no platform image type, such as Linux, Windows and wasmWasi, `kitecanvas-pixels` gives the
+On the targets with no platform image type, such as Linux, Windows, Android native and wasmWasi, `kitecanvas-pixels` gives the
 buffer and its conversions only.
 
 ## Versions

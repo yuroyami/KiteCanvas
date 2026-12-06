@@ -72,11 +72,11 @@ The pixel modules, with the group `io.github.yuroyami`:
 
 | Module | What it does | Targets |
 |---|---|---|
-| `kitecanvas-pixels` | `PixelBuffer`, its layouts and alpha kinds, and the conversions. Hands a buffer to a JVM `BufferedImage`, an Android `Bitmap` and an Apple `CGImage`, and back. Depends on kotlin-stdlib only. | 17: JVM, Android, Apple, Linux, Windows, JS, wasmJs, wasmWasi |
+| `kitecanvas-pixels` | `PixelBuffer`, its layouts and alpha kinds, and the conversions. Hands a buffer to a JVM `BufferedImage`, an Android `Bitmap` and an Apple `CGImage`, and back. Depends on kotlin-stdlib only. | 21: JVM, Android, Apple, Linux, Windows, Android native, JS, wasmJs, wasmWasi |
 | `kitecanvas-pixels-compose` | Hands a buffer to a Compose `ImageBitmap`, and back. `LiveImage` shows frames that change many times per second. | 7: JVM, Android, `iosArm64`, `iosSimulatorArm64`, `macosArm64`, JS, wasmJs |
 | `kitecanvas-pixels-skia` | Hands a buffer to a Skia `Bitmap` or `Image`, and back from a `Bitmap`. | 11: JVM, iOS, macOS, tvOS, Linux, JS, wasmJs |
 | `kitecanvas-pixels-browser` | Hands a buffer to a browser `ImageData`, and back. Experimental. | JS, wasmJs |
-| `kitecanvas-pixels-testkit` | The test pattern and the pixel checks for a library that writes its own hand-off. | The same 17 as `kitecanvas-pixels` |
+| `kitecanvas-pixels-testkit` | The test pattern and the pixel checks for a library that writes its own hand-off. | The same 21 as `kitecanvas-pixels` |
 
 [Targets and versions](docs/targets-and-versions.md) lists every target by name.
 
