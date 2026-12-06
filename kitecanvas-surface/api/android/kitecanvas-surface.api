@@ -1,0 +1,18 @@
+public final class io/github/yuroyami/kitecanvas/surface/SurfaceBinding {
+	public fun <init> (Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function1;ZLkotlin/jvm/functions/Function1;)V
+	public synthetic fun <init> (Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function1;ZLkotlin/jvm/functions/Function1;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun configurationChanged ()V
+	public final fun getActiveSession ()Ljava/lang/Object;
+	public final fun setOwner (Ljava/lang/Object;)V
+	public final fun surfaceGone ()V
+	public final fun surfaceGone (Ljava/lang/Object;)V
+	public final fun surfaceReady ()V
+	public final fun surfaceReady (Ljava/lang/Object;)V
+}
+
+public abstract interface class io/github/yuroyami/kitecanvas/surface/SurfaceClient {
+	public abstract fun onSurfaceGone (Ljava/lang/Object;)V
+	public abstract fun onSurfaceReady (Ljava/lang/Object;II)V
+	public abstract fun onSurfaceResized (Ljava/lang/Object;II)V
+}
+

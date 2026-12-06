@@ -6,3 +6,22 @@
 // - Show declarations: true
 
 // Library unique name: <io.github.yuroyami:kitecanvas-surface>
+abstract interface <#A: kotlin/Any?> io.github.yuroyami.kitecanvas.surface/SurfaceClient { // io.github.yuroyami.kitecanvas.surface/SurfaceClient|null[0]
+    abstract fun onSurfaceGone(#A) // io.github.yuroyami.kitecanvas.surface/SurfaceClient.onSurfaceGone|onSurfaceGone(1:0){}[0]
+    abstract fun onSurfaceReady(#A, kotlin/Int, kotlin/Int) // io.github.yuroyami.kitecanvas.surface/SurfaceClient.onSurfaceReady|onSurfaceReady(1:0;kotlin.Int;kotlin.Int){}[0]
+    abstract fun onSurfaceResized(#A, kotlin/Int, kotlin/Int) // io.github.yuroyami.kitecanvas.surface/SurfaceClient.onSurfaceResized|onSurfaceResized(1:0;kotlin.Int;kotlin.Int){}[0]
+}
+
+final class <#A: kotlin/Any, #B: kotlin/Any> io.github.yuroyami.kitecanvas.surface/SurfaceBinding { // io.github.yuroyami.kitecanvas.surface/SurfaceBinding|null[0]
+    constructor <init>(kotlin/Function0<#B?>, kotlin/Function2<#A, #B, kotlin/Unit>, kotlin/Function2<#A, #B, kotlin/Unit>, kotlin/Function1<#B, kotlin/Unit>, kotlin/Boolean = ..., kotlin/Function1<kotlin/Throwable, kotlin/Boolean> = ...) // io.github.yuroyami.kitecanvas.surface/SurfaceBinding.<init>|<init>(kotlin.Function0<1:1?>;kotlin.Function2<1:0,1:1,kotlin.Unit>;kotlin.Function2<1:0,1:1,kotlin.Unit>;kotlin.Function1<1:1,kotlin.Unit>;kotlin.Boolean;kotlin.Function1<kotlin.Throwable,kotlin.Boolean>){}[0]
+
+    final val activeSession // io.github.yuroyami.kitecanvas.surface/SurfaceBinding.activeSession|{}activeSession[0]
+        final fun <get-activeSession>(): #B? // io.github.yuroyami.kitecanvas.surface/SurfaceBinding.activeSession.<get-activeSession>|<get-activeSession>(){}[0]
+
+    final fun configurationChanged() // io.github.yuroyami.kitecanvas.surface/SurfaceBinding.configurationChanged|configurationChanged(){}[0]
+    final fun setOwner(#A?) // io.github.yuroyami.kitecanvas.surface/SurfaceBinding.setOwner|setOwner(1:0?){}[0]
+    final fun surfaceGone() // io.github.yuroyami.kitecanvas.surface/SurfaceBinding.surfaceGone|surfaceGone(){}[0]
+    final fun surfaceGone(kotlin/Any) // io.github.yuroyami.kitecanvas.surface/SurfaceBinding.surfaceGone|surfaceGone(kotlin.Any){}[0]
+    final fun surfaceReady() // io.github.yuroyami.kitecanvas.surface/SurfaceBinding.surfaceReady|surfaceReady(){}[0]
+    final fun surfaceReady(kotlin/Any) // io.github.yuroyami.kitecanvas.surface/SurfaceBinding.surfaceReady|surfaceReady(kotlin.Any){}[0]
+}
