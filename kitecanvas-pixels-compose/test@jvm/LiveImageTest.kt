@@ -16,6 +16,7 @@ import io.github.yuroyami.kitecanvas.pixels.AlphaKind
 import io.github.yuroyami.kitecanvas.pixels.ExperimentalKiteCanvasApi
 import io.github.yuroyami.kitecanvas.pixels.PixelBuffer
 import io.github.yuroyami.kitecanvas.pixels.PixelLayout
+import io.github.yuroyami.kitecanvas.pixels.convertInto
 import io.github.yuroyami.kitecanvas.pixels.converted
 import io.github.yuroyami.kitecanvas.pixels.testkit.TestPattern
 import io.github.yuroyami.kitecanvas.pixels.testkit.assertSamePixels
@@ -29,6 +30,7 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 import kotlin.test.fail
 import org.jetbrains.skia.Bitmap
+import org.jetbrains.skia.ColorType
 
 /** The live image on the JVM, where Compose draws with Skia. */
 class LiveImageTest {
@@ -269,6 +271,45 @@ class LiveImageTest {
         assertTrue(waitedNanos >= holdMillis * 1_000_000 / 2, "The writer did not wait for the lock")
         assertTrue(cpuNanos < waitedNanos / 4, "The writer used ${cpuNanos / 1_000_000} ms of CPU while it waited")
         assertEquals(1, live.version)
+    }
+
+    @Test
+    fun aFrameWrittenInPlaceShowsForEachAlphaKind() {
+        val n32 = if (ColorType.N32 == ColorType.BGRA_8888) PixelLayout.BgraBytes else PixelLayout.RgbaBytes
+        for (opaque in listOf(false, true)) {
+            val live = LiveImage(TestPattern.WIDTH, TestPattern.HEIGHT, opaque)
+            val kind = if (opaque) AlphaKind.Opaque else AlphaKind.Premultiplied
+            for (frame in listOf(TestPattern.create(PixelLayout.ArgbInt, AlphaKind.Straight), secondFrame(PixelLayout.ArgbInt, AlphaKind.Straight))) {
+                live.write { target ->
+                    assertEquals(n32, target.layout, "opaque $opaque")
+                    assertEquals(kind, target.alphaKind, "opaque $opaque")
+                    assertEquals(0, target.offset)
+                    assertEquals(target.width * 4, target.rowStride)
+                    frame.convertInto(target)
+                    // An opaque image ignores the alpha that the producer writes.
+                    if (opaque) for (i in 3..<target.bytes.size step 4) target.bytes[i] = 0
+                }
+                assertSamePixels(frame.converted(n32, kind), live.bitmap.toPixelBuffer(), tolerance = 0)
+            }
+            assertEquals(2, live.version)
+        }
+    }
+
+    @Test
+    fun aFillThatThrowsKeepsTheShownFrame() {
+        val live = LiveImage(4, 3)
+        live.write(PixelBuffer.ofInts(IntArray(12) { 0xFFFF0000.toInt() }, 4, 3, AlphaKind.Straight))
+        assertFailsWith<IllegalStateException> {
+            live.write { target ->
+                PixelBuffer.ofInts(IntArray(12) { 0xFF0000FF.toInt() }, 4, 3, AlphaKind.Straight).convertInto(target)
+                throw IllegalStateException("The producer failed")
+            }
+        }
+        assertEquals(1, live.version)
+        val shown = live.bitmap.toPixelBuffer()
+        for (y in 0..<3) for (x in 0..<4) assertEquals(0xFFFF0000.toInt(), shown.argbAt(x, y), "($x, $y)")
+        live.close()
+        assertFailsWith<IllegalStateException> { live.write { } }
     }
 
     private fun centre(image: org.jetbrains.skia.Image): Int {

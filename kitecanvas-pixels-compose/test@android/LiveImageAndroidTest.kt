@@ -9,6 +9,7 @@ import io.github.yuroyami.kitecanvas.pixels.AlphaKind
 import io.github.yuroyami.kitecanvas.pixels.ExperimentalKiteCanvasApi
 import io.github.yuroyami.kitecanvas.pixels.PixelBuffer
 import io.github.yuroyami.kitecanvas.pixels.PixelLayout
+import io.github.yuroyami.kitecanvas.pixels.convertInto
 import io.github.yuroyami.kitecanvas.pixels.converted
 import io.github.yuroyami.kitecanvas.pixels.testkit.TestPattern
 import io.github.yuroyami.kitecanvas.pixels.testkit.assertSamePixels
@@ -95,6 +96,26 @@ class LiveImageAndroidTest {
         assertFailsWith<IllegalStateException> { live.bitmap }
         live.close()
         assertEquals(1, live.version)
+    }
+
+    @Test
+    fun aFrameWrittenInPlaceShowsForEachAlphaKind() {
+        for (opaque in listOf(false, true)) {
+            val live = LiveImage(TestPattern.WIDTH, TestPattern.HEIGHT, opaque)
+            val kind = if (opaque) AlphaKind.Opaque else AlphaKind.Premultiplied
+            val frame = TestPattern.create(PixelLayout.ArgbInt, AlphaKind.Straight)
+            live.write { target ->
+                assertEquals(PixelLayout.RgbaBytes, target.layout)
+                assertEquals(kind, target.alphaKind)
+                frame.convertInto(target)
+                // An opaque image ignores the alpha that the producer writes.
+                if (opaque) for (i in 3..<target.bytes.size step 4) target.bytes[i] = 0
+            }
+            val expected = frame.converted(PixelLayout.ArgbInt, kind)
+            val actual = live.bitmap.toPixelBuffer().converted(PixelLayout.ArgbInt, kind)
+            assertSamePixels(expected, actual, tolerance = 0)
+            assertEquals(!opaque, live.bitmap.asAndroidBitmap().hasAlpha())
+        }
     }
 
     /** The largest difference of one stored channel between two tight int buffers. Skips alpha for opaque buffers. */

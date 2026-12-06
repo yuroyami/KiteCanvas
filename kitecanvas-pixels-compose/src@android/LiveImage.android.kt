@@ -32,12 +32,14 @@ internal actual class LiveImagePlatform actual constructor(
     actual fun newStagingBuffer(): StagingBuffer {
         val bytes = ByteArray(width * height * 4)
         val kind = if (opaque) AlphaKind.Opaque else AlphaKind.Premultiplied
-        val target = PixelBuffer.ofBytes(bytes, width, height, PixelLayout.RgbaBytes, kind)
-        // An opaque buffer holds alpha 255 in every pixel, so it is also valid premultiplied data.
-        // Premultiplied RGBA bytes take the byte-copy path of toAndroidBitmap on a device.
-        val source = PixelBuffer.ofBytes(bytes, width, height, PixelLayout.RgbaBytes, AlphaKind.Premultiplied)
-        return StagingBuffer(target, source)
+        // Premultiplied and opaque RGBA bytes both take a byte-copy path of toAndroidBitmap on a device.
+        // The opaque path sets alpha 255, so a producer that writes the buffer in place can write any alpha.
+        val buffer = PixelBuffer.ofBytes(bytes, width, height, PixelLayout.RgbaBytes, kind)
+        return StagingBuffer(buffer, buffer)
     }
+
+    // toAndroidBitmap sets the alpha of an opaque buffer at install.
+    actual fun prepareFilled(buffer: StagingBuffer) {}
 
     actual fun install(source: PixelBuffer) {
         val result = source.toAndroidBitmap(reuse = androidBitmap)

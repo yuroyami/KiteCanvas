@@ -41,6 +41,13 @@ internal actual class LiveImagePlatform actual constructor(
         return StagingBuffer(buffer, buffer)
     }
 
+    // Skia needs alpha 255 in an opaque bitmap. Both N32 byte orders keep alpha in the fourth byte.
+    actual fun prepareFilled(buffer: StagingBuffer) {
+        if (kind != AlphaKind.Opaque) return
+        val bytes = buffer.installSource.bytes
+        for (i in 3..<bytes.size step 4) bytes[i] = -1
+    }
+
     actual fun install(source: PixelBuffer) {
         check(skiaBitmap.installPixels(info, source.bytes, width * 4)) { "Skia refused the pixels of $source" }
         skiaBitmap.setImmutable()

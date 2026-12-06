@@ -24,6 +24,7 @@ final class io.github.yuroyami.kitecanvas.pixels.compose/LiveImage { // io.githu
 
     final fun close() // io.github.yuroyami.kitecanvas.pixels.compose/LiveImage.close|close(){}[0]
     final fun write(io.github.yuroyami.kitecanvas.pixels/PixelBuffer) // io.github.yuroyami.kitecanvas.pixels.compose/LiveImage.write|write(io.github.yuroyami.kitecanvas.pixels.PixelBuffer){}[0]
+    final fun write(kotlin/Function1<io.github.yuroyami.kitecanvas.pixels/PixelBuffer, kotlin/Unit>) // io.github.yuroyami.kitecanvas.pixels.compose/LiveImage.write|write(kotlin.Function1<io.github.yuroyami.kitecanvas.pixels.PixelBuffer,kotlin.Unit>){}[0]
 }
 
 final val io.github.yuroyami.kitecanvas.pixels.compose/io_github_yuroyami_kitecanvas_pixels_compose_LiveImage$stableprop // io.github.yuroyami.kitecanvas.pixels.compose/io_github_yuroyami_kitecanvas_pixels_compose_LiveImage$stableprop|#static{}io_github_yuroyami_kitecanvas_pixels_compose_LiveImage$stableprop[0]

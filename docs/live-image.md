@@ -32,6 +32,25 @@ fun Player(frames: Flow<PixelBuffer>) {
 Draw with `painter`. If you read `bitmap` yourself, read it inside a draw scope on the thread that draws, and read it
 again in each draw. Do not keep the result for a later draw.
 
+## Render into the frame buffer
+
+`write(fill)` lets a producer render straight into the next frame buffer of the image. It saves the copy that
+`write(pixels)` makes.
+
+```kotlin
+live.write { target ->
+    // target.layout names the byte order. Write every pixel.
+    renderer.renderInto(target.bytes, target.width, target.height, target.rowStride)
+}
+```
+
+- `target` has the size of the image, no row padding and offset 0.
+- Read `target.layout` before you render. It is `RgbaBytes` on Android, JS and wasmJs, and `BgraBytes` on the JVM,
+  iOS and macOS.
+- The alpha kind is `Premultiplied`, or `Opaque` for an opaque image.
+- `target` holds an older frame, so write every pixel. Do not keep `target` after `fill` returns.
+- The frame shows when `fill` returns. When `fill` throws, the image keeps the frame that it shows.
+
 ## Opaque frames
 
 `LiveImage(width, height, opaque = true)` ignores the alpha of each frame and draws every pixel with alpha 255.
@@ -42,7 +61,7 @@ Before the first write it is black. Use it for video, which has no transparency.
 - The constructor throws `IllegalArgumentException` for a width or a height of 0, or when one frame does not fit in
   one `ByteArray`.
 - `write` throws `IllegalArgumentException` when the frame size differs from the image size.
-- `write` and `bitmap` throw `IllegalStateException` after `close()`.
+- Both `write` functions and `bitmap` throw `IllegalStateException` after `close()`.
 
 ## Limits
 

@@ -16,5 +16,6 @@ public final class io/github/yuroyami/kitecanvas/pixels/compose/LiveImage {
 	public final fun getVersion ()I
 	public final fun getWidth ()I
 	public final fun write (Lio/github/yuroyami/kitecanvas/pixels/PixelBuffer;)V
+	public final fun write (Lkotlin/jvm/functions/Function1;)V
 }
 

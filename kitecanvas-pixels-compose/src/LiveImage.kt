@@ -106,6 +106,33 @@ public class LiveImage @kotlin.jvm.JvmOverloads constructor(
     }
 
     /**
+     * Lets [fill] write the next frame straight into the frame buffer of the image, then shows it.
+     *
+     * It saves the copy that `write(pixels)` makes, for a producer that can render into any buffer.
+     * `target` has the size of the image, no row padding and offset 0. Read `target.layout` before you render.
+     * On Android it is [io.github.yuroyami.kitecanvas.pixels.PixelLayout.RgbaBytes].
+     * On the other platforms it is the byte order of Skia's N32 colour type:
+     * [io.github.yuroyami.kitecanvas.pixels.PixelLayout.BgraBytes] on the JVM, iOS and macOS,
+     * and [io.github.yuroyami.kitecanvas.pixels.PixelLayout.RgbaBytes] on JS and wasmJs.
+     * The alpha kind is [io.github.yuroyami.kitecanvas.pixels.AlphaKind.Premultiplied],
+     * or [io.github.yuroyami.kitecanvas.pixels.AlphaKind.Opaque] when [opaque] is true.
+     * An opaque image draws every pixel with alpha 255, whatever alpha [fill] writes.
+     *
+     * `target` holds an older frame, so [fill] writes every pixel. Do not keep `target` after [fill] returns.
+     * The frame shows when [fill] returns. When [fill] throws, the image keeps the frame that it shows,
+     * and the exception reaches the caller.
+     * One thread at a time calls `write`, on any thread. It can wait for the time of one install in [bitmap].
+     * Throws [IllegalStateException] after [close].
+     */
+    public fun write(fill: (target: PixelBuffer) -> Unit) {
+        checkOpen()
+        val next = scratch
+        fill(next.convertTarget)
+        platform.prepareFilled(next)
+        swapIn()
+    }
+
+    /**
      * Frees the platform image. A second call does nothing.
      *
      * After this call, [write] and [bitmap] throw [IllegalStateException], and [painter] draws nothing.
@@ -196,6 +223,9 @@ internal expect class LiveImagePlatform(width: Int, height: Int, opaque: Boolean
 
     /** Returns a new frame buffer of the size of the image. */
     fun newStagingBuffer(): StagingBuffer
+
+    /** Makes [buffer] ready to install after a producer wrote any bytes into its [StagingBuffer.convertTarget]. */
+    fun prepareFilled(buffer: StagingBuffer)
 
     /** Copies [source], the [StagingBuffer.installSource] of a buffer from [newStagingBuffer], into the image. */
     fun install(source: PixelBuffer)
