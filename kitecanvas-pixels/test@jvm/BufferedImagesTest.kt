@@ -204,4 +204,16 @@ class BufferedImagesTest {
             assertFailsWith<IllegalArgumentException>("$type") { BufferedImage(4, 3, type).asPixelBuffer() }
         }
     }
+
+    @Test
+    fun toPixelBufferOfAnImageWhosePixelCountOverflowsAnIntThrows() {
+        // An image of a type that toPixelBuffer cannot share, with a size that no raster could hold.
+        for ((w, h) in listOf(50_000 to 50_000, 65_536 to 65_537)) {
+            val huge = object : BufferedImage(1, 1, TYPE_BYTE_GRAY) {
+                override fun getWidth(): Int = w
+                override fun getHeight(): Int = h
+            }
+            assertFailsWith<IllegalArgumentException>("${w}x$h") { huge.toPixelBuffer() }
+        }
+    }
 }

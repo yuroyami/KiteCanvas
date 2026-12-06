@@ -104,11 +104,12 @@ public fun BufferedImage.asPixelBuffer(): PixelBuffer =
  * Every other image is read through [BufferedImage.getRGB], which converts it to 8-bit sRGB.
  * That copy is [AlphaKind.Straight],
  * or [AlphaKind.Opaque] when the colour model has no alpha.
+ * Throws [IllegalArgumentException] when the copy would hold more than `Int.MAX_VALUE` pixels.
  */
 public fun BufferedImage.toPixelBuffer(): PixelBuffer {
     val shared = wrapInPixelBuffer(this)
     if (shared != null) return shared.copied(PixelLayout.ArgbInt, shared.alphaKind)
-    val pixels = IntArray(width * height)
+    val pixels = IntArray(intArrayPixelCount(width, height))
     getRGB(0, 0, width, height, pixels, 0, width)
     val copyKind = if (colorModel.hasAlpha()) AlphaKind.Straight else AlphaKind.Opaque
     return PixelBuffer.ofInts(pixels, width, height, copyKind)

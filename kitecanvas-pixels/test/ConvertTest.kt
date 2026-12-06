@@ -294,6 +294,15 @@ class ConvertTest {
         }
     }
 
+    @Test
+    fun aPixelCountLargerThanAnIntThrows() {
+        assertEquals(46_340 * 46_340, intArrayPixelCount(46_340, 46_340))
+        assertEquals(Int.MAX_VALUE, intArrayPixelCount(Int.MAX_VALUE, 1))
+        // 50,000 by 50,000 overflows to a negative Int. 65,536 by 65,537 overflows to 65,536.
+        assertFailsWith<IllegalArgumentException> { intArrayPixelCount(50_000, 50_000) }
+        assertFailsWith<IllegalArgumentException> { intArrayPixelCount(65_536, 65_537) }
+    }
+
     private fun slowMul(c: Int, a: Int): Int = floor(c * a / 255.0 + 0.5).toInt()
 
     private fun slowUnpremultiply(c: Int, a: Int): Int = if (a == 0) 0 else minOf(floor(c * 255.0 / a + 0.5).toInt(), 255)

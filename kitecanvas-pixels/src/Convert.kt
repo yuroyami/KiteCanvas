@@ -19,14 +19,23 @@ public fun PixelBuffer.converted(layout: PixelLayout, alphaKind: AlphaKind): Pix
 internal fun PixelBuffer.copied(layout: PixelLayout, alphaKind: AlphaKind): PixelBuffer {
     val pixels = width.toLong() * height
     val target = if (layout == PixelLayout.ArgbInt) {
-        require(pixels <= Int.MAX_VALUE) { "A ${width}x$height buffer does not fit in one IntArray" }
-        PixelBuffer.ofInts(IntArray(pixels.toInt()), width, height, alphaKind)
+        PixelBuffer.ofInts(IntArray(intArrayPixelCount(width, height)), width, height, alphaKind)
     } else {
         require(pixels * 4 <= Int.MAX_VALUE) { "A ${width}x$height buffer does not fit in one ByteArray" }
         PixelBuffer.ofBytes(ByteArray((pixels * 4).toInt()), width, height, layout, alphaKind)
     }
     convertInto(target)
     return target
+}
+
+/**
+ * Returns `width * height` for an `IntArray` of one int per pixel.
+ * Throws [IllegalArgumentException] when the count is larger than `Int.MAX_VALUE`.
+ */
+internal fun intArrayPixelCount(width: Int, height: Int): Int {
+    val pixels = width.toLong() * height
+    require(pixels <= Int.MAX_VALUE) { "A ${width}x$height buffer does not fit in one IntArray" }
+    return pixels.toInt()
 }
 
 /**
