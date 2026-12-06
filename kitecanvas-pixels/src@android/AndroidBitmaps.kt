@@ -5,7 +5,10 @@
 package io.github.yuroyami.kitecanvas.pixels
 
 import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.ColorSpace
+import android.graphics.PorterDuff
 import android.os.Build
 import java.nio.ByteBuffer
 
@@ -42,8 +45,9 @@ private val storedLayout: PixelLayout? by lazy {
  * The result is mutable.
  * A [PixelLayout.ArgbInt] buffer with [AlphaKind.Straight] is copied with no temporary array.
  * A device stores the bytes of a bitmap red first. Some host renderers store them in another order.
- * The function checks this order once. An [AlphaKind.Premultiplied] byte buffer in that order
- * with no row padding is copied as bytes, with no temporary array.
+ * The function checks this order once. An [AlphaKind.Premultiplied] or [AlphaKind.Opaque] byte buffer
+ * in that order with no row padding is copied as bytes, with no temporary array.
+ * For an opaque buffer, one draw then sets the alpha of every pixel to 255 and keeps the colour.
  * Every other buffer is converted in bands, and no temporary array holds more than one band.
  * An [AlphaKind.Opaque] buffer gives a bitmap with `hasAlpha()` false and alpha 255 in every pixel.
  * Throws [IllegalArgumentException] for a buffer with a width or a height of 0.
@@ -71,16 +75,31 @@ public fun PixelBuffer.toAndroidBitmap(reuse: Bitmap? = null): Bitmap {
         layout != PixelLayout.ArgbInt && layout == storedLayout && alphaKind == AlphaKind.Premultiplied &&
             rowStride == width * 4 ->
             bitmap.copyPixelsFromBuffer(ByteBuffer.wrap(bytes, offset, width * height * 4))
+        layout != PixelLayout.ArgbInt && layout == storedLayout && opaque && rowStride == width * 4 ->
+            copyOpaqueBytes(bitmap)
         else -> writeInBands(bitmap, opaque)
     }
     return bitmap
 }
 
 /**
+ * Copies this opaque buffer, in the stored byte order of the bitmap, as bytes. Then sets alpha 255 in every pixel.
+ *
+ * An opaque buffer can store any alpha. Black drawn behind the pixels gives alpha 255 and adds nothing to the colour.
+ * The draw runs while the bitmap has alpha, so Skia does not skip it as a draw behind opaque pixels.
+ */
+private fun PixelBuffer.copyOpaqueBytes(bitmap: Bitmap) {
+    bitmap.setHasAlpha(true)
+    bitmap.copyPixelsFromBuffer(ByteBuffer.wrap(bytes, offset, width * height * 4))
+    Canvas(bitmap).drawColor(Color.BLACK, PorterDuff.Mode.DST_OVER)
+    bitmap.setHasAlpha(false)
+}
+
+/**
  * Writes the pixels in bands of rows through one reused `IntArray` of straight ARGB.
  * An opaque bitmap stores the alpha that it gets, so an opaque buffer gets alpha 255 here.
  */
-private fun PixelBuffer.writeInBands(bitmap: Bitmap, opaque: Boolean) {
+internal fun PixelBuffer.writeInBands(bitmap: Bitmap, opaque: Boolean) {
     val bandRows = minOf(maxOf(BAND_PIXELS / width, 1), height)
     val band = IntArray(bandRows * width)
     val bandBuffer = PixelBuffer.ofInts(band, width, bandRows, if (opaque) AlphaKind.Opaque else AlphaKind.Straight)

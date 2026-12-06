@@ -9,7 +9,10 @@ import io.github.yuroyami.kitecanvas.pixels.testkit.TestPattern
 import io.github.yuroyami.kitecanvas.pixels.testkit.assertSamePixels
 import io.github.yuroyami.kitecanvas.pixels.testkit.checkerboard
 import io.github.yuroyami.kitecanvas.pixels.testkit.sourceOver
+import java.lang.management.ManagementFactory
 import java.nio.ByteBuffer
+import kotlin.random.Random
+import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -222,5 +225,86 @@ class AndroidBitmapsTest {
         assertFailsWith<IllegalArgumentException> {
             PixelBuffer.ofBytes(ByteArray(0), 5, 0, PixelLayout.RgbaBytes, AlphaKind.Premultiplied).toAndroidBitmap()
         }
+    }
+
+    /** A 1920 by 1080 opaque buffer in the stored byte order, with any stored alpha and its own colour in each pixel. */
+    private fun fullHdOpaqueStored(): PixelBuffer {
+        val width = 1920
+        val height = 1080
+        val random = Random(72)
+        val argb = IntArray(width * height) { random.nextInt() }
+        return PixelBuffer.ofInts(argb, width, height, AlphaKind.Straight).converted(probedLayout, AlphaKind.Straight)
+            .let { PixelBuffer.ofBytes(it.bytes, width, height, probedLayout, AlphaKind.Opaque) }
+    }
+
+    @Test
+    fun opaqueBytesInTheStoredOrderShowTheSamePixelsAsTheBands() {
+        val buffer = fullHdOpaqueStored()
+        val copied = buffer.toAndroidBitmap()
+        val banded = Bitmap.createBitmap(buffer.width, buffer.height, Bitmap.Config.ARGB_8888)
+        banded.setHasAlpha(false)
+        buffer.writeInBands(banded, opaque = true)
+        assertFalse(copied.hasAlpha())
+        val a = copied.stored().bytes
+        val b = banded.stored().bytes
+        val alphaAt = alphaByte(probedLayout)
+        for (i in a.indices) {
+            if (i % 4 == alphaAt) assertEquals(255, a[i].toInt() and 0xFF, "alpha byte $i")
+            if (a[i] != b[i]) throw AssertionError("byte $i: the byte copy has ${a[i]}, the bands have ${b[i]}")
+        }
+    }
+
+    @Test
+    fun opaqueBytesInTheStoredOrderAllocateNoBand() {
+        val buffer = fullHdOpaqueStored()
+        val reuse = Bitmap.createBitmap(buffer.width, buffer.height, Bitmap.Config.ARGB_8888)
+        val mx = ManagementFactory.getThreadMXBean()
+        // The build compiles against the JDK 11 API, which lacks this method, so call it by reflection.
+        val allocatedBytes = com.sun.management.ThreadMXBean::class.java.getMethod("getCurrentThreadAllocatedBytes")
+        fun allocatedBy(block: () -> Unit): Long {
+            repeat(3) { block() }
+            val before = allocatedBytes.invoke(mx) as Long
+            block()
+            return allocatedBytes.invoke(mx) as Long - before
+        }
+        // Robolectric swaps red and blue through a frame copy on some hosts and SDKs. A device does not, so skip there.
+        val hostCopy = allocatedBy { reuse.copyPixelsFromBuffer(ByteBuffer.wrap(buffer.bytes)) }
+        assumeTrue("This host copies the frame in copyPixelsFromBuffer ($hostCopy bytes)", hostCopy < 64 * 1024)
+        val allocated = allocatedBy { buffer.toAndroidBitmap(reuse) }
+        println("toAndroidBitmap 1920x1080 opaque ${buffer.layout}: $allocated bytes on the JVM heap")
+        // The band path holds one band of 65,536 ints, 256 KiB.
+        assertTrue(allocated < 64 * 1024, "The opaque byte copy allocated $allocated bytes")
+    }
+
+    @Test
+    fun opaqueByteCopyIsFasterThanTheBands() {
+        assumeTrue("Set KITECANVAS_BENCH=1 to run the benchmark", System.getenv("KITECANVAS_BENCH") == "1")
+        val buffer = fullHdOpaqueStored()
+        val reuse = Bitmap.createBitmap(buffer.width, buffer.height, Bitmap.Config.ARGB_8888)
+        val copy = { buffer.toAndroidBitmap(reuse); Unit }
+        val bands = { reuse.setHasAlpha(false); buffer.writeInBands(reuse, opaque = true) }
+        repeat(5) { copy(); bands() }
+        val copyTimes = LongArray(20)
+        val bandTimes = LongArray(20)
+        for (run in 0..<20) {
+            // Alternate which one goes first.
+            if (run % 2 == 0) {
+                copyTimes[run] = micros(copy)
+                bandTimes[run] = micros(bands)
+            } else {
+                bandTimes[run] = micros(bands)
+                copyTimes[run] = micros(copy)
+            }
+        }
+        copyTimes.sort()
+        bandTimes.sort()
+        println("toAndroidBitmap 1920x1080 opaque ${buffer.layout}: byte copy median ${copyTimes[10] / 1000.0} ms, bands median ${bandTimes[10] / 1000.0} ms")
+        assertTrue(copyTimes[10] < bandTimes[10], "The byte copy is not faster than the bands")
+    }
+
+    private fun micros(block: () -> Unit): Long {
+        val start = System.nanoTime()
+        block()
+        return (System.nanoTime() - start) / 1_000
     }
 }

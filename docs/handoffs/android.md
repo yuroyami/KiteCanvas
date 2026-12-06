@@ -27,11 +27,14 @@ From API 26, `reuse` must also be sRGB. Otherwise it makes a new sRGB bitmap.
 
 An `Opaque` buffer gives a bitmap with `hasAlpha()` false and alpha 255 in every pixel.
 
-Two cases copy with no temporary array:
+Three cases copy with no temporary array:
 
 - an `ArgbInt` buffer with `Straight` alpha;
-- a `Premultiplied` byte buffer in the byte order that the bitmap stores, with no row padding.
-  A device stores red first, so that is `RgbaBytes`.
+- a `Premultiplied` byte buffer in the byte order that the bitmap stores, with no row padding;
+- an `Opaque` byte buffer in that byte order, with no row padding.
+  One draw then sets the alpha of every pixel to 255 and keeps the colour.
+
+A device stores red first, so the byte order is `RgbaBytes`.
 
 Every other buffer is converted in bands of rows.
 
