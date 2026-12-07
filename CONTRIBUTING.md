@@ -149,8 +149,8 @@ The tests of these targets do not run. Each target still compiles.
 | Target | Modules | Why the tests do not run |
 |---|---|---|
 | `iosArm64`, `tvosArm64`, `watchosArm64`, `watchosDeviceArm64` | each module that has the target | They run only on a real device. |
-| `iosSimulatorArm64` | `kitecanvas-pixels`, `-testkit`, `-skia`, `-compose` | They need an iOS simulator. No run yet. |
-| `iosX64` | `kitecanvas-pixels`, `-testkit`, `-skia` | It runs only on a Mac with an Intel processor. |
+| `iosSimulatorArm64` | `kitecanvas-pixels`, `-testkit`, `-skia`, `-compose`, `kitecanvas-surface` | They need an iOS simulator. No run yet. |
+| `iosX64` | `kitecanvas-pixels`, `-testkit`, `-skia`, `kitecanvas-surface` | It runs only on a Mac with an Intel processor. |
 | `tvosSimulatorArm64`, `watchosSimulatorArm64` | each module that has the target | No run on a tvOS or watchOS simulator. The Apple code is the same as on iOS. |
 | `linuxX64`, `linuxArm64` | `kitecanvas-pixels`, `-testkit`, `-skia` | They need a Linux host. No run yet. |
 | `mingwX64` | `kitecanvas-pixels`, `-testkit` | It needs a Windows host. No run yet. |
