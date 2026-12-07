@@ -1,0 +1,23 @@
+public final class io/github/yuroyami/kitecanvas/surface/pixels/FrameScale : java/lang/Enum {
+	public static final field Fill Lio/github/yuroyami/kitecanvas/surface/pixels/FrameScale;
+	public static final field Fit Lio/github/yuroyami/kitecanvas/surface/pixels/FrameScale;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/yuroyami/kitecanvas/surface/pixels/FrameScale;
+	public static fun values ()[Lio/github/yuroyami/kitecanvas/surface/pixels/FrameScale;
+}
+
+public final class io/github/yuroyami/kitecanvas/surface/pixels/PixelSurfaceClient : io/github/yuroyami/kitecanvas/surface/SurfaceClient {
+	public fun <init> ()V
+	public fun <init> (Lio/github/yuroyami/kitecanvas/surface/pixels/FrameScale;)V
+	public synthetic fun <init> (Lio/github/yuroyami/kitecanvas/surface/pixels/FrameScale;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun close ()V
+	public final fun getScale ()Lio/github/yuroyami/kitecanvas/surface/pixels/FrameScale;
+	public fun onSurfaceGone (Landroid/view/Surface;)V
+	public synthetic fun onSurfaceGone (Ljava/lang/Object;)V
+	public fun onSurfaceReady (Landroid/view/Surface;II)V
+	public synthetic fun onSurfaceReady (Ljava/lang/Object;II)V
+	public fun onSurfaceResized (Landroid/view/Surface;II)V
+	public synthetic fun onSurfaceResized (Ljava/lang/Object;II)V
+	public final fun write (Lio/github/yuroyami/kitecanvas/pixels/PixelBuffer;)V
+}
+

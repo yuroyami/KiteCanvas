@@ -9,6 +9,7 @@ modules:
   - kitecanvas-pixels-testkit
   - kitecanvas-surface
   - kitecanvas-surface-compose
+  - kitecanvas-surface-pixels
   - kitecanvas-vector
 
 plugins:

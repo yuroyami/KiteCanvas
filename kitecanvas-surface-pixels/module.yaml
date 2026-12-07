@@ -1,0 +1,129 @@
+# Shows pixel frames on a hosted surface: one SurfaceClient per platform that takes a PixelBuffer.
+product:
+  type: kmp/lib
+  platforms:
+    - android
+    - jvm
+    - iosArm64
+    - iosSimulatorArm64
+    - iosX64
+    - tvosArm64
+    - tvosSimulatorArm64
+    - macosArm64
+    - js
+    - wasmJs
+
+apply:
+  - //library.module-template.yaml
+
+# The clients implement SurfaceClient and take a PixelBuffer, so both modules are in the public API.
+dependencies:
+  - //kitecanvas-surface: exported
+  - //kitecanvas-pixels: exported
+  - $libs.atomicfu
+
+# The browser client hands each frame to the canvas as an ImageData.
+dependencies@web:
+  - //kitecanvas-pixels-browser: exported
+
+# The test pattern for the readback tests.
+test-dependencies:
+  - //kitecanvas-pixels-testkit
+
+# The Android host tests run on the host JVM with Robolectric, with no device.
+test-dependencies@android:
+  - $libs.robolectric
+
+# The Robolectric test runner needs JUnit 4.
+settings@android:
+  junit: junit-4
+
+settings:
+  android:
+    namespace: io.github.yuroyami.kitecanvas.surface.pixels
+  # Not published until the surface layer ships in 0.2.0. The module still builds.
+  publishing:
+    enabled: false
+    mavenCentral:
+      enabled: false
+    pom:
+      name: KiteCanvas Surface Pixels
+      description: >-
+        Shows KiteCanvas pixel buffers on a hosted native surface.
+
+# Pin the klib name to "io.github.yuroyami:kitecanvas-surface-pixels", the group and artifact name.
+# Set it per platform: on @native, it also renames the klibs of shared native code,
+# which must keep their own names.
+settings@iosArm64:
+  kotlin:
+    freeCompilerArgs: [ -module-name=io.github.yuroyami:kitecanvas-surface-pixels, -Xshort-module-name=kitecanvas-surface-pixels ]
+
+settings@iosSimulatorArm64:
+  kotlin:
+    freeCompilerArgs: [ -module-name=io.github.yuroyami:kitecanvas-surface-pixels, -Xshort-module-name=kitecanvas-surface-pixels ]
+
+settings@iosX64:
+  kotlin:
+    freeCompilerArgs: [ -module-name=io.github.yuroyami:kitecanvas-surface-pixels, -Xshort-module-name=kitecanvas-surface-pixels ]
+
+settings@tvosArm64:
+  kotlin:
+    freeCompilerArgs: [ -module-name=io.github.yuroyami:kitecanvas-surface-pixels, -Xshort-module-name=kitecanvas-surface-pixels ]
+
+settings@tvosSimulatorArm64:
+  kotlin:
+    freeCompilerArgs: [ -module-name=io.github.yuroyami:kitecanvas-surface-pixels, -Xshort-module-name=kitecanvas-surface-pixels ]
+
+settings@macosArm64:
+  kotlin:
+    freeCompilerArgs: [ -module-name=io.github.yuroyami:kitecanvas-surface-pixels, -Xshort-module-name=kitecanvas-surface-pixels ]
+
+settings@js:
+  kotlin:
+    freeCompilerArgs: [ -Xir-module-name=io.github.yuroyami:kitecanvas-surface-pixels ]
+
+settings@wasmJs:
+  kotlin:
+    freeCompilerArgs: [ -Xir-module-name=io.github.yuroyami:kitecanvas-surface-pixels ]
+
+# Tests compile into their own klib, which needs a different name. The test blocks name the
+# same platforms as the blocks above, so the toolchain applies them last.
+test-settings@iosArm64:
+  kotlin:
+    freeCompilerArgs: [ -module-name=kitecanvas-surface-pixels_test, -Xshort-module-name=kitecanvas-surface-pixels_test ]
+
+test-settings@iosSimulatorArm64:
+  kotlin:
+    freeCompilerArgs: [ -module-name=kitecanvas-surface-pixels_test, -Xshort-module-name=kitecanvas-surface-pixels_test ]
+
+test-settings@iosX64:
+  kotlin:
+    freeCompilerArgs: [ -module-name=kitecanvas-surface-pixels_test, -Xshort-module-name=kitecanvas-surface-pixels_test ]
+
+test-settings@tvosArm64:
+  kotlin:
+    freeCompilerArgs: [ -module-name=kitecanvas-surface-pixels_test, -Xshort-module-name=kitecanvas-surface-pixels_test ]
+
+test-settings@tvosSimulatorArm64:
+  kotlin:
+    freeCompilerArgs: [ -module-name=kitecanvas-surface-pixels_test, -Xshort-module-name=kitecanvas-surface-pixels_test ]
+
+test-settings@macosArm64:
+  kotlin:
+    freeCompilerArgs: [ -module-name=kitecanvas-surface-pixels_test, -Xshort-module-name=kitecanvas-surface-pixels_test ]
+
+test-settings@js:
+  kotlin:
+    freeCompilerArgs: [ -Xir-module-name=kitecanvas-surface-pixels_test ]
+
+test-settings@wasmJs:
+  kotlin:
+    freeCompilerArgs: [ -Xir-module-name=kitecanvas-surface-pixels_test ]
+
+plugins:
+  abi-check:
+    enabled: true
+    # `./kotlin check androidAbi` reads the Android classes. Run `./kotlin build -p android -m kitecanvas-surface-pixels` first.
+    android: true
+    # `./kotlin check klibAbi` reads the klib of each of these platforms. Compile each one first, one platform for each call.
+    klibPlatforms: [ iosArm64, iosSimulatorArm64, iosX64, tvosArm64, tvosSimulatorArm64, macosArm64, js, wasmJs ]

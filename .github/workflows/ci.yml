@@ -182,15 +182,17 @@ jobs:
             done
           done
 
-      # The surface module is not published, so the api job does not compile it. Its macOS tests run on the
-      # runner. Its UIKit host is shared by iOS and tvOS, and those tests need a simulator, so they are compiled only.
-      - name: Test the surface module on macOS and compile it for iOS and tvOS
+      # The surface modules are not published, so the api job does not compile them. Their macOS tests run on the
+      # runner. Their UIKit code is shared by iOS and tvOS, and those tests need a simulator, so they are compiled only.
+      - name: Test the surface modules on macOS and compile them for iOS and tvOS
         run: |
-          ./kotlin test -p macosArm64 -m kitecanvas-surface
-          for task in IosSimulatorArm64TestDebug IosArm64Release TvosSimulatorArm64TestDebug TvosArm64Release; do
-            echo "::group::kitecanvas-surface ($task)"
-            ./kotlin task ":kitecanvas-surface:compile$task"
-            echo "::endgroup::"
+          for m in kitecanvas-surface kitecanvas-surface-pixels; do
+            ./kotlin test -p macosArm64 -m "$m"
+            for task in IosSimulatorArm64TestDebug IosArm64Release TvosSimulatorArm64TestDebug TvosArm64Release; do
+              echo "::group::$m ($task)"
+              ./kotlin task ":$m:compile$task"
+              echo "::endgroup::"
+            done
           done
 
       # The Compose host of the surface has no macOS test: Compose cannot host an AppKit view there.
@@ -346,7 +348,7 @@ jobs:
           # The minSdk of kitecanvas-pixels-compose and of the surface device tests.
           - api: 24
             target: default
-            tasks: ':compose:connectedAndroidTest :surface:connectedAndroidTest :surface-compose:connectedAndroidTest'
+            tasks: ':compose:connectedAndroidTest :surface:connectedAndroidTest :surface-compose:connectedAndroidTest :surface-pixels:connectedAndroidTest'
           - api: '37.0'
             target: google_apis
             tasks: 'connectedAndroidTest'

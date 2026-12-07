@@ -1,8 +1,8 @@
 // The Android device tests of the KiteCanvas modules. The Kotlin Toolchain has no device test task, so this
 // Gradle build runs them. It resolves the pixel modules by their coordinates from the local Maven repository:
 // run `./kotlin publish mavenLocal -m <module> --non-transitive` in the repository root first.
-// The surface modules are not published yet, so the modules `surface` and `surface-compose` compile their
-// sources directly.
+// The surface modules are not published yet, so the modules `surface`, `surface-compose` and `surface-pixels`
+// compile their sources directly.
 pluginManagement {
     repositories {
         google()
@@ -25,4 +25,4 @@ dependencyResolutionManagement {
     }
 }
 
-include(":pixels", ":compose", ":surface", ":surface-compose")
+include(":pixels", ":compose", ":surface", ":surface-compose", ":surface-pixels")

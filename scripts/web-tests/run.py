@@ -36,6 +36,7 @@ BROWSER_MODULES = (
     "kitecanvas-pixels-testkit",
     "kitecanvas-pixels-browser",
     "kitecanvas-surface",
+    "kitecanvas-surface-pixels",
 )
 # The modules that need the Skiko runtime. On JS the script adds the runtime beside the test entry.
 SKIKO_MODULES = (

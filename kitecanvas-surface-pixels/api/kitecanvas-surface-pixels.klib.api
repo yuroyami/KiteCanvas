@@ -1,0 +1,47 @@
+// Klib ABI Dump
+// Targets: [iosArm64, iosSimulatorArm64, iosX64, js, macosArm64, tvosArm64, tvosSimulatorArm64, wasmJs]
+// Alias: apple => [iosArm64, iosSimulatorArm64, iosX64, macosArm64, tvosArm64, tvosSimulatorArm64]
+// Rendering settings:
+// - Signature version: 2
+// - Show manifest properties: true
+// - Show declarations: true
+
+// Library unique name: <io.github.yuroyami:kitecanvas-surface-pixels>
+final enum class io.github.yuroyami.kitecanvas.surface.pixels/FrameScale : kotlin/Enum<io.github.yuroyami.kitecanvas.surface.pixels/FrameScale> { // io.github.yuroyami.kitecanvas.surface.pixels/FrameScale|null[0]
+    enum entry Fill // io.github.yuroyami.kitecanvas.surface.pixels/FrameScale.Fill|null[0]
+    enum entry Fit // io.github.yuroyami.kitecanvas.surface.pixels/FrameScale.Fit|null[0]
+
+    final val entries // io.github.yuroyami.kitecanvas.surface.pixels/FrameScale.entries|#static{}entries[0]
+        final fun <get-entries>(): kotlin.enums/EnumEntries<io.github.yuroyami.kitecanvas.surface.pixels/FrameScale> // io.github.yuroyami.kitecanvas.surface.pixels/FrameScale.entries.<get-entries>|<get-entries>#static(){}[0]
+
+    final fun valueOf(kotlin/String): io.github.yuroyami.kitecanvas.surface.pixels/FrameScale // io.github.yuroyami.kitecanvas.surface.pixels/FrameScale.valueOf|valueOf#static(kotlin.String){}[0]
+    final fun values(): kotlin/Array<io.github.yuroyami.kitecanvas.surface.pixels/FrameScale> // io.github.yuroyami.kitecanvas.surface.pixels/FrameScale.values|values#static(){}[0]
+}
+
+// Targets: [apple]
+final class io.github.yuroyami.kitecanvas.surface.pixels/PixelSurfaceClient : io.github.yuroyami.kitecanvas.surface/SurfaceClient<platform.QuartzCore/CALayer> { // io.github.yuroyami.kitecanvas.surface.pixels/PixelSurfaceClient|null[0]
+    constructor <init>(io.github.yuroyami.kitecanvas.surface.pixels/FrameScale = ...) // io.github.yuroyami.kitecanvas.surface.pixels/PixelSurfaceClient.<init>|<init>(io.github.yuroyami.kitecanvas.surface.pixels.FrameScale){}[0]
+
+    final val scale // io.github.yuroyami.kitecanvas.surface.pixels/PixelSurfaceClient.scale|{}scale[0]
+        final fun <get-scale>(): io.github.yuroyami.kitecanvas.surface.pixels/FrameScale // io.github.yuroyami.kitecanvas.surface.pixels/PixelSurfaceClient.scale.<get-scale>|<get-scale>(){}[0]
+
+    final fun close() // io.github.yuroyami.kitecanvas.surface.pixels/PixelSurfaceClient.close|close(){}[0]
+    final fun onSurfaceGone(platform.QuartzCore/CALayer) // io.github.yuroyami.kitecanvas.surface.pixels/PixelSurfaceClient.onSurfaceGone|onSurfaceGone(platform.QuartzCore.CALayer){}[0]
+    final fun onSurfaceReady(platform.QuartzCore/CALayer, kotlin/Int, kotlin/Int) // io.github.yuroyami.kitecanvas.surface.pixels/PixelSurfaceClient.onSurfaceReady|onSurfaceReady(platform.QuartzCore.CALayer;kotlin.Int;kotlin.Int){}[0]
+    final fun onSurfaceResized(platform.QuartzCore/CALayer, kotlin/Int, kotlin/Int) // io.github.yuroyami.kitecanvas.surface.pixels/PixelSurfaceClient.onSurfaceResized|onSurfaceResized(platform.QuartzCore.CALayer;kotlin.Int;kotlin.Int){}[0]
+    final fun write(io.github.yuroyami.kitecanvas.pixels/PixelBuffer) // io.github.yuroyami.kitecanvas.surface.pixels/PixelSurfaceClient.write|write(io.github.yuroyami.kitecanvas.pixels.PixelBuffer){}[0]
+}
+
+// Targets: [js, wasmJs]
+final class io.github.yuroyami.kitecanvas.surface.pixels/PixelSurfaceClient : io.github.yuroyami.kitecanvas.surface/SurfaceClient<org.w3c.dom/HTMLCanvasElement> { // io.github.yuroyami.kitecanvas.surface.pixels/PixelSurfaceClient|null[0]
+    constructor <init>(io.github.yuroyami.kitecanvas.surface.pixels/FrameScale = ...) // io.github.yuroyami.kitecanvas.surface.pixels/PixelSurfaceClient.<init>|<init>(io.github.yuroyami.kitecanvas.surface.pixels.FrameScale){}[0]
+
+    final val scale // io.github.yuroyami.kitecanvas.surface.pixels/PixelSurfaceClient.scale|{}scale[0]
+        final fun <get-scale>(): io.github.yuroyami.kitecanvas.surface.pixels/FrameScale // io.github.yuroyami.kitecanvas.surface.pixels/PixelSurfaceClient.scale.<get-scale>|<get-scale>(){}[0]
+
+    final fun close() // io.github.yuroyami.kitecanvas.surface.pixels/PixelSurfaceClient.close|close(){}[0]
+    final fun onSurfaceGone(org.w3c.dom/HTMLCanvasElement) // io.github.yuroyami.kitecanvas.surface.pixels/PixelSurfaceClient.onSurfaceGone|onSurfaceGone(org.w3c.dom.HTMLCanvasElement){}[0]
+    final fun onSurfaceReady(org.w3c.dom/HTMLCanvasElement, kotlin/Int, kotlin/Int) // io.github.yuroyami.kitecanvas.surface.pixels/PixelSurfaceClient.onSurfaceReady|onSurfaceReady(org.w3c.dom.HTMLCanvasElement;kotlin.Int;kotlin.Int){}[0]
+    final fun onSurfaceResized(org.w3c.dom/HTMLCanvasElement, kotlin/Int, kotlin/Int) // io.github.yuroyami.kitecanvas.surface.pixels/PixelSurfaceClient.onSurfaceResized|onSurfaceResized(org.w3c.dom.HTMLCanvasElement;kotlin.Int;kotlin.Int){}[0]
+    final fun write(io.github.yuroyami.kitecanvas.pixels/PixelBuffer) // io.github.yuroyami.kitecanvas.surface.pixels/PixelSurfaceClient.write|write(io.github.yuroyami.kitecanvas.pixels.PixelBuffer){}[0]
+}

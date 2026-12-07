@@ -1,6 +1,7 @@
 # Native surfaces
 
-Modules: `kitecanvas-surface` and `kitecanvas-surface-compose`. They are not published yet.
+Modules: `kitecanvas-surface`, `kitecanvas-surface-compose` and `kitecanvas-surface-pixels`. They are not published
+yet.
 
 A video player or a 3D engine draws by itself into a native surface. The surface layer hosts that surface in a
 platform view and tells the drawing code when the surface comes, changes size and goes.
@@ -99,6 +100,35 @@ Limits:
 - On the JVM, Compose content drawn over the surface does not show and gets no mouse input.
 - On native macOS, Compose cannot host an AppKit view. `KiteSurface` keeps its layout size, draws nothing and prints
   the reason once. An AppKit app uses `KiteSurfaceNSView`.
+
+## Pixel frames
+
+`PixelSurfaceClient` in `kitecanvas-surface-pixels` is a client that shows pixel frames. Use it for code that renders
+each frame into memory, for example a software video decoder. Each platform has a class of this name for its surface
+type.
+
+```kotlin
+val frames = PixelSurfaceClient(FrameScale.Fit)
+hostView.client = frames
+// On any thread, one thread at a time:
+frames.write(pixelBuffer)
+```
+
+- `write` copies the frame. A later change to the buffer does not show.
+- A frame written with no surface stays. It shows when the next surface is ready.
+- `FrameScale.Fit` shows the whole frame with black bars. `FrameScale.Fill` covers the surface and cuts off the rest.
+- `close()` frees the frames. After it, `write` throws `IllegalStateException`.
+
+Platform notes:
+
+- Android draws with a hardware canvas from API 26, and with a software canvas below.
+- On iOS, tvOS and macOS, make the host with `LayerKind.Plain`. A Metal layer does not show `contents`. A write off
+  the main thread shows at the next turn of the main run loop.
+- On the JVM, the canvas does not draw the frame again after the window system clears it. The next write or resize
+  draws it again.
+- In the browser, the client draws with the 2D context, so the canvas must not have another context.
+
+This path costs CPU time for each frame.
 
 ## SurfaceBinding
 
