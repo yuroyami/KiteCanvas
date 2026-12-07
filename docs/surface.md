@@ -80,7 +80,8 @@ surface and removes the canvas. The client picks its own context: 2D, WebGL or W
 ## Compose
 
 `KiteSurface(client, modifier, kind)` in `kitecanvas-surface-compose` shows the host of the platform in Compose.
-`client` is a `SurfaceClient<PlatformSurface>`. `PlatformSurface` is the surface type of the table above. In the browser it is a small class whose `canvas` property holds the `HTMLCanvasElement`.
+`client` is a `SurfaceClient<PlatformSurface>`. `PlatformSurface` is the surface type of the table above.
+In the browser it is a small class whose `canvas` property holds the `HTMLCanvasElement`.
 
 ```kotlin
 @Composable

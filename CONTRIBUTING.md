@@ -109,7 +109,7 @@ With `-PkitecanvasRepository=<URL>` it reads another repository, for example a s
 
 ### Android device tests
 
-The host tests do not run on a real Android renderer. `integration-tests/android-device` is a small Gradle build with instrumented tests for `kitecanvas-pixels` (module `pixels`, `minSdk` 21), `kitecanvas-pixels-compose` (module `compose`, `minSdk` 24) `kitecanvas-surface` (module `surface`, `minSdk` 24) and `kitecanvas-surface-compose` (module `surface-compose`, `minSdk` 24). The Kotlin Toolchain has no device test task, so this build is Gradle.
+The host tests do not run on a real Android renderer. `integration-tests/android-device` is a small Gradle build with instrumented tests for `kitecanvas-pixels` (module `pixels`, `minSdk` 21), `kitecanvas-pixels-compose` (module `compose`, `minSdk` 24), `kitecanvas-surface` (module `surface`, `minSdk` 24) and `kitecanvas-surface-compose` (module `surface-compose`, `minSdk` 24). The Kotlin Toolchain has no device test task, so this build is Gradle.
 
 The build reads the KiteCanvas modules from the local Maven repository. Publish them first, then start an emulator and run the tests:
 
