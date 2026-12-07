@@ -193,6 +193,16 @@ jobs:
             echo "::endgroup::"
           done
 
+      # The Compose host of the surface has no macOS test: Compose cannot host an AppKit view there.
+      # Its iOS test needs a simulator, so it is compiled only.
+      - name: Compile the Compose surface module for Apple platforms
+        run: |
+          for task in IosSimulatorArm64TestDebug IosArm64Release MacosArm64Release; do
+            echo "::group::kitecanvas-surface-compose ($task)"
+            ./kotlin task ":kitecanvas-surface-compose:compile$task"
+            echo "::endgroup::"
+          done
+
   web:
     name: JS, wasmJs and wasmWasi tests
     runs-on: ubuntu-26.04
@@ -229,6 +239,12 @@ jobs:
         env:
           CI: 'true'
         run: python3 scripts/web-tests/run.py
+
+      # The Compose surface module has no browser test, and the api job skips it, so this step compiles it.
+      - name: Compile the Compose surface module for the browser
+        run: |
+          ./kotlin task :kitecanvas-surface-compose:compileJs
+          ./kotlin task :kitecanvas-surface-compose:compileWasmJs
 
   api:
     name: Every platform, klib API, framework, published files and consumer
@@ -330,7 +346,7 @@ jobs:
           # The minSdk of kitecanvas-pixels-compose and of the surface device tests.
           - api: 24
             target: default
-            tasks: ':compose:connectedAndroidTest :surface:connectedAndroidTest'
+            tasks: ':compose:connectedAndroidTest :surface:connectedAndroidTest :surface-compose:connectedAndroidTest'
           - api: '37.0'
             target: google_apis
             tasks: 'connectedAndroidTest'

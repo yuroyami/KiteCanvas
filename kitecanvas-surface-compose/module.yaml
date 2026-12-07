@@ -20,12 +20,25 @@ dependencies:
   - $libs.compose.foundation
   - $libs.compose.ui
 
+# The JVM test shows KiteSurface in a real window, so it needs the Skiko runtime.
+# A module file has no host condition, so all six Skiko native runtimes are listed.
+test-dependencies@jvm:
+  - $libs.skiko.awt.runtime.macos.arm64
+  - $libs.skiko.awt.runtime.macos.x64
+  - $libs.skiko.awt.runtime.linux.x64
+  - $libs.skiko.awt.runtime.linux.arm64
+  - $libs.skiko.awt.runtime.windows.x64
+  - $libs.skiko.awt.runtime.windows.arm64
+
 # Compose Multiplatform 1.13.0 needs minSdk 24.
 settings@android:
   android:
     minSdk: 24
 
 settings:
+  kotlin:
+    # PlatformSurface is an expect class. The flag turns off the warning that such classes are Beta.
+    freeCompilerArgs: [ -Xexpect-actual-classes ]
   android:
     namespace: io.github.yuroyami.kitecanvas.surface.compose
   # Not published until the surface layer ships in 0.2.0. The module still builds.

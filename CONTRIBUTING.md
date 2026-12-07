@@ -109,7 +109,7 @@ With `-PkitecanvasRepository=<URL>` it reads another repository, for example a s
 
 ### Android device tests
 
-The host tests do not run on a real Android renderer. `integration-tests/android-device` is a small Gradle build with instrumented tests for `kitecanvas-pixels` (module `pixels`, `minSdk` 21), `kitecanvas-pixels-compose` (module `compose`, `minSdk` 24) and `kitecanvas-surface` (module `surface`, `minSdk` 24). The Kotlin Toolchain has no device test task, so this build is Gradle.
+The host tests do not run on a real Android renderer. `integration-tests/android-device` is a small Gradle build with instrumented tests for `kitecanvas-pixels` (module `pixels`, `minSdk` 21), `kitecanvas-pixels-compose` (module `compose`, `minSdk` 24) `kitecanvas-surface` (module `surface`, `minSdk` 24) and `kitecanvas-surface-compose` (module `surface-compose`, `minSdk` 24). The Kotlin Toolchain has no device test task, so this build is Gradle.
 
 The build reads the KiteCanvas modules from the local Maven repository. Publish them first, then start an emulator and run the tests:
 
@@ -121,11 +121,11 @@ cd integration-tests/android-device
 
 Publish `kitecanvas-pixels-testkit`, `kitecanvas-pixels-skia` and `kitecanvas-pixels-compose` the same way. A publish compiles every platform of the module, so compile each native platform first, one for each call.
 
-The surface modules are not published yet. The module `surface` compiles the sources of `kitecanvas-surface` directly, so it needs no publish:
+The surface modules are not published yet. The modules `surface` and `surface-compose` compile the sources of the surface modules directly, so they need no publish:
 
 ```sh
 cd integration-tests/android-device
-./gradlew --no-daemon --max-workers=2 :surface:connectedAndroidTest
+./gradlew --no-daemon --max-workers=2 :surface:connectedAndroidTest :surface-compose:connectedAndroidTest
 ```
 
 ### CI jobs
@@ -137,8 +137,8 @@ cd integration-tests/android-device
 | `jvm` | `jvm`, `android` | `jvm`, `android` (host) |
 | `linux` | `linuxX64`, `linuxArm64`, `androidNativeArm32`, `androidNativeArm64`, `androidNativeX64`, `androidNativeX86` | `linuxX64` |
 | `windows` | `mingwX64` | `mingwX64` |
-| `apple` | `macosArm64`, `iosSimulatorArm64`, and `iosArm64`, `tvosArm64`, `tvosSimulatorArm64` of `kitecanvas-surface` | `macosArm64`, `iosSimulatorArm64` (the surface module: `macosArm64` only) |
-| `web` | `js`, `wasmJs`, `wasmWasi` | `js`, `wasmJs`, `wasmWasi` |
+| `apple` | `macosArm64`, `iosSimulatorArm64`, and `iosArm64`, `tvosArm64`, `tvosSimulatorArm64` of `kitecanvas-surface`, and `iosArm64` of `kitecanvas-surface-compose` | `macosArm64`, `iosSimulatorArm64` (the surface module: `macosArm64` only) |
+| `web` | `js`, `wasmJs`, `wasmWasi` | `js`, `wasmJs`, `wasmWasi` (`kitecanvas-surface-compose`: none, it has no browser test) |
 | `api` | every platform of every published module | none: it checks the klib API, links the iOS framework, publishes locally, checks the published files and builds the consumer project |
 | `emulator` | the device tests | `android` on an emulator at API 21 and 37 |
 
@@ -149,13 +149,13 @@ The tests of these targets do not run. Each target still compiles.
 | Target | Modules | Why the tests do not run |
 |---|---|---|
 | `iosArm64`, `tvosArm64`, `watchosArm64`, `watchosDeviceArm64` | each module that has the target | They run only on a real device. |
-| `iosSimulatorArm64` | `kitecanvas-pixels`, `-testkit`, `-skia`, `-compose`, `kitecanvas-surface` | They need an iOS simulator. No run yet. |
+| `iosSimulatorArm64` | `kitecanvas-pixels`, `-testkit`, `-skia`, `-compose`, `kitecanvas-surface`, `kitecanvas-surface-compose` | They need an iOS simulator. No run yet. |
 | `iosX64` | `kitecanvas-pixels`, `-testkit`, `-skia`, `kitecanvas-surface` | It runs only on a Mac with an Intel processor. |
 | `tvosSimulatorArm64`, `watchosSimulatorArm64` | each module that has the target, `kitecanvas-surface` included | No run on a tvOS or watchOS simulator. The Apple code is the same as on iOS. |
 | `linuxX64`, `linuxArm64` | `kitecanvas-pixels`, `-testkit`, `-skia` | They need a Linux host. No run yet. |
 | `mingwX64` | `kitecanvas-pixels`, `-testkit` | It needs a Windows host. No run yet. |
 | `androidNativeArm32`, `androidNativeArm64`, `androidNativeX64`, `androidNativeX86` | `kitecanvas-pixels`, `-testkit` | They run only on an Android device or emulator. No run yet. |
-| `android` on a device | `kitecanvas-pixels`, `-compose`, `kitecanvas-surface` | The host tests run. The device tests in `integration-tests/android-device` have no run yet. |
+| `android` on a device | `kitecanvas-pixels`, `-compose`, `kitecanvas-surface`, `kitecanvas-surface-compose` | The host tests run. The device tests in `integration-tests/android-device` have no run yet. |
 
 When a change adds a test run for a target, update this table in the same change.
 

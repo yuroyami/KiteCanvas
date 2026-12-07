@@ -1,8 +1,29 @@
 // Klib ABI Dump
 // Targets: [iosArm64, iosSimulatorArm64, js, macosArm64, wasmJs]
+// Alias: ios => [iosArm64, iosSimulatorArm64]
 // Rendering settings:
 // - Signature version: 2
 // - Show manifest properties: true
 // - Show declarations: true
 
 // Library unique name: <io.github.yuroyami:kitecanvas-surface-compose>
+// Targets: [js, macosArm64, wasmJs]
+final val io.github.yuroyami.kitecanvas.surface.compose/io_github_yuroyami_kitecanvas_surface_compose_PlatformSurface$stableprop // io.github.yuroyami.kitecanvas.surface.compose/io_github_yuroyami_kitecanvas_surface_compose_PlatformSurface$stableprop|#static{}io_github_yuroyami_kitecanvas_surface_compose_PlatformSurface$stableprop[0]
+
+// Targets: [js, macosArm64, wasmJs]
+final fun io.github.yuroyami.kitecanvas.surface.compose/KiteSurface(io.github.yuroyami.kitecanvas.surface/SurfaceClient<io.github.yuroyami.kitecanvas.surface.compose/PlatformSurface>, androidx.compose.ui/Modifier?, io.github.yuroyami.kitecanvas.surface/SurfaceKind?, androidx.compose.runtime/Composer?, kotlin/Int, kotlin/Int) // io.github.yuroyami.kitecanvas.surface.compose/KiteSurface|KiteSurface(io.github.yuroyami.kitecanvas.surface.SurfaceClient<io.github.yuroyami.kitecanvas.surface.compose.PlatformSurface>;androidx.compose.ui.Modifier?;io.github.yuroyami.kitecanvas.surface.SurfaceKind?;androidx.compose.runtime.Composer?;kotlin.Int;kotlin.Int){}[0]
+
+// Targets: [js, macosArm64, wasmJs]
+final fun io.github.yuroyami.kitecanvas.surface.compose/io_github_yuroyami_kitecanvas_surface_compose_PlatformSurface$stableprop_getter(): kotlin/Int // io.github.yuroyami.kitecanvas.surface.compose/io_github_yuroyami_kitecanvas_surface_compose_PlatformSurface$stableprop_getter|io_github_yuroyami_kitecanvas_surface_compose_PlatformSurface$stableprop_getter(){}[0]
+
+// Targets: [ios]
+final fun io.github.yuroyami.kitecanvas.surface.compose/KiteSurface(io.github.yuroyami.kitecanvas.surface/SurfaceClient<platform.QuartzCore/CALayer>, androidx.compose.ui/Modifier?, io.github.yuroyami.kitecanvas.surface/SurfaceKind?, androidx.compose.runtime/Composer?, kotlin/Int, kotlin/Int) // io.github.yuroyami.kitecanvas.surface.compose/KiteSurface|KiteSurface(io.github.yuroyami.kitecanvas.surface.SurfaceClient<platform.QuartzCore.CALayer>;androidx.compose.ui.Modifier?;io.github.yuroyami.kitecanvas.surface.SurfaceKind?;androidx.compose.runtime.Composer?;kotlin.Int;kotlin.Int){}[0]
+
+// Targets: [js, wasmJs]
+final class io.github.yuroyami.kitecanvas.surface.compose/PlatformSurface { // io.github.yuroyami.kitecanvas.surface.compose/PlatformSurface|null[0]
+    final val canvas // io.github.yuroyami.kitecanvas.surface.compose/PlatformSurface.canvas|{}canvas[0]
+        final fun <get-canvas>(): org.w3c.dom/HTMLCanvasElement // io.github.yuroyami.kitecanvas.surface.compose/PlatformSurface.canvas.<get-canvas>|<get-canvas>(){}[0]
+}
+
+// Targets: [macosArm64]
+final class io.github.yuroyami.kitecanvas.surface.compose/PlatformSurface // io.github.yuroyami.kitecanvas.surface.compose/PlatformSurface|null[0]
