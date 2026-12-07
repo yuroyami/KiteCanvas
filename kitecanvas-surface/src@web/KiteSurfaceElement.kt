@@ -27,7 +27,19 @@ public class KiteSurfaceElement(
     private var widthPx = 0
     private var heightPx = 0
     private var ratioQuery: MediaQueryList? = null
-    private val ratioListener: (Event) -> Unit = { watchRatio(); update() }
+    private val ratioListener: (Event) -> Unit = {
+        ratioEvents++
+        watchRatio()
+        update()
+    }
+
+    /** The media query that watches the pixel ratio now. For tests. */
+    internal val currentRatioQuery: MediaQueryList?
+        get() = ratioQuery
+
+    /** How many ratio change events reached this host. For tests. */
+    internal var ratioEvents: Int = 0
+        private set
     private val stopObserver: () -> Unit
 
     /**

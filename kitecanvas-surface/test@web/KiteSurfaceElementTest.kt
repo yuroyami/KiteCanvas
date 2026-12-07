@@ -6,6 +6,7 @@ import kotlinx.browser.document
 import kotlinx.browser.window
 import org.w3c.dom.HTMLCanvasElement
 import org.w3c.dom.HTMLElement
+import org.w3c.dom.events.Event
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -90,6 +91,43 @@ class KiteSurfaceElementTest {
         element.client = client
         element.dispose()
         assertEquals(emptyList(), client.events)
+    }
+}
+
+/** Removing a listener must use the same JS function that adding it used. */
+class ListenerRemovalTest {
+    @Test
+    fun aStoredKotlinListenerCanBeRemoved() {
+        val target = document.createElement("div")
+        var calls = 0
+        val listener: (Event) -> Unit = { calls++ }
+        target.addEventListener("probe", listener)
+        target.dispatchEvent(Event("probe"))
+        target.removeEventListener("probe", listener)
+        target.dispatchEvent(Event("probe"))
+        assertEquals(1, calls)
+    }
+
+    @Test
+    fun aDisposedElementGetsNoRatioEvent() {
+        val parent = (document.createElement("div") as HTMLElement).also {
+            it.style.width = "20px"
+            it.style.height = "10px"
+            document.body!!.appendChild(it)
+        }
+        try {
+            val element = KiteSurfaceElement(parent)
+            val query = element.currentRatioQuery!!
+            query.dispatchEvent(Event("change"))
+            assertEquals(1, element.ratioEvents)
+            val last = element.currentRatioQuery!!
+            element.dispose()
+            last.dispatchEvent(Event("change"))
+            query.dispatchEvent(Event("change"))
+            assertEquals(1, element.ratioEvents)
+        } finally {
+            parent.remove()
+        }
     }
 }
 
