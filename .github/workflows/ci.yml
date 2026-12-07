@@ -182,10 +182,11 @@ jobs:
             done
           done
 
-      # The surface module is not published, so the api job does not compile it. Its UIKit host is shared by iOS
-      # and tvOS. The tests need a simulator, so they are compiled only.
-      - name: Compile the surface module for iOS and tvOS
+      # The surface module is not published, so the api job does not compile it. Its macOS tests run on the
+      # runner. Its UIKit host is shared by iOS and tvOS, and those tests need a simulator, so they are compiled only.
+      - name: Test the surface module on macOS and compile it for iOS and tvOS
         run: |
+          ./kotlin test -p macosArm64 -m kitecanvas-surface
           for task in IosSimulatorArm64TestDebug IosArm64Release TvosSimulatorArm64TestDebug TvosArm64Release; do
             echo "::group::kitecanvas-surface ($task)"
             ./kotlin task ":kitecanvas-surface:compile$task"

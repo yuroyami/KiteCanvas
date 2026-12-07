@@ -137,7 +137,7 @@ cd integration-tests/android-device
 | `jvm` | `jvm`, `android` | `jvm`, `android` (host) |
 | `linux` | `linuxX64`, `linuxArm64`, `androidNativeArm32`, `androidNativeArm64`, `androidNativeX64`, `androidNativeX86` | `linuxX64` |
 | `windows` | `mingwX64` | `mingwX64` |
-| `apple` | `macosArm64`, `iosSimulatorArm64`, and `iosArm64`, `tvosArm64`, `tvosSimulatorArm64` of `kitecanvas-surface` | `macosArm64`, `iosSimulatorArm64` |
+| `apple` | `macosArm64`, `iosSimulatorArm64`, and `iosArm64`, `tvosArm64`, `tvosSimulatorArm64` of `kitecanvas-surface` | `macosArm64`, `iosSimulatorArm64` (the surface module: `macosArm64` only) |
 | `web` | `js`, `wasmJs`, `wasmWasi` | `js`, `wasmJs`, `wasmWasi` |
 | `api` | every platform of every published module | none: it checks the klib API, links the iOS framework, publishes locally, checks the published files and builds the consumer project |
 | `emulator` | the device tests | `android` on an emulator at API 21 and 37 |
