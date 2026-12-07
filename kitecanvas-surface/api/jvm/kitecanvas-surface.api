@@ -1,3 +1,12 @@
+public final class io/github/yuroyami/kitecanvas/surface/KiteSurfaceCanvas : java/awt/Canvas {
+	public fun <init> ()V
+	public fun addNotify ()V
+	public final fun getClient ()Lio/github/yuroyami/kitecanvas/surface/SurfaceClient;
+	public final fun release ()V
+	public fun removeNotify ()V
+	public final fun setClient (Lio/github/yuroyami/kitecanvas/surface/SurfaceClient;)V
+}
+
 public final class io/github/yuroyami/kitecanvas/surface/SurfaceBinding {
 	public fun <init> (Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function1;ZLkotlin/jvm/functions/Function1;)V
 	public synthetic fun <init> (Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function1;ZLkotlin/jvm/functions/Function1;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
