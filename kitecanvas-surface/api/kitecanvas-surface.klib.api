@@ -38,6 +38,19 @@ abstract interface <#A: kotlin/Any?> io.github.yuroyami.kitecanvas.surface/Surfa
     abstract fun onSurfaceResized(#A, kotlin/Int, kotlin/Int) // io.github.yuroyami.kitecanvas.surface/SurfaceClient.onSurfaceResized|onSurfaceResized(1:0;kotlin.Int;kotlin.Int){}[0]
 }
 
+// Targets: [js, wasmJs]
+final class io.github.yuroyami.kitecanvas.surface/KiteSurfaceElement { // io.github.yuroyami.kitecanvas.surface/KiteSurfaceElement|null[0]
+    constructor <init>(org.w3c.dom/HTMLElement) // io.github.yuroyami.kitecanvas.surface/KiteSurfaceElement.<init>|<init>(org.w3c.dom.HTMLElement){}[0]
+
+    final var client // io.github.yuroyami.kitecanvas.surface/KiteSurfaceElement.client|{}client[0]
+        final fun <get-client>(): io.github.yuroyami.kitecanvas.surface/SurfaceClient<org.w3c.dom/HTMLCanvasElement>? // io.github.yuroyami.kitecanvas.surface/KiteSurfaceElement.client.<get-client>|<get-client>(){}[0]
+        final fun <set-client>(io.github.yuroyami.kitecanvas.surface/SurfaceClient<org.w3c.dom/HTMLCanvasElement>?) // io.github.yuroyami.kitecanvas.surface/KiteSurfaceElement.client.<set-client>|<set-client>(io.github.yuroyami.kitecanvas.surface.SurfaceClient<org.w3c.dom.HTMLCanvasElement>?){}[0]
+    final val parent // io.github.yuroyami.kitecanvas.surface/KiteSurfaceElement.parent|{}parent[0]
+        final fun <get-parent>(): org.w3c.dom/HTMLElement // io.github.yuroyami.kitecanvas.surface/KiteSurfaceElement.parent.<get-parent>|<get-parent>(){}[0]
+
+    final fun dispose() // io.github.yuroyami.kitecanvas.surface/KiteSurfaceElement.dispose|dispose(){}[0]
+}
+
 // Targets: [macos]
 final class io.github.yuroyami.kitecanvas.surface/KiteSurfaceNSView : platform.AppKit/NSView { // io.github.yuroyami.kitecanvas.surface/KiteSurfaceNSView|null[0]
     constructor <init>(io.github.yuroyami.kitecanvas.surface/LayerKind = ...) // io.github.yuroyami.kitecanvas.surface/KiteSurfaceNSView.<init>|<init>(kind:io.github.yuroyami.kitecanvas.surface.LayerKind){}[0]

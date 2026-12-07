@@ -31,7 +31,15 @@ settings:
     pom:
       name: KiteCanvas Surface
       description: >-
-        Hosts a native video or GPU surface and reports its life cycle. Depends on kotlin-stdlib only.
+        Hosts a native video or GPU surface and reports its life cycle. Depends on kotlin-stdlib, and on kotlinx-browser in the browser.
+
+# The browser host needs the DOM types. kotlinx-browser gives JS and wasmJs one set of them.
+# On JS it builds on kotlin-dom-api-compat.
+dependencies@web:
+  - $libs.kotlinx.browser: exported
+
+dependencies@js:
+  - $libs.kotlin.dom.api.compat: exported
 
 # The Android host tests run on the host JVM with Robolectric, with no device.
 test-dependencies@android:
