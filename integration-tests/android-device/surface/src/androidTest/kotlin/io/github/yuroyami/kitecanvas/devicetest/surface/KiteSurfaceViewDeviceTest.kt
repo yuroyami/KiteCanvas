@@ -3,6 +3,7 @@
 package io.github.yuroyami.kitecanvas.devicetest.surface
 
 import android.content.pm.ActivityInfo
+import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.os.Handler
@@ -15,6 +16,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.yuroyami.kitecanvas.surface.KiteSurfaceView
 import io.github.yuroyami.kitecanvas.surface.SurfaceClient
 import io.github.yuroyami.kitecanvas.surface.SurfaceKind
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
@@ -37,8 +39,12 @@ class KiteSurfaceViewDeviceTest {
         @Volatile var size = 0 to 0
         @Volatile var firstFrame = CountDownLatch(1)
         private val drawers = HashMap<Surface, Drawer>()
+        private val frameOf = ConcurrentHashMap<Int, CountDownLatch>()
 
-        private inner class Drawer(private val surface: Surface) : Thread() {
+        /** Counts down after the first frame on the surface of ready call number [generation], from 1. */
+        fun frameLatch(generation: Int): CountDownLatch = frameOf.computeIfAbsent(generation) { CountDownLatch(1) }
+
+        private inner class Drawer(private val surface: Surface, private val generation: Int) : Thread() {
             @Volatile var running = true
             override fun run() {
                 while (running) {
@@ -46,14 +52,15 @@ class KiteSurfaceViewDeviceTest {
                     canvas.drawColor(colour)
                     surface.unlockCanvasAndPost(canvas)
                     firstFrame.countDown()
+                    frameLatch(generation).countDown()
                 }
             }
         }
 
         override fun onSurfaceReady(surface: Surface, widthPx: Int, heightPx: Int) {
-            ready.incrementAndGet()
+            val generation = ready.incrementAndGet()
             size = widthPx to heightPx
-            drawers[surface] = Drawer(surface).also { it.start() }
+            drawers[surface] = Drawer(surface, generation).also { it.start() }
         }
 
         override fun onSurfaceResized(surface: Surface, widthPx: Int, heightPx: Int) {
@@ -77,22 +84,43 @@ class KiteSurfaceViewDeviceTest {
         return scenario to { view!! }
     }
 
+    private fun awaitReady(client: DrawingClient, count: Int) {
+        val end = System.nanoTime() + TimeUnit.SECONDS.toNanos(10)
+        while (client.ready.get() < count) {
+            assertTrue(System.nanoTime() < end, "the client got ${client.ready.get()} surfaces, not $count")
+            Thread.sleep(20)
+        }
+    }
+
     private fun rotations(kind: SurfaceKind) {
         val client = DrawingClient(fill)
-        val scenario = ActivityScenario.launch(ComponentActivity::class.java)
-        scenario.onActivity { it.setContentView(KiteSurfaceView(it, kind).also { v -> v.client = client }) }
-        repeat(20) { k ->
-            client.firstFrame = CountDownLatch(1)
-            scenario.onActivity { activity ->
-                activity.requestedOrientation = if (k % 2 == 0) ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE else ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+        SurfaceTestActivity.kind = kind
+        SurfaceTestActivity.client = client
+        val scenario = ActivityScenario.launch(SurfaceTestActivity::class.java)
+        try {
+            awaitReady(client, 1)
+            assertTrue(client.frameLatch(1).await(5, TimeUnit.SECONDS), "no frame on the first surface")
+            repeat(20) { k ->
+                val before = client.ready.get()
+                scenario.onActivity { activity ->
+                    val landscape = activity.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+                    activity.requestedOrientation =
+                        if (landscape) ActivityInfo.SCREEN_ORIENTATION_PORTRAIT else ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+                }
+                // The relaunched activity makes a new view, so a new surface comes. A frame must show on the newest one.
+                awaitReady(client, before + 1)
+                var newest = client.ready.get()
+                while (!client.frameLatch(newest).await(5, TimeUnit.SECONDS)) {
+                    assertTrue(client.ready.get() != newest, "no frame on the new surface after rotation ${k + 1}")
+                    newest = client.ready.get()
+                }
             }
-            // The activity is made again: give the new view the client.
-            scenario.onActivity { it.setContentView(KiteSurfaceView(it, kind).also { v -> v.client = client }) }
-            assertTrue(client.firstFrame.await(5, TimeUnit.SECONDS), "no frame after rotation ${k + 1}")
+        } finally {
+            scenario.close()
+            SurfaceTestActivity.client = null
         }
-        scenario.close()
         assertEquals(client.ready.get(), client.gone.get(), "each ready surface went")
-        assertTrue(client.ready.get() >= 20, "the client got ${client.ready.get()} surfaces")
+        assertTrue(client.ready.get() >= 21, "the client got ${client.ready.get()} surfaces")
     }
 
     @Test

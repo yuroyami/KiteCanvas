@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <!-- The activity of the readback and client swap tests. -->
+        <activity android:name="androidx.activity.ComponentActivity" android:exported="false" />
+        <!-- The activity of the rotation tests. It makes its KiteSurfaceView again after each relaunch. -->
+        <activity android:name="io.github.yuroyami.kitecanvas.devicetest.surface.SurfaceTestActivity" android:exported="false" />
+    </application>
+</manifest>
