@@ -27,6 +27,14 @@ settings:
       description: >-
         Hosts a native video or GPU surface and reports its life cycle. Depends on kotlin-stdlib only.
 
+# The Android host tests run on the host JVM with Robolectric, with no device.
+test-dependencies@android:
+  - $libs.robolectric
+
+# The Robolectric test runner needs JUnit 4.
+settings@android:
+  junit: junit-4
+
 # Pin the klib name to "io.github.yuroyami:kitecanvas-surface", the group and artifact name.
 # Set it per platform: on @native, it also renames the klibs of shared native code,
 # which must keep their own names.

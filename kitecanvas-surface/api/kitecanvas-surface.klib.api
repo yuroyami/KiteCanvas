@@ -6,6 +6,17 @@
 // - Show declarations: true
 
 // Library unique name: <io.github.yuroyami:kitecanvas-surface>
+final enum class io.github.yuroyami.kitecanvas.surface/SurfaceKind : kotlin/Enum<io.github.yuroyami.kitecanvas.surface/SurfaceKind> { // io.github.yuroyami.kitecanvas.surface/SurfaceKind|null[0]
+    enum entry Overlay // io.github.yuroyami.kitecanvas.surface/SurfaceKind.Overlay|null[0]
+    enum entry Texture // io.github.yuroyami.kitecanvas.surface/SurfaceKind.Texture|null[0]
+
+    final val entries // io.github.yuroyami.kitecanvas.surface/SurfaceKind.entries|#static{}entries[0]
+        final fun <get-entries>(): kotlin.enums/EnumEntries<io.github.yuroyami.kitecanvas.surface/SurfaceKind> // io.github.yuroyami.kitecanvas.surface/SurfaceKind.entries.<get-entries>|<get-entries>#static(){}[0]
+
+    final fun valueOf(kotlin/String): io.github.yuroyami.kitecanvas.surface/SurfaceKind // io.github.yuroyami.kitecanvas.surface/SurfaceKind.valueOf|valueOf#static(kotlin.String){}[0]
+    final fun values(): kotlin/Array<io.github.yuroyami.kitecanvas.surface/SurfaceKind> // io.github.yuroyami.kitecanvas.surface/SurfaceKind.values|values#static(){}[0]
+}
+
 abstract interface <#A: kotlin/Any?> io.github.yuroyami.kitecanvas.surface/SurfaceClient { // io.github.yuroyami.kitecanvas.surface/SurfaceClient|null[0]
     abstract fun onSurfaceGone(#A) // io.github.yuroyami.kitecanvas.surface/SurfaceClient.onSurfaceGone|onSurfaceGone(1:0){}[0]
     abstract fun onSurfaceReady(#A, kotlin/Int, kotlin/Int) // io.github.yuroyami.kitecanvas.surface/SurfaceClient.onSurfaceReady|onSurfaceReady(1:0;kotlin.Int;kotlin.Int){}[0]

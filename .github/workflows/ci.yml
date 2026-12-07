@@ -316,10 +316,10 @@ jobs:
           - api: 21
             target: default
             tasks: ':pixels:connectedAndroidTest'
-          # The minSdk of kitecanvas-pixels-compose.
+          # The minSdk of kitecanvas-pixels-compose and of the surface device tests.
           - api: 24
             target: default
-            tasks: ':compose:connectedAndroidTest'
+            tasks: ':compose:connectedAndroidTest :surface:connectedAndroidTest'
           - api: '37.0'
             target: google_apis
             tasks: 'connectedAndroidTest'
@@ -361,7 +361,7 @@ jobs:
           target: ${{ matrix.target }}
           disable-animations: true
           working-directory: integration-tests/android-device
-          # --continue runs the tests of both modules when one of them fails.
+          # --continue runs the tests of every module when one of them fails.
           script: ./gradlew --no-daemon --max-workers=2 --continue ${{ matrix.tasks }}
 
       - uses: actions/upload-artifact@v7

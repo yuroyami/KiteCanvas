@@ -109,7 +109,7 @@ With `-PkitecanvasRepository=<URL>` it reads another repository, for example a s
 
 ### Android device tests
 
-The host tests do not run on a real Android renderer. `integration-tests/android-device` is a small Gradle build with instrumented tests for `kitecanvas-pixels` (module `pixels`, `minSdk` 21) and `kitecanvas-pixels-compose` (module `compose`, `minSdk` 24). The Kotlin Toolchain has no device test task, so this build is Gradle.
+The host tests do not run on a real Android renderer. `integration-tests/android-device` is a small Gradle build with instrumented tests for `kitecanvas-pixels` (module `pixels`, `minSdk` 21), `kitecanvas-pixels-compose` (module `compose`, `minSdk` 24) and `kitecanvas-surface` (module `surface`, `minSdk` 24). The Kotlin Toolchain has no device test task, so this build is Gradle.
 
 The build reads the KiteCanvas modules from the local Maven repository. Publish them first, then start an emulator and run the tests:
 
@@ -120,6 +120,13 @@ cd integration-tests/android-device
 ```
 
 Publish `kitecanvas-pixels-testkit`, `kitecanvas-pixels-skia` and `kitecanvas-pixels-compose` the same way. A publish compiles every platform of the module, so compile each native platform first, one for each call.
+
+The surface modules are not published yet. The module `surface` compiles the sources of `kitecanvas-surface` directly, so it needs no publish:
+
+```sh
+cd integration-tests/android-device
+./gradlew --no-daemon --max-workers=2 :surface:connectedAndroidTest
+```
 
 ### CI jobs
 
@@ -148,7 +155,7 @@ The tests of these targets do not run. Each target still compiles.
 | `linuxX64`, `linuxArm64` | `kitecanvas-pixels`, `-testkit`, `-skia` | They need a Linux host. No run yet. |
 | `mingwX64` | `kitecanvas-pixels`, `-testkit` | It needs a Windows host. No run yet. |
 | `androidNativeArm32`, `androidNativeArm64`, `androidNativeX64`, `androidNativeX86` | `kitecanvas-pixels`, `-testkit` | They run only on an Android device or emulator. No run yet. |
-| `android` on a device | `kitecanvas-pixels`, `-compose` | The host tests run. The device tests in `integration-tests/android-device` have no run yet. |
+| `android` on a device | `kitecanvas-pixels`, `-compose`, `kitecanvas-surface` | The host tests run. The device tests in `integration-tests/android-device` have no run yet. |
 
 When a change adds a test run for a target, update this table in the same change.
 

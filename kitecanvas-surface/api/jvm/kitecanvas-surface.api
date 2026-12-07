@@ -16,3 +16,11 @@ public abstract interface class io/github/yuroyami/kitecanvas/surface/SurfaceCli
 	public abstract fun onSurfaceResized (Ljava/lang/Object;II)V
 }
 
+public final class io/github/yuroyami/kitecanvas/surface/SurfaceKind : java/lang/Enum {
+	public static final field Overlay Lio/github/yuroyami/kitecanvas/surface/SurfaceKind;
+	public static final field Texture Lio/github/yuroyami/kitecanvas/surface/SurfaceKind;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/yuroyami/kitecanvas/surface/SurfaceKind;
+	public static fun values ()[Lio/github/yuroyami/kitecanvas/surface/SurfaceKind;
+}
+

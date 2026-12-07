@@ -1,3 +1,11 @@
+public final class io/github/yuroyami/kitecanvas/surface/KiteSurfaceView : android/widget/FrameLayout {
+	public fun <init> (Landroid/content/Context;Lio/github/yuroyami/kitecanvas/surface/SurfaceKind;)V
+	public synthetic fun <init> (Landroid/content/Context;Lio/github/yuroyami/kitecanvas/surface/SurfaceKind;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getClient ()Lio/github/yuroyami/kitecanvas/surface/SurfaceClient;
+	public final fun getKind ()Lio/github/yuroyami/kitecanvas/surface/SurfaceKind;
+	public final fun setClient (Lio/github/yuroyami/kitecanvas/surface/SurfaceClient;)V
+}
+
 public final class io/github/yuroyami/kitecanvas/surface/SurfaceBinding {
 	public fun <init> (Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function1;ZLkotlin/jvm/functions/Function1;)V
 	public synthetic fun <init> (Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function1;ZLkotlin/jvm/functions/Function1;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
@@ -14,5 +22,13 @@ public abstract interface class io/github/yuroyami/kitecanvas/surface/SurfaceCli
 	public abstract fun onSurfaceGone (Ljava/lang/Object;)V
 	public abstract fun onSurfaceReady (Ljava/lang/Object;II)V
 	public abstract fun onSurfaceResized (Ljava/lang/Object;II)V
+}
+
+public final class io/github/yuroyami/kitecanvas/surface/SurfaceKind : java/lang/Enum {
+	public static final field Overlay Lio/github/yuroyami/kitecanvas/surface/SurfaceKind;
+	public static final field Texture Lio/github/yuroyami/kitecanvas/surface/SurfaceKind;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/yuroyami/kitecanvas/surface/SurfaceKind;
+	public static fun values ()[Lio/github/yuroyami/kitecanvas/surface/SurfaceKind;
 }
 
