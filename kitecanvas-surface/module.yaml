@@ -7,9 +7,15 @@ product:
     - iosArm64
     - iosSimulatorArm64
     - iosX64
+    - tvosArm64
+    - tvosSimulatorArm64
     - macosArm64
     - js
     - wasmJs
+
+# iOS and tvOS share the UIKit host.
+aliases:
+  - uikit: [ iosArm64, iosSimulatorArm64, iosX64, tvosArm64, tvosSimulatorArm64 ]
 
 apply:
   - //library.module-template.yaml
@@ -50,6 +56,14 @@ settings@iosX64:
   kotlin:
     freeCompilerArgs: [ -module-name=io.github.yuroyami:kitecanvas-surface, -Xshort-module-name=kitecanvas-surface ]
 
+settings@tvosArm64:
+  kotlin:
+    freeCompilerArgs: [ -module-name=io.github.yuroyami:kitecanvas-surface, -Xshort-module-name=kitecanvas-surface ]
+
+settings@tvosSimulatorArm64:
+  kotlin:
+    freeCompilerArgs: [ -module-name=io.github.yuroyami:kitecanvas-surface, -Xshort-module-name=kitecanvas-surface ]
+
 settings@macosArm64:
   kotlin:
     freeCompilerArgs: [ -module-name=io.github.yuroyami:kitecanvas-surface, -Xshort-module-name=kitecanvas-surface ]
@@ -76,6 +90,14 @@ test-settings@iosX64:
   kotlin:
     freeCompilerArgs: [ -module-name=kitecanvas-surface_test, -Xshort-module-name=kitecanvas-surface_test ]
 
+test-settings@tvosArm64:
+  kotlin:
+    freeCompilerArgs: [ -module-name=kitecanvas-surface_test, -Xshort-module-name=kitecanvas-surface_test ]
+
+test-settings@tvosSimulatorArm64:
+  kotlin:
+    freeCompilerArgs: [ -module-name=kitecanvas-surface_test, -Xshort-module-name=kitecanvas-surface_test ]
+
 test-settings@macosArm64:
   kotlin:
     freeCompilerArgs: [ -module-name=kitecanvas-surface_test, -Xshort-module-name=kitecanvas-surface_test ]
@@ -95,4 +117,4 @@ plugins:
     android: true
     # `./kotlin check klibAbi` reads the klib of each of these platforms. Compile each one first,
     # one platform for each call: `./kotlin task :kitecanvas-surface:compile<Platform>Release`.
-    klibPlatforms: [ iosArm64, iosSimulatorArm64, iosX64, macosArm64, js, wasmJs ]
+    klibPlatforms: [ iosArm64, iosSimulatorArm64, iosX64, tvosArm64, tvosSimulatorArm64, macosArm64, js, wasmJs ]

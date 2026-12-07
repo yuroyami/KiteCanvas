@@ -137,7 +137,7 @@ cd integration-tests/android-device
 | `jvm` | `jvm`, `android` | `jvm`, `android` (host) |
 | `linux` | `linuxX64`, `linuxArm64`, `androidNativeArm32`, `androidNativeArm64`, `androidNativeX64`, `androidNativeX86` | `linuxX64` |
 | `windows` | `mingwX64` | `mingwX64` |
-| `apple` | `macosArm64`, `iosSimulatorArm64` | `macosArm64`, `iosSimulatorArm64` |
+| `apple` | `macosArm64`, `iosSimulatorArm64`, and `iosArm64`, `tvosArm64`, `tvosSimulatorArm64` of `kitecanvas-surface` | `macosArm64`, `iosSimulatorArm64` |
 | `web` | `js`, `wasmJs`, `wasmWasi` | `js`, `wasmJs`, `wasmWasi` |
 | `api` | every platform of every published module | none: it checks the klib API, links the iOS framework, publishes locally, checks the published files and builds the consumer project |
 | `emulator` | the device tests | `android` on an emulator at API 21 and 37 |
@@ -151,7 +151,7 @@ The tests of these targets do not run. Each target still compiles.
 | `iosArm64`, `tvosArm64`, `watchosArm64`, `watchosDeviceArm64` | each module that has the target | They run only on a real device. |
 | `iosSimulatorArm64` | `kitecanvas-pixels`, `-testkit`, `-skia`, `-compose`, `kitecanvas-surface` | They need an iOS simulator. No run yet. |
 | `iosX64` | `kitecanvas-pixels`, `-testkit`, `-skia`, `kitecanvas-surface` | It runs only on a Mac with an Intel processor. |
-| `tvosSimulatorArm64`, `watchosSimulatorArm64` | each module that has the target | No run on a tvOS or watchOS simulator. The Apple code is the same as on iOS. |
+| `tvosSimulatorArm64`, `watchosSimulatorArm64` | each module that has the target, `kitecanvas-surface` included | No run on a tvOS or watchOS simulator. The Apple code is the same as on iOS. |
 | `linuxX64`, `linuxArm64` | `kitecanvas-pixels`, `-testkit`, `-skia` | They need a Linux host. No run yet. |
 | `mingwX64` | `kitecanvas-pixels`, `-testkit` | It needs a Windows host. No run yet. |
 | `androidNativeArm32`, `androidNativeArm64`, `androidNativeX64`, `androidNativeX86` | `kitecanvas-pixels`, `-testkit` | They run only on an Android device or emulator. No run yet. |

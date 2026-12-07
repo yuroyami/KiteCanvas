@@ -1,7 +1,8 @@
 // Klib ABI Dump
-// Targets: [iosArm64, iosSimulatorArm64, iosX64, js, macosArm64, wasmJs]
-// Alias: apple => [iosArm64, iosSimulatorArm64, iosX64, macosArm64]
+// Targets: [iosArm64, iosSimulatorArm64, iosX64, js, macosArm64, tvosArm64, tvosSimulatorArm64, wasmJs]
+// Alias: apple => [iosArm64, iosSimulatorArm64, iosX64, macosArm64, tvosArm64, tvosSimulatorArm64]
 // Alias: ios => [iosArm64, iosSimulatorArm64, iosX64]
+// Alias: tvos => [tvosArm64, tvosSimulatorArm64]
 // Rendering settings:
 // - Signature version: 2
 // - Show manifest properties: true
@@ -37,7 +38,7 @@ abstract interface <#A: kotlin/Any?> io.github.yuroyami.kitecanvas.surface/Surfa
     abstract fun onSurfaceResized(#A, kotlin/Int, kotlin/Int) // io.github.yuroyami.kitecanvas.surface/SurfaceClient.onSurfaceResized|onSurfaceResized(1:0;kotlin.Int;kotlin.Int){}[0]
 }
 
-// Targets: [ios]
+// Targets: [ios, tvos]
 final class io.github.yuroyami.kitecanvas.surface/KiteSurfaceUIView : platform.UIKit/UIView { // io.github.yuroyami.kitecanvas.surface/KiteSurfaceUIView|null[0]
     constructor <init>(io.github.yuroyami.kitecanvas.surface/LayerKind = ...) // io.github.yuroyami.kitecanvas.surface/KiteSurfaceUIView.<init>|<init>(kind:io.github.yuroyami.kitecanvas.surface.LayerKind){}[0]
 

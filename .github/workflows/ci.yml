@@ -182,6 +182,16 @@ jobs:
             done
           done
 
+      # The surface module is not published, so the api job does not compile it. Its UIKit host is shared by iOS
+      # and tvOS. The tests need a simulator, so they are compiled only.
+      - name: Compile the surface module for iOS and tvOS
+        run: |
+          for task in IosSimulatorArm64TestDebug IosArm64Release TvosSimulatorArm64TestDebug TvosArm64Release; do
+            echo "::group::kitecanvas-surface ($task)"
+            ./kotlin task ":kitecanvas-surface:compile$task"
+            echo "::endgroup::"
+          done
+
   web:
     name: JS, wasmJs and wasmWasi tests
     runs-on: ubuntu-26.04
