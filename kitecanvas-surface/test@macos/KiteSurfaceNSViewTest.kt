@@ -26,7 +26,9 @@ import platform.QuartzCore.CAMetalLayer
 import kotlin.math.roundToInt
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
+import kotlin.test.assertTrue
 
 /** The AppKit host in an offscreen window. */
 @OptIn(ExperimentalForeignApi::class)
@@ -123,5 +125,15 @@ class KiteSurfaceNSViewTest {
             CGColorSpaceRelease(space)
         }
         window.close()
+    }
+
+    @Test
+    fun aClosedWindowDropsTheCloseObserver() {
+        val window = offscreenWindow()
+        val view = KiteSurfaceNSView()
+        window.contentView = view
+        assertTrue(view.watchesWindowClose)
+        window.close()
+        assertFalse(view.watchesWindowClose)
     }
 }

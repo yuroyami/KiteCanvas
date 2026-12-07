@@ -18,6 +18,8 @@ import platform.QuartzCore.CALayer
 import platform.QuartzCore.CAMetalLayer
 import platform.QuartzCore.CATransaction
 import kotlin.math.roundToInt
+import kotlin.experimental.ExperimentalNativeApi
+import kotlin.native.ref.WeakReference
 
 /**
  * An AppKit view that hosts one Core Animation layer and reports its life cycle to a [client].
@@ -28,10 +30,11 @@ import kotlin.math.roundToInt
  * Sizes are in pixels: the bounds times the backing scale of the window. A move to a screen
  * with another scale reports a resized surface.
  * The view calls [SurfaceClient.onSurfaceGone] when it leaves its window, and when its window
- * closes.
+ * closes. After its window closes, the view reports a ready surface again only when it moves to a
+ * window. A closed window that shows again does not give the surface back.
  * Use the view on the main thread only.
  */
-@OptIn(ExperimentalForeignApi::class)
+@OptIn(ExperimentalForeignApi::class, ExperimentalNativeApi::class)
 public class KiteSurfaceNSView(
     /** The kind of layer that this view gives to its client. */
     public val kind: LayerKind = LayerKind.Metal,
@@ -82,10 +85,11 @@ public class KiteSurfaceNSView(
         super.viewWillMoveToWindow(newWindow)
         closeObserver?.let { NSNotificationCenter.defaultCenter.removeObserver(it) }
         windowClosed = false
+        // The block holds the view weakly, so a registered observer cannot keep the view alive.
+        val self = WeakReference(this)
         closeObserver = newWindow?.let {
             NSNotificationCenter.defaultCenter.addObserverForName(NSWindowWillCloseNotification, it, null) { _ ->
-                windowClosed = true
-                gone()
+                self.get()?.windowWillClose()
             }
         }
     }
@@ -123,6 +127,18 @@ public class KiteSurfaceNSView(
             client?.onSurfaceResized(surfaceLayer, w, h)
         }
     }
+
+    // The window is about to close: drop the surface and the observer, which would keep the view alive.
+    private fun windowWillClose() {
+        windowClosed = true
+        gone()
+        closeObserver?.let { NSNotificationCenter.defaultCenter.removeObserver(it) }
+        closeObserver = null
+    }
+
+    /** True while the view watches its window for a close. For tests. */
+    internal val watchesWindowClose: Boolean
+        get() = closeObserver != null
 
     private fun gone() {
         if (!ready) return
