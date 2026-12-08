@@ -1,3 +1,28 @@
+public final class io/github/yuroyami/kitecanvas/surface/GlApi : java/lang/Enum {
+	public static final field OpenGl Lio/github/yuroyami/kitecanvas/surface/GlApi;
+	public static final field OpenGlEs Lio/github/yuroyami/kitecanvas/surface/GlApi;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/yuroyami/kitecanvas/surface/GlApi;
+	public static fun values ()[Lio/github/yuroyami/kitecanvas/surface/GlApi;
+}
+
+public abstract interface class io/github/yuroyami/kitecanvas/surface/GlSurface {
+	public abstract fun getApi ()Lio/github/yuroyami/kitecanvas/surface/GlApi;
+	public abstract fun getFramebuffer ()I
+	public abstract fun getHeightPx ()I
+	public abstract fun getMajorVersion ()I
+	public abstract fun getMinorVersion ()I
+	public abstract fun getWidthPx ()I
+	public abstract fun requestFrame ()V
+}
+
+public abstract interface class io/github/yuroyami/kitecanvas/surface/GlSurfaceClient {
+	public abstract fun onContextLost ()V
+	public abstract fun onContextReady (Lio/github/yuroyami/kitecanvas/surface/GlSurface;)V
+	public abstract fun onDrawFrame (Lio/github/yuroyami/kitecanvas/surface/GlSurface;)Z
+	public abstract fun onSurfaceResized (Lio/github/yuroyami/kitecanvas/surface/GlSurface;)V
+}
+
 public final class io/github/yuroyami/kitecanvas/surface/KiteSurfaceCanvas : java/awt/Canvas {
 	public fun <init> ()V
 	public fun addNotify ()V

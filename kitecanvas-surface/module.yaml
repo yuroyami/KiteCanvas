@@ -16,6 +16,8 @@ product:
 # iOS and tvOS share the UIKit host.
 aliases:
   - uikit: [ iosArm64, iosSimulatorArm64, iosX64, tvosArm64, tvosSimulatorArm64 ]
+  # The JVM and Android share the Java render thread of the GL hosts.
+  - jvmAndAndroid: [ jvm, android ]
 
 apply:
   - //library.module-template.yaml
