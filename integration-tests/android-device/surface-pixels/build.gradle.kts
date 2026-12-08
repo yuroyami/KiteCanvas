@@ -23,6 +23,7 @@ android {
     sourceSets.getByName("main").kotlin.srcDirs(
         "../../../kitecanvas-surface/src",
         "../../../kitecanvas-surface/src@android",
+        "../../../kitecanvas-surface/src@jvmAndAndroid",
         "../../../kitecanvas-surface-pixels/src",
         "../../../kitecanvas-surface-pixels/src@android",
     )

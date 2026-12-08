@@ -25,7 +25,7 @@ kotlin {
             }
         }
         androidMain {
-            kotlin.srcDirs("../../../kitecanvas-surface/src@android", "../../../kitecanvas-surface-compose/src@android")
+            kotlin.srcDirs("../../../kitecanvas-surface/src@android", "../../../kitecanvas-surface/src@jvmAndAndroid", "../../../kitecanvas-surface-compose/src@android")
         }
         getByName("androidDeviceTest").dependencies {
             implementation(libs.androidx.activity.compose)

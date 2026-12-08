@@ -1,3 +1,20 @@
+public final class io/github/yuroyami/kitecanvas/surface/EglGlClient : io/github/yuroyami/kitecanvas/surface/SurfaceClient {
+	public fun <init> (Lio/github/yuroyami/kitecanvas/surface/GlSurfaceClient;)V
+	public fun onSurfaceGone (Landroid/view/Surface;)V
+	public synthetic fun onSurfaceGone (Ljava/lang/Object;)V
+	public fun onSurfaceReady (Landroid/view/Surface;II)V
+	public synthetic fun onSurfaceReady (Ljava/lang/Object;II)V
+	public fun onSurfaceResized (Landroid/view/Surface;II)V
+	public synthetic fun onSurfaceResized (Ljava/lang/Object;II)V
+}
+
+public final class io/github/yuroyami/kitecanvas/surface/EglOffscreenGl : java/lang/AutoCloseable {
+	public fun <init> (Lio/github/yuroyami/kitecanvas/surface/GlSurfaceClient;II)V
+	public fun close ()V
+	public final fun getSurface ()Lio/github/yuroyami/kitecanvas/surface/GlSurface;
+	public final fun resize (II)V
+}
+
 public final class io/github/yuroyami/kitecanvas/surface/GlApi : java/lang/Enum {
 	public static final field OpenGl Lio/github/yuroyami/kitecanvas/surface/GlApi;
 	public static final field OpenGlEs Lio/github/yuroyami/kitecanvas/surface/GlApi;

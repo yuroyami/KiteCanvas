@@ -12,7 +12,7 @@ public enum class GlApi {
 }
 
 /**
- * A surface with an OpenGL context, from a GL host such as `KiteGlSurfaceView` on Android.
+ * A surface with an OpenGL context, from a GL host such as `EglGlClient` on Android.
  *
  * Read the properties on the render thread of the host, in a call of [GlSurfaceClient].
  */
