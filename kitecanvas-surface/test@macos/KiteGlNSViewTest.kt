@@ -107,6 +107,14 @@ class KiteGlNSViewTest {
         }
     }
 
+    /** A virtual machine, such as a macOS CI runner, can have no OpenGL. kotlin.test has no skip, so the test returns. */
+    private fun hasNoGl(client: HalfClient, window: NSWindow): Boolean {
+        if (client.events.any { it.startsWith("ready") }) return false
+        println("skipped: no OpenGL context on this machine")
+        window.close()
+        return true
+    }
+
     @Test
     fun aClientClearShowsInTheLayerWithTheGlOriginAtTheBottom() {
         val window = offscreenWindow()
@@ -116,6 +124,7 @@ class KiteGlNSViewTest {
         window.contentView = view
         val scale = window.backingScaleFactor
         runUntil { view.frameLayerForTest.contents != null }
+        if (hasNoGl(client, window)) return
 
         val contents = view.frameLayerForTest.contents
         assertTrue(contents != null, "a frame shows in the layer")
@@ -140,6 +149,7 @@ class KiteGlNSViewTest {
         window.contentView = view
         val scale = window.backingScaleFactor
         runUntil { client.draws.value >= 1 }
+        if (hasNoGl(client, window)) return
 
         window.setContentSize(CGSizeMake(180.0, 90.0))
         runUntil { client.draws.value >= 2 }
