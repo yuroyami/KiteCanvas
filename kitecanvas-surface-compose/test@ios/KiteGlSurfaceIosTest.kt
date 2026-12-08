@@ -53,7 +53,8 @@ class KiteGlSurfaceIosTest {
         val client = Recording()
         var shown by mutableStateOf(true)
         val window = UIWindow(frame = CGRectMake(0.0, 0.0, 320.0, 480.0))
-        window.rootViewController = ComposeUIViewController {
+        // A test binary has no Info.plist, so Compose must skip its check of the frame rate entry.
+        window.rootViewController = ComposeUIViewController(configure = { enforceStrictPlistSanityCheck = false }) {
             if (shown) KiteGlSurface(client, Modifier.size(120.dp, 80.dp))
         }
         window.makeKeyAndVisible()
