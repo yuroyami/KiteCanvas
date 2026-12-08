@@ -7,6 +7,8 @@
 // - Show declarations: true
 
 // Library unique name: <io.github.yuroyami:kitecanvas-surface-compose>
+final fun io.github.yuroyami.kitecanvas.surface.compose/KiteGlSurface(io.github.yuroyami.kitecanvas.surface/GlSurfaceClient, androidx.compose.ui/Modifier?, androidx.compose.runtime/Composer?, kotlin/Int, kotlin/Int) // io.github.yuroyami.kitecanvas.surface.compose/KiteGlSurface|KiteGlSurface(io.github.yuroyami.kitecanvas.surface.GlSurfaceClient;androidx.compose.ui.Modifier?;androidx.compose.runtime.Composer?;kotlin.Int;kotlin.Int){}[0]
+
 // Targets: [js, macosArm64, wasmJs]
 final val io.github.yuroyami.kitecanvas.surface.compose/io_github_yuroyami_kitecanvas_surface_compose_PlatformSurface$stableprop // io.github.yuroyami.kitecanvas.surface.compose/io_github_yuroyami_kitecanvas_surface_compose_PlatformSurface$stableprop|#static{}io_github_yuroyami_kitecanvas_surface_compose_PlatformSurface$stableprop[0]
 

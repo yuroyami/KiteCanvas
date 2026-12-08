@@ -29,6 +29,13 @@ test-dependencies@jvm:
   - $libs.skiko.awt.runtime.linux.arm64
   - $libs.skiko.awt.runtime.windows.x64
   - $libs.skiko.awt.runtime.windows.arm64
+  # The OpenGL test loads the JNI library of the test machine.
+  - ../kitecanvas-surface-natives-macos-arm64
+  - ../kitecanvas-surface-natives-macos-x64
+  - ../kitecanvas-surface-natives-linux-x64
+  - ../kitecanvas-surface-natives-linux-arm64
+  - ../kitecanvas-surface-natives-windows-x64
+  - ../kitecanvas-surface-natives-windows-arm64
 
 # Compose Multiplatform 1.13.0 needs minSdk 24.
 settings@android:

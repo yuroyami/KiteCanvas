@@ -1,3 +1,7 @@
+public final class io/github/yuroyami/kitecanvas/surface/compose/KiteGlSurface_androidKt {
+	public static final fun KiteGlSurface (Lio/github/yuroyami/kitecanvas/surface/GlSurfaceClient;Landroidx/compose/ui/Modifier;Landroidx/compose/runtime/Composer;II)V
+}
+
 public final class io/github/yuroyami/kitecanvas/surface/compose/KiteSurface_androidKt {
 	public static final fun KiteSurface (Lio/github/yuroyami/kitecanvas/surface/SurfaceClient;Landroidx/compose/ui/Modifier;Lio/github/yuroyami/kitecanvas/surface/SurfaceKind;Landroidx/compose/runtime/Composer;II)V
 }

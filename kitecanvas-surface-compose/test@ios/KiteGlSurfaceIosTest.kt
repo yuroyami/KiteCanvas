@@ -1,0 +1,70 @@
+/* Copyright 2026 yuroyami. Apache License, Version 2.0 (see LICENSE). */
+
+@file:OptIn(ExperimentalAtomicApi::class)
+
+package io.github.yuroyami.kitecanvas.surface.compose
+
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.ComposeUIViewController
+import io.github.yuroyami.kitecanvas.surface.GlSurface
+import io.github.yuroyami.kitecanvas.surface.GlSurfaceClient
+import kotlinx.cinterop.ExperimentalForeignApi
+import platform.CoreGraphics.CGRectMake
+import platform.Foundation.NSDate
+import platform.Foundation.NSRunLoop
+import platform.Foundation.dateWithTimeIntervalSinceNow
+import platform.Foundation.runUntilDate
+import platform.UIKit.UIWindow
+import kotlin.concurrent.atomics.AtomicInt
+import kotlin.concurrent.atomics.ExperimentalAtomicApi
+import kotlin.concurrent.atomics.plusAssign
+import kotlin.test.Test
+import kotlin.test.assertEquals
+
+/** KiteGlSurface in a UIKit window. These tests need an iOS simulator. */
+@OptIn(ExperimentalForeignApi::class)
+class KiteGlSurfaceIosTest {
+
+    // The render thread calls the client, so the counts are atomic.
+    private class Recording : GlSurfaceClient {
+        val ready = AtomicInt(0)
+        val lost = AtomicInt(0)
+        override fun onContextReady(surface: GlSurface) {
+            ready += 1
+        }
+        override fun onSurfaceResized(surface: GlSurface) = Unit
+        override fun onDrawFrame(surface: GlSurface): Boolean = false
+        override fun onContextLost() {
+            lost += 1
+        }
+    }
+
+    private fun settle() {
+        NSRunLoop.mainRunLoop.runUntilDate(NSDate.dateWithTimeIntervalSinceNow(0.5))
+    }
+
+    @Test
+    fun addingAndRemovingGiveOneReadyAndOneLost() {
+        val client = Recording()
+        var shown by mutableStateOf(true)
+        val window = UIWindow(frame = CGRectMake(0.0, 0.0, 320.0, 480.0))
+        window.rootViewController = ComposeUIViewController {
+            if (shown) KiteGlSurface(client, Modifier.size(120.dp, 80.dp))
+        }
+        window.makeKeyAndVisible()
+        settle()
+        assertEquals(1, client.ready.load())
+        assertEquals(0, client.lost.load())
+
+        shown = false
+        settle()
+        assertEquals(1, client.ready.load())
+        assertEquals(1, client.lost.load())
+        window.hidden = true
+    }
+}

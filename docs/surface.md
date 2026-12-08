@@ -184,6 +184,23 @@ KiteSurface(renderer, Modifier.fillMaxSize()) {
 - The overlay runs in a composition of its own. It does not see the composition locals of the caller, for example
   the theme, so provide them again inside the overlay.
 
+### OpenGL clients in Compose
+
+`KiteGlSurface(client, modifier)` hosts a `GlSurfaceClient` in Compose. It shows the GL host of the platform from
+the table of OpenGL clients.
+
+```kotlin
+@Composable
+fun Scene(renderer: GlSurfaceClient) {
+    KiteGlSurface(renderer, Modifier.fillMaxSize())
+}
+```
+
+- When `KiteGlSurface` leaves the composition, the client gets `onContextLost` before the view goes.
+- The limits of `KiteSurface` apply. On the JVM it has the same `overlay` overload.
+- Native macOS and the browser have no GL host. `KiteGlSurface` keeps its layout size, draws nothing and prints the
+  reason once.
+
 ## Pixel frames
 
 `PixelSurfaceClient` in `kitecanvas-surface-pixels` is a client that shows pixel frames. Use it for code that renders
