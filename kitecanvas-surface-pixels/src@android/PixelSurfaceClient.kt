@@ -69,7 +69,12 @@ public class PixelSurfaceClient @JvmOverloads constructor(
             canvas.drawColor(Color.BLACK)
             canvas.drawBitmap(frame, null, target, paint)
         } finally {
-            surface.unlockCanvasAndPost(canvas)
+            // The platform can also release the surface between the lock and the post.
+            try {
+                surface.unlockCanvasAndPost(canvas)
+            } catch (_: IllegalArgumentException) {
+            } catch (_: IllegalStateException) {
+            }
         }
     }
 }

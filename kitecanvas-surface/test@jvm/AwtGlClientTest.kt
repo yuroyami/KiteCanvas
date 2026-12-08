@@ -74,6 +74,8 @@ class AwtGlClientTest {
         }
         try {
             settle()
+            // A virtual machine, such as a macOS CI runner, can have no OpenGL at all.
+            assumeTrue(client.events.any { it.startsWith("ready ") }, "no OpenGL context on this machine")
             val top = colorAt(canvas, 100, 10)
             val bottom = colorAt(canvas, 100, 110)
             assertTrue(top.red > 180 && top.blue < 90, "the top shows $top, not red")

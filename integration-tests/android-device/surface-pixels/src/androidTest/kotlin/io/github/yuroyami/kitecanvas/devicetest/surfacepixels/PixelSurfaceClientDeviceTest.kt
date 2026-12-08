@@ -85,11 +85,16 @@ class PixelSurfaceClientDeviceTest {
             Thread.sleep(300)
             val (w, h) = spy.size
             val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
-            val done = CountDownLatch(1)
-            var result = -1
             val handler = HandlerThread("readback").also { it.start() }
-            PixelCopy.request(spy.surface!!, bitmap, { result = it; done.countDown() }, Handler(handler.looper))
-            assertTrue(done.await(5, TimeUnit.SECONDS))
+            // An overlay can have no frame on screen yet on a slow emulator: ERROR_SOURCE_NO_DATA. Try again.
+            var result = -1
+            val end = SystemClock.uptimeMillis() + 5_000
+            do {
+                if (result != -1) Thread.sleep(100)
+                val done = CountDownLatch(1)
+                PixelCopy.request(spy.surface!!, bitmap, { result = it; done.countDown() }, Handler(handler.looper))
+                assertTrue(done.await(5, TimeUnit.SECONDS))
+            } while (result == PixelCopy.ERROR_SOURCE_NO_DATA && SystemClock.uptimeMillis() < end)
             handler.quitSafely()
             assertEquals(PixelCopy.SUCCESS, result)
             val place = placeFrame(FramePattern.WIDTH, FramePattern.HEIGHT, w.toDouble(), h.toDouble(), FrameScale.Fit)

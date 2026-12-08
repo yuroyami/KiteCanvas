@@ -56,7 +56,11 @@ public class AwtGlClient(private val client: GlSurfaceClient) : SurfaceClient<Ca
         val started = GlRenderLoop(client, JavaRenderThread("KiteCanvas GL"), backend).also { it.start(widthPx, heightPx) }
         loop = started
         // On X11 the first frame can come before the window shows, and an expose clears the window.
-        (surface as? KiteSurfaceCanvas)?.onPaint = { started.requestFrame() }
+        // The context has its own X connection, so AWT sends its clear first, then the frame draws.
+        (surface as? KiteSurfaceCanvas)?.onPaint = {
+            java.awt.Toolkit.getDefaultToolkit().sync()
+            started.requestFrame()
+        }
     }
 
     override fun onSurfaceResized(surface: Canvas, widthPx: Int, heightPx: Int) {
@@ -78,8 +82,9 @@ public class AwtGlClient(private val client: GlSurfaceClient) : SurfaceClient<Ca
     public companion object {
         /**
          * `true` when this JVM can give a GL context to a canvas: on Linux with X11 and on macOS,
-         * with the JNI library of KiteCanvas on the class path. On Linux, the context can still
-         * fail later when libGL has no GLX config for the window of the canvas.
+         * with the JNI library of KiteCanvas on the class path. The context can still fail later:
+         * on Linux when libGL has no GLX config for the window of the canvas, and on a macOS
+         * virtual machine with no OpenGL. The render thread then prints the error and draws nothing.
          */
         @JvmStatic
         public fun isSupported(): Boolean {
