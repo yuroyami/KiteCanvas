@@ -120,6 +120,9 @@ class KiteSurfaceViewDeviceTest {
             scenario.close()
             SurfaceTestActivity.client = null
         }
+        // The window can detach a TextureView after close returns, so the last gone call can come a little later.
+        val end = System.nanoTime() + TimeUnit.SECONDS.toNanos(5)
+        while (client.gone.get() < client.ready.get() && System.nanoTime() < end) Thread.sleep(20)
         assertEquals(client.ready.get(), client.gone.get(), "each ready surface went")
         assertTrue(client.ready.get() >= 21, "the client got ${client.ready.get()} surfaces")
     }

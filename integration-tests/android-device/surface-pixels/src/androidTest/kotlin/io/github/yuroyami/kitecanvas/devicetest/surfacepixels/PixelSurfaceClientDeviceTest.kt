@@ -147,6 +147,9 @@ class PixelSurfaceClientDeviceTest {
             client.close()
         }
         failure?.let { throw it }
+        // The window can detach a TextureView after close returns, so the last gone call can come a little later.
+        val end = SystemClock.uptimeMillis() + 5_000
+        while (spy.gone.get() < spy.ready.get() && SystemClock.uptimeMillis() < end) Thread.sleep(20)
         assertEquals(spy.ready.get(), spy.gone.get(), "each ready surface went")
     }
 
