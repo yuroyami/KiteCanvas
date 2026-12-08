@@ -70,15 +70,17 @@ jobs:
       - name: Test on the JVM
         run: ./kotlin test -p jvm
 
-      # The overlay tests of KiteSurface skip without a display. A compositor makes windows transparent.
-      - name: Test the surface overlay on a virtual display
+      # The window tests of the surface skip without a display. A compositor makes windows transparent,
+      # and Mesa gives the GLX context of AwtGlClient in software.
+      - name: Test the surface hosts on a virtual display
         run: |
           sudo apt-get update -q
-          sudo apt-get install -y -q xvfb xcompmgr
+          sudo apt-get install -y -q xvfb xcompmgr libgl1 libglx-mesa0 libgl1-mesa-dri
           Xvfb :99 -screen 0 1280x1024x24 &
           sleep 2
           DISPLAY=:99 xcompmgr &
           sleep 1
+          DISPLAY=:99 ./kotlin test -p jvm -m kitecanvas-surface
           DISPLAY=:99 ./kotlin test -p jvm -m kitecanvas-surface-compose
 
       # Robolectric runs the Android tests on the host JVM, with its native graphics.

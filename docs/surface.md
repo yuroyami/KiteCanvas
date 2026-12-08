@@ -104,6 +104,40 @@ override fun onSurfaceReady(surface: Canvas, widthPx: Int, heightPx: Int) {
 - An app that never calls `nativeWindowHandle` loads no native code.
 - A headless JVM and the Wayland toolkit of the JDK have no window handle.
 
+## OpenGL clients
+
+A client that draws with OpenGL implements `GlSurfaceClient`. A GL host owns the context and a render thread, and it
+makes every call on that thread with the context current.
+
+```kotlin
+class Clear : GlSurfaceClient {
+    override fun onContextReady(surface: GlSurface) = surface.requestFrame()
+    override fun onSurfaceResized(surface: GlSurface) = surface.requestFrame()
+    override fun onDrawFrame(surface: GlSurface): Boolean {
+        glBindFramebuffer(GL_FRAMEBUFFER, surface.framebuffer)
+        glViewport(0, 0, surface.widthPx, surface.heightPx)
+        glClear(GL_COLOR_BUFFER_BIT)
+        return true
+    }
+    override fun onContextLost() = Unit
+}
+```
+
+- The host calls `onDrawFrame` only after `requestFrame`. Requests before a draw give one draw. A request during a
+  draw gives one more draw.
+- Bind `surface.framebuffer` before each frame. It is not always 0. Its origin is its lower left corner on every host.
+- Free every GL object in `onContextLost`. The context is still current there.
+
+| Platform | Host | Context | GL functions for native code |
+|---|---|---|---|
+| macOS (AppKit) | `KiteGlNSView` | OpenGL 4.1 core, or 3.2 core | `dlsym` in `OpenGL.framework` |
+| JVM on Linux | `AwtGlClient` on a `KiteSurfaceCanvas` | GLX on the X11 window | `glXGetProcAddressARB` in `libGL.so.1` |
+| JVM on macOS | `AwtGlClient` on a `KiteSurfaceCanvas` | OpenGL 4.1 core, or 3.2 core | `dlsym` in `OpenGL.framework` |
+
+- On macOS the context has no window. The client draws into an IOSurface, and the host shows each frame in a layer.
+- The JVM host needs `kitecanvas-surface-natives-<platform>`. It has no context on Windows, on Wayland and on a
+  headless JVM. Call `AwtGlClient.isSupported()` first, and use pixel frames where it returns `false`.
+
 ## Compose
 
 `KiteSurface(client, modifier, kind)` in `kitecanvas-surface-compose` shows the host of the platform in Compose.

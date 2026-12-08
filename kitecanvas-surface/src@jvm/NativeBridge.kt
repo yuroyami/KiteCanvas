@@ -81,6 +81,8 @@ internal object NativeBridge {
         NO_SURFACE_INFO -> "the drawing surface gave no platform information"
         NOT_LOADED -> "the AWT native interface is not loaded"
         NO_OBJC -> "the Objective-C runtime is not there"
+        NO_GL -> "this system has no OpenGL context for an AWT canvas. Linux needs libGL with GLX, and Windows has none"
+        GL_FAILED -> "the OpenGL context could not be created or made current"
         else -> "code $code"
     }
 
@@ -93,6 +95,8 @@ internal object NativeBridge {
     const val NO_SURFACE_INFO = -6
     const val NOT_LOADED = -7
     const val NO_OBJC = -8
+    const val NO_GL = -9
+    const val GL_FAILED = -10
 
     @JvmStatic external fun loadJawt(path: String): Int
 
@@ -107,4 +111,29 @@ internal object NativeBridge {
 
     /** Fills [component] with [rgb] through its native window. For tests and samples. */
     @JvmStatic external fun fillForTest(component: Component, rgb: Int): Int
+
+    /** Creates a GL context: on Linux for the X11 [handle] of AWT's [display], on macOS for the frame layer [handle]. */
+    @JvmStatic external fun glCreate(handle: Long, display: Long, width: Int, height: Int): Long
+
+    /** 0: the framebuffer, 1: the major version, 2: the minor version. */
+    @JvmStatic external fun glInfo(gl: Long, what: Int): Int
+
+    @JvmStatic external fun glMakeCurrent(gl: Long): Int
+
+    @JvmStatic external fun glResize(gl: Long, width: Int, height: Int): Int
+
+    @JvmStatic external fun glPresent(gl: Long): Int
+
+    @JvmStatic external fun glDestroy(gl: Long)
+
+    /** A layer for AWT on macOS that holds a flipped frame layer. Returns its address, or a code below zero. */
+    @JvmStatic external fun layerCreate(): Long
+
+    /** The frame layer in a container of [layerCreate]. */
+    @JvmStatic external fun layerFrame(container: Long): Long
+
+    @JvmStatic external fun layerRelease(container: Long)
+
+    /** Clears a rectangle in GL coordinates in the context that is current on this thread. For tests and samples. */
+    @JvmStatic external fun glClearForTest(x: Int, y: Int, width: Int, height: Int, rgb: Int): Int
 }

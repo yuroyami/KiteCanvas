@@ -1,3 +1,19 @@
+public final class io/github/yuroyami/kitecanvas/surface/AwtGlClient : io/github/yuroyami/kitecanvas/surface/SurfaceClient {
+	public static final field Companion Lio/github/yuroyami/kitecanvas/surface/AwtGlClient$Companion;
+	public fun <init> (Lio/github/yuroyami/kitecanvas/surface/GlSurfaceClient;)V
+	public static final fun isSupported ()Z
+	public fun onSurfaceGone (Ljava/awt/Canvas;)V
+	public synthetic fun onSurfaceGone (Ljava/lang/Object;)V
+	public fun onSurfaceReady (Ljava/awt/Canvas;II)V
+	public synthetic fun onSurfaceReady (Ljava/lang/Object;II)V
+	public fun onSurfaceResized (Ljava/awt/Canvas;II)V
+	public synthetic fun onSurfaceResized (Ljava/lang/Object;II)V
+}
+
+public final class io/github/yuroyami/kitecanvas/surface/AwtGlClient$Companion {
+	public final fun isSupported ()Z
+}
+
 public final class io/github/yuroyami/kitecanvas/surface/GlApi : java/lang/Enum {
 	public static final field OpenGl Lio/github/yuroyami/kitecanvas/surface/GlApi;
 	public static final field OpenGlEs Lio/github/yuroyami/kitecanvas/surface/GlApi;
