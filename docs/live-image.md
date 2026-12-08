@@ -70,7 +70,7 @@ Before the first write it is black. Use it for video, which has no transparency.
 ## The experimental marker
 
 `@ExperimentalKiteCanvasApi` marks an API that can change in any release, with no notice in the API difference.
-In 0.1.0 it marks `LiveImage` and the two [browser hand-offs](handoffs/browser.md).
+In 0.2.0 it marks `LiveImage` and the two [browser hand-offs](handoffs/browser.md).
 
 The marker is an opt-in at the error level, so code that uses a marked API does not compile without an opt-in.
 Opt in on the call site:

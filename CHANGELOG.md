@@ -1,5 +1,39 @@
 # Changelog
 
+## 0.2.0 - unreleased
+
+It publishes the surface layer: three modules that host a native video or GPU surface in a platform view or in
+Compose, plus one JNI library for each desktop platform.
+
+### Surface layer
+
+- `kitecanvas-surface`: `SurfaceClient`, the contract of the drawing code, and `SurfaceBinding`. One host for each
+  platform tells the client when its surface comes, changes size and goes:
+  - Android: `KiteSurfaceView`.
+  - iOS and tvOS: `KiteSurfaceUIView`.
+  - macOS: `KiteSurfaceNSView`.
+  - JVM: `KiteSurfaceCanvas`, with `nativeWindowHandle()` for a renderer that draws into a window by itself.
+  - Browser: `KiteSurfaceElement`.
+- OpenGL clients: `GlSurfaceClient` with a shared render loop. The hosts are `EglGlClient` and `EglOffscreenGl` on
+  Android, `KiteGlUIView` on iOS and tvOS, `KiteGlNSView` on macOS and `AwtGlClient` on the JVM. `KiteGlUIView` stops
+  all GL calls while the app is in the background.
+- `kitecanvas-surface-compose`: the `KiteSurface` and `KiteGlSurface` composables. On the JVM, `KiteSurface` takes an
+  `overlay` for Compose controls over the surface. On Android, `GpuImage` shows GPU frames in Compose with no copy to
+  the CPU (API 31 and later).
+- `kitecanvas-surface-pixels`: `PixelSurfaceClient`, a client that shows pixel frames, for example from a software
+  video decoder.
+- `kitecanvas-surface-natives-<platform>`: the JNI library that gives the native window handle on the JVM, for
+  `linux-x64`, `linux-arm64`, `macos-x64`, `macos-arm64`, `windows-x64` and `windows-arm64`.
+
+### Pixel layer
+
+- `kitecanvas-pixels` and `kitecanvas-pixels-testkit` build for the four Android native targets.
+- `LiveImage.write(fill)` hands the next frame buffer to the producer, so a frame needs no extra copy. Experimental.
+- `LiveImage.close()` frees the platform bitmap. A writer that waits for the frame lock now blocks instead of spinning.
+- Faster conversions: an opaque byte buffer goes to an Android `Bitmap` in one bulk copy, a Skia `Bitmap` fills in
+  bands, and `ImageData` bytes move four at a time through the wasm memory.
+- The JVM and Android reads check the pixel count of the image.
+
 ## 0.1.0 - 2026-12-06
 
 The first release. It publishes the pixel layer: five modules that hand a pixel buffer to each platform and back.

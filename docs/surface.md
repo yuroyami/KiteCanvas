@@ -1,7 +1,8 @@
 # Native surfaces
 
-Modules: `kitecanvas-surface`, `kitecanvas-surface-compose` and `kitecanvas-surface-pixels`. They are not published
-yet.
+Modules: `kitecanvas-surface`, `kitecanvas-surface-compose` and `kitecanvas-surface-pixels`, published since 0.2.0.
+The JVM native window handle also needs a `kitecanvas-surface-natives-<platform>` artifact, as
+[Native window handle on the JVM](#native-window-handle-on-the-jvm) explains.
 
 A video player or a 3D engine draws by itself into a native surface. The surface layer hosts that surface in a
 platform view and tells the drawing code when the surface comes, changes size and goes.

@@ -222,8 +222,7 @@ jobs:
       - name: Test the surface host on the JVM
         run: ./kotlin test -p jvm -m kitecanvas-surface
 
-      # The surface modules are not published, so the api job does not compile them. Their tests run on macOS and
-      # on the iOS simulator. tvOS shares the UIKit code, and the runner may lack a tvOS runtime, so tvOS is compiled only.
+      # The api job compiles the surface modules for release. Their tests run here on macOS and on the iOS simulator. tvOS shares the UIKit code, and the runner may lack a tvOS runtime, so tvOS is compiled only.
       - name: Test the surface modules on macOS and the iOS simulator, and compile them for tvOS
         run: |
           for m in kitecanvas-surface kitecanvas-surface-pixels; do
@@ -313,21 +312,27 @@ jobs:
       - name: Check the Maven Central file list against the module files
         run: python3 scripts/check-published.py --central-list
 
+      # zig builds the JNI library of the kitecanvas-surface-natives modules.
+      - uses: mlugg/setup-zig@v2
+        with:
+          version: 0.17.1
+
       - name: Install the Android SDK platform
         run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2" "build-tools;37.0.0"'
 
-      # The release klib of every platform of the five published modules. The klib API check, the
+      # The release klib of every platform of the published modules. The klib API check, the
       # framework and the publish read them. One module and one platform for each call.
       - name: Compile every platform, one module and one platform at a time
         run: |
-          tasks=$(./kotlin show tasks | sed -nE 's/^task (:kitecanvas-pixels[a-z-]*:compile[A-Za-z0-9]+Release)( .*)?$/\1/p' | grep -vE 'Test|AndroidRelease$')
+          tasks=$(./kotlin show tasks | sed -nE 's/^task (:kitecanvas-(pixels|surface)[a-z-]*:compile[A-Za-z0-9]+Release)( .*)?$/\1/p' | grep -vE 'Test|AndroidRelease$')
           test -n "$tasks"
           for task in $tasks; do
             echo "::group::$task"
             ./kotlin task "$task"
             echo "::endgroup::"
           done
-          for m in kitecanvas-pixels kitecanvas-pixels-testkit kitecanvas-pixels-skia kitecanvas-pixels-compose kitecanvas-pixels-browser; do
+          for m in kitecanvas-pixels kitecanvas-pixels-testkit kitecanvas-pixels-skia kitecanvas-pixels-compose kitecanvas-pixels-browser \
+            kitecanvas-surface kitecanvas-surface-compose kitecanvas-surface-pixels; do
             for task in $(./kotlin show tasks | sed -nE "s/^task (:$m:compile(Js|WasmJs|WasmWasi))( .*)?$/\1/p"); do
               ./kotlin task "$task"
             done
@@ -335,20 +340,25 @@ jobs:
 
       # A failure means that the public API changed. If the change is intended, run
       # ./kotlin do updateKlibAbi or updateKlibOnlyAbi and commit the api/ files with it.
-      # Only the five published modules. The job compiles no klib of the surface and vector modules.
+      # Only the published modules. The job compiles no klib of the vector module.
       - name: Check the klib API
         run: |
           ./kotlin check klibAbi klibOnlyAbi -m kitecanvas-pixels -m kitecanvas-pixels-testkit \
-            -m kitecanvas-pixels-skia -m kitecanvas-pixels-compose -m kitecanvas-pixels-browser
+            -m kitecanvas-pixels-skia -m kitecanvas-pixels-compose -m kitecanvas-pixels-browser \
+            -m kitecanvas-surface -m kitecanvas-surface-compose -m kitecanvas-surface-pixels
 
       - name: Link the iOS release framework
         run: python3 scripts/apple_frameworks.py --platforms iosArm64 --build-type release
 
       # Maven Local needs no signing key. The publish writes unsigned files.
-      - name: Publish the five modules to the local Maven repository
+      - name: Publish the published modules to the local Maven repository
         run: |
           ./kotlin publish mavenLocal --non-transitive -m kitecanvas-pixels -m kitecanvas-pixels-testkit \
-            -m kitecanvas-pixels-skia -m kitecanvas-pixels-compose -m kitecanvas-pixels-browser
+            -m kitecanvas-pixels-skia -m kitecanvas-pixels-compose -m kitecanvas-pixels-browser \
+            -m kitecanvas-surface -m kitecanvas-surface-compose -m kitecanvas-surface-pixels \
+            -m kitecanvas-surface-natives-linux-arm64 -m kitecanvas-surface-natives-linux-x64 \
+            -m kitecanvas-surface-natives-macos-arm64 -m kitecanvas-surface-natives-macos-x64 \
+            -m kitecanvas-surface-natives-windows-arm64 -m kitecanvas-surface-natives-windows-x64
 
       - name: Check the published files
         run: python3 scripts/check-published.py

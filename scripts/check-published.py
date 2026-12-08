@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
 """Check the files that `./kotlin publish mavenLocal` wrote for the published KiteCanvas modules.
 
-It reads each .pom and .module file of the five published modules and fails when one of these does not hold:
+It reads each .pom and .module file of the published modules and fails when one of these does not hold:
 
 - Every platform of the module has its artifact, and every artifact has its .pom and .module file.
 - The version of each file equals the version of the build.
 - Each POM has the fields that Maven Central asks for: name, description, URL, licence, developer and SCM.
 - Each dependency that a module.yaml marks `exported` is in the POM of each platform at compile scope.
 - No file names `components-resources`.
-- The manifest of the Compose AAR says minSdk 24. The other AARs say 21.
-- No surface or vector module is published.
+- The manifest of each Compose AAR says minSdk 24. The other AARs say 21.
+- No vector module is published.
 
 Usage: python3 scripts/check-published.py [--repository <Maven folder>] [--version <version>]
 The defaults are ~/.m2/repository and the version in library.module-template.yaml.
@@ -27,16 +27,20 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 GROUP = "io.github.yuroyami"
-# The five modules of a release, and the minSdk of their Android AAR. None: the module has no Android platform.
+# The modules of a release, and the minSdk of their Android AAR. None: the module has no Android platform.
+NATIVES = ("macos-arm64", "macos-x64", "linux-x64", "linux-arm64", "windows-x64", "windows-arm64")
 MODULES = {
     "kitecanvas-pixels": 21,
     "kitecanvas-pixels-testkit": 21,
     "kitecanvas-pixels-skia": None,
     "kitecanvas-pixels-compose": 24,
     "kitecanvas-pixels-browser": None,
-}
+    "kitecanvas-surface": 21,
+    "kitecanvas-surface-compose": 24,
+    "kitecanvas-surface-pixels": 21,
+} | {f"kitecanvas-surface-natives-{n}": None for n in NATIVES}
 # Modules that are not published yet.
-UNPUBLISHED = ("kitecanvas-surface", "kitecanvas-surface-compose", "kitecanvas-vector")
+UNPUBLISHED = ("kitecanvas-vector",)
 POM = "{http://maven.apache.org/POM/4.0.0}"
 ANDROID = "{http://schemas.android.com/apk/res/android}"
 
@@ -56,8 +60,10 @@ def template_version():
 
 
 def platforms(module):
-    """The platforms of [module], from the `product.platforms` list of its module.yaml."""
+    """The platforms of [module], from the `product.platforms` list of its module.yaml. A JVM library has none."""
     text = (ROOT / module / "module.yaml").read_text()
+    if re.search(r"(?m)^product: jvm/lib", text):
+        return []
     block = re.search(r"(?m)^  platforms:\n((?:    - .*\n)+)", text)
     if not block:
         raise RuntimeError(f"{module}/module.yaml has no platform list")

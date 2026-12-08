@@ -41,11 +41,7 @@ settings@android:
 settings:
   android:
     namespace: io.github.yuroyami.kitecanvas.surface.pixels
-  # Not published until the surface layer ships in 0.2.0. The module still builds.
   publishing:
-    enabled: false
-    mavenCentral:
-      enabled: false
     pom:
       name: KiteCanvas Surface Pixels
       description: >-

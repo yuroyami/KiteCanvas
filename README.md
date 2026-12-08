@@ -44,10 +44,10 @@ fun Gradient() {
 
 ```kotlin
 commonMain.dependencies {
-    implementation("io.github.yuroyami:kitecanvas-pixels-compose:0.1.0")
+    implementation("io.github.yuroyami:kitecanvas-pixels-compose:0.2.0")
 }
 commonTest.dependencies {
-    implementation("io.github.yuroyami:kitecanvas-pixels-testkit:0.1.0")
+    implementation("io.github.yuroyami:kitecanvas-pixels-testkit:0.2.0")
 }
 ```
 
@@ -55,17 +55,17 @@ A project on the Kotlin Toolchain lists the same coordinates in its `module.yaml
 
 ```yaml
 dependencies:
-  - io.github.yuroyami:kitecanvas-pixels-compose:0.1.0
+  - io.github.yuroyami:kitecanvas-pixels-compose:0.2.0
 ```
 
 ## Modules
 
-KiteCanvas has three layers. A library gives its result to the layer that fits. 0.1.0 publishes the pixel layer.
+KiteCanvas has three layers. A library gives its result to the layer that fits. 0.2.0 publishes the pixel layer and the surface layer.
 
 | Layer | Modules | Job | State |
 |---|---|---|---|
-| Pixels | `kitecanvas-pixels`, `kitecanvas-pixels-testkit`, `kitecanvas-pixels-skia`, `kitecanvas-pixels-compose`, `kitecanvas-pixels-browser` | Turn a pixel buffer into a platform image, and back. | Ready for 0.1.0. `LiveImage` and the `ImageData` hand-off are experimental. |
-| Surface | `kitecanvas-surface`, `kitecanvas-surface-compose` | Host a native video or GPU surface in a platform view or in Compose. | Not started. Not published before 0.2.0. |
+| Pixels | `kitecanvas-pixels`, `kitecanvas-pixels-testkit`, `kitecanvas-pixels-skia`, `kitecanvas-pixels-compose`, `kitecanvas-pixels-browser` | Turn a pixel buffer into a platform image, and back. | Published. `LiveImage` and the `ImageData` hand-off are experimental. |
+| Surface | `kitecanvas-surface`, `kitecanvas-surface-compose`, `kitecanvas-surface-pixels` | Host a native video or GPU surface in a platform view or in Compose. | Published since 0.2.0. See [Native surfaces](docs/surface.md). |
 | Vector | `kitecanvas-vector` | Draw paths and strokes in plain Kotlin, the same on every target. | Not started. Not published before 0.3.0. |
 
 The pixel modules, with the group `io.github.yuroyami`:
