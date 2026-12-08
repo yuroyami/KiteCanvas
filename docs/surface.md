@@ -52,6 +52,7 @@ class Renderer : SurfaceClient<Surface> {
   clip and view animation do not apply to it.
 - `SurfaceKind.Texture` uses a `TextureView`. It is a normal view, so alpha, clip and view animation apply. It costs
   one more GPU copy for each frame.
+- After `onSurfaceGone` returns, the view releases the `Surface`. Keep no reference to it.
 
 ### iOS, tvOS and macOS
 

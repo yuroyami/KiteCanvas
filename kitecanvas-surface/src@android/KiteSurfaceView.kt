@@ -16,8 +16,8 @@ import android.widget.FrameLayout
  *
  * The view fills itself with a `SurfaceView` or a `TextureView`, as [kind] selects.
  * Sizes are in pixels.
- * When the platform destroys the surface, the view calls [SurfaceClient.onSurfaceGone] and
- * returns to the platform only after that call returns.
+ * When the platform destroys the surface, the view calls [SurfaceClient.onSurfaceGone], then
+ * releases the `Surface`, and returns to the platform only after that.
  * Use the view on the main thread only.
  */
 public class KiteSurfaceView(
@@ -89,8 +89,11 @@ public class KiteSurfaceView(
             resized(width, height)
         }
 
+        // The release frees the renderer of a hardware canvas before the SurfaceView disconnects the surface.
+        // A render thread that still holds a buffer at the disconnect crashes. The SurfaceView gives the same
+        // Surface object a new native surface when it makes one again.
         override fun surfaceDestroyed(holder: SurfaceHolder) {
-            gone()
+            gone()?.release()
         }
     }
 
