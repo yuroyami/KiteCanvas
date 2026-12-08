@@ -201,6 +201,22 @@ fun Scene(renderer: GlSurfaceClient) {
 - Native macOS and the browser have no GL host. `KiteGlSurface` keeps its layout size, draws nothing and prints the
   reason once.
 
+### GPU frames in Compose on Android
+
+`GpuImage(widthPx, heightPx, client)` gives a `GlSurfaceClient` a ring of hardware buffers. `GpuImageView(image)`
+draws the newest frame as Compose content, so Compose clip, alpha and rotation apply to it. No frame is copied to
+CPU memory.
+
+```kotlin
+val image = remember { GpuImage(1920, 1080, renderer) }
+GpuImageView(image, Modifier.fillMaxSize())
+```
+
+- It needs API 31. Call `GpuImage.isSupported()` first, and use pixel frames where it returns `false`.
+- A buffer is written again only after the GPU finished every frame that drew it. The frame metrics of the window
+  give that proof, so the view must be in an activity window.
+- Call `close()` after the last `GpuImageView` of the image has left the composition.
+
 ## Pixel frames
 
 `PixelSurfaceClient` in `kitecanvas-surface-pixels` is a client that shows pixel frames. Use it for code that renders

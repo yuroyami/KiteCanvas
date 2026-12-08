@@ -1,3 +1,22 @@
+public final class io/github/yuroyami/kitecanvas/surface/compose/GpuImage : java/lang/AutoCloseable {
+	public static final field $stable I
+	public static final field Companion Lio/github/yuroyami/kitecanvas/surface/compose/GpuImage$Companion;
+	public fun <init> (IILio/github/yuroyami/kitecanvas/surface/GlSurfaceClient;)V
+	public fun close ()V
+	public final fun getHeightPx ()I
+	public final fun getWidthPx ()I
+	public static final fun isSupported ()Z
+	public final fun requestFrame ()V
+}
+
+public final class io/github/yuroyami/kitecanvas/surface/compose/GpuImage$Companion {
+	public final fun isSupported ()Z
+}
+
+public final class io/github/yuroyami/kitecanvas/surface/compose/GpuImage_androidKt {
+	public static final fun GpuImageView (Lio/github/yuroyami/kitecanvas/surface/compose/GpuImage;Landroidx/compose/ui/Modifier;Landroidx/compose/runtime/Composer;II)V
+}
+
 public final class io/github/yuroyami/kitecanvas/surface/compose/KiteGlSurface_androidKt {
 	public static final fun KiteGlSurface (Lio/github/yuroyami/kitecanvas/surface/GlSurfaceClient;Landroidx/compose/ui/Modifier;Landroidx/compose/runtime/Composer;II)V
 }
