@@ -3,6 +3,7 @@
 package io.github.yuroyami.kitecanvas.surface
 
 import android.content.Context
+import android.graphics.PixelFormat
 import android.graphics.SurfaceTexture
 import android.view.Surface
 import android.view.SurfaceHolder
@@ -32,7 +33,12 @@ public class KiteSurfaceView(
 
     /** The child view that owns the surface: a `SurfaceView` or a `TextureView`. */
     private val child: View = when (kind) {
-        SurfaceKind.Overlay -> SurfaceView(context).also { it.holder.addCallback(HolderCallback()) }
+        // A SurfaceView asks for RGB 565 by default, which shows banding in video. RGBX 8888 has 8 bits a channel
+        // and stays opaque, so the compositor does not blend it.
+        SurfaceKind.Overlay -> SurfaceView(context).also {
+            it.holder.setFormat(PixelFormat.RGBX_8888)
+            it.holder.addCallback(HolderCallback())
+        }
         SurfaceKind.Texture -> TextureView(context).also { it.surfaceTextureListener = TextureListener() }
     }
 

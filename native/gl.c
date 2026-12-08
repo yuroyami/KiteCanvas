@@ -130,6 +130,7 @@ static struct {
     unsigned long (*visualId)(void *visual);
     int (*free)(void *data);
     int (*sync)(void *display, int discard);
+    int (*flush)(void *display);
     void *(*setErrorHandler)(void *handler);
     void **(*chooseFbConfig)(void *display, int screen, const int *attributes, int *count);
     void *(*visualFromFbConfig)(void *display, void *config);
@@ -167,6 +168,7 @@ static int loadX11(void) {
     FIND(visualId, x.x11, "XVisualIDFromVisual");
     FIND(free, x.x11, "XFree");
     FIND(sync, x.x11, "XSync");
+    FIND(flush, x.x11, "XFlush");
     FIND(setErrorHandler, x.x11, "XSetErrorHandler");
     FIND(chooseFbConfig, gl, "glXChooseFBConfig");
     FIND(visualFromFbConfig, gl, "glXGetVisualFromFBConfig");
@@ -525,6 +527,8 @@ KC_EXPORT jint KC_CALL Java_io_github_yuroyami_kitecanvas_surface_NativeBridge_g
     KcGl *gl = (KcGl *)(intptr_t)address;
 #if defined(__linux__)
     x.swapBuffers(gl->display, gl->window);
+    // Without a DRI driver, as on Xvfb, the swap is an X request in the buffer of this connection.
+    x.flush(gl->display);
 #elif defined(__APPLE__)
     presentMac(gl);
 #else
