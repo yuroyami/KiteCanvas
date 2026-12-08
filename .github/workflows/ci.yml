@@ -222,13 +222,17 @@ jobs:
       - name: Test the surface host on the JVM
         run: ./kotlin test -p jvm -m kitecanvas-surface
 
-      # The surface modules are not published, so the api job does not compile them. Their macOS tests run on the
-      # runner. Their UIKit code is shared by iOS and tvOS, and those tests need a simulator, so they are compiled only.
-      - name: Test the surface modules on macOS and compile them for iOS and tvOS
+      # The surface modules are not published, so the api job does not compile them. Their tests run on macOS and
+      # on the iOS simulator. tvOS shares the UIKit code, and the runner may lack a tvOS runtime, so tvOS is compiled only.
+      - name: Test the surface modules on macOS and the iOS simulator, and compile them for tvOS
         run: |
           for m in kitecanvas-surface kitecanvas-surface-pixels; do
-            ./kotlin test -p macosArm64 -m "$m"
-            for task in IosSimulatorArm64TestDebug IosArm64Release TvosSimulatorArm64TestDebug TvosArm64Release; do
+            for platform in macosArm64 iosSimulatorArm64; do
+              echo "::group::$m ($platform)"
+              ./kotlin test -p "$platform" -m "$m"
+              echo "::endgroup::"
+            done
+            for task in IosArm64Release TvosSimulatorArm64TestDebug TvosArm64Release; do
               echo "::group::$m ($task)"
               ./kotlin task ":$m:compile$task"
               echo "::endgroup::"
@@ -236,10 +240,10 @@ jobs:
           done
 
       # The Compose host of the surface has no macOS test: Compose cannot host an AppKit view there.
-      # Its iOS test needs a simulator, so it is compiled only.
-      - name: Compile the Compose surface module for Apple platforms
+      - name: Test the Compose surface module on the iOS simulator, and compile it for the other Apple targets
         run: |
-          for task in IosSimulatorArm64TestDebug IosArm64Release MacosArm64Release; do
+          ./kotlin test -p iosSimulatorArm64 -m kitecanvas-surface-compose
+          for task in IosArm64Release MacosArm64Release; do
             echo "::group::kitecanvas-surface-compose ($task)"
             ./kotlin task ":kitecanvas-surface-compose:compile$task"
             echo "::endgroup::"
