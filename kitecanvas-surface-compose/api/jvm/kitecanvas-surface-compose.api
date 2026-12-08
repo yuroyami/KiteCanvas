@@ -1,4 +1,5 @@
 public final class io/github/yuroyami/kitecanvas/surface/compose/KiteSurface_jvmKt {
 	public static final fun KiteSurface (Lio/github/yuroyami/kitecanvas/surface/SurfaceClient;Landroidx/compose/ui/Modifier;Lio/github/yuroyami/kitecanvas/surface/SurfaceKind;Landroidx/compose/runtime/Composer;II)V
+	public static final fun KiteSurface (Lio/github/yuroyami/kitecanvas/surface/SurfaceClient;Landroidx/compose/ui/Modifier;Lio/github/yuroyami/kitecanvas/surface/SurfaceKind;Lkotlin/jvm/functions/Function2;Landroidx/compose/runtime/Composer;II)V
 }
 

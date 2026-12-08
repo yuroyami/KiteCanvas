@@ -29,7 +29,8 @@ public expect class PlatformSurface
  * - The surface is not Compose content. Compose clip, alpha, rotation and shaders do not apply
  *   to it.
  * - On the JVM the surface is a heavyweight AWT component. Compose content drawn over it does not
- *   show and does not get mouse input.
+ *   show and does not get mouse input. The JVM overload with an `overlay` parameter shows controls
+ *   over the surface.
  * - On native macOS, Compose cannot host an AppKit view. The composable keeps its layout size,
  *   draws nothing and prints the reason once.
  *

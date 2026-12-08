@@ -97,9 +97,26 @@ fun Video(renderer: SurfaceClient<PlatformSurface>) {
 Limits:
 
 - The surface is not Compose content. Compose clip, alpha, rotation and shaders do not apply to it.
-- On the JVM, Compose content drawn over the surface does not show and gets no mouse input.
+- On the JVM, Compose content drawn over the surface does not show and gets no mouse input. Use the overlay below.
 - On native macOS, Compose cannot host an AppKit view. `KiteSurface` keeps its layout size, draws nothing and prints
   the reason once. An AppKit app uses `KiteSurfaceNSView`.
+
+### Controls over the surface on the JVM
+
+On the JVM, `KiteSurface` has an overload with an `overlay` composable, for example for the controls of a player:
+
+```kotlin
+KiteSurface(renderer, Modifier.fillMaxSize()) {
+    PlayerControls()
+}
+```
+
+- The overlay shows in a borderless, transparent window that the window of the canvas owns. Its transparent parts
+  show the canvas, and its buttons get clicks.
+- The overlay window follows the canvas when the canvas moves or changes size.
+- On Linux, transparent windows need a compositor. Without one, the overlay covers the canvas.
+- The overlay runs in a composition of its own. It does not see the composition locals of the caller, for example
+  the theme, so provide them again inside the overlay.
 
 ## Pixel frames
 
