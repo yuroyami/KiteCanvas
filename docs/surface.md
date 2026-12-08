@@ -131,6 +131,7 @@ class Clear : GlSurfaceClient {
 | Platform | Host | Context | GL functions for native code |
 |---|---|---|---|
 | macOS (AppKit) | `KiteGlNSView` | OpenGL 4.1 core, or 3.2 core | `dlsym` in `OpenGL.framework` |
+| iOS and tvOS (UIKit) | `KiteGlUIView` | OpenGL ES 3.0 | `dlsym` in `OpenGLES.framework` |
 | JVM on Linux | `AwtGlClient` on a `KiteSurfaceCanvas` | GLX on the X11 window | `glXGetProcAddressARB` in `libGL.so.1` |
 | JVM on macOS | `AwtGlClient` on a `KiteSurfaceCanvas` | OpenGL 4.1 core, or 3.2 core | `dlsym` in `OpenGL.framework` |
 | Android | `EglGlClient` on a `KiteSurfaceView` | OpenGL ES 3, or ES 2 | `eglGetProcAddress`, or `libGLESv2.so` |
@@ -138,6 +139,8 @@ class Clear : GlSurfaceClient {
 - On macOS the context has no window. The client draws into an IOSurface, and the host shows each frame in a layer.
 - The JVM host needs `kitecanvas-surface-natives-<platform>`. It has no context on Windows, on Wayland and on a
   headless JVM. Call `AwtGlClient.isSupported()` first, and use pixel frames where it returns `false`.
+- `KiteGlUIView` stops every GL call when the app enters the background, because iOS ends an app that makes GL
+  calls there. It draws one frame when the app comes back to the foreground.
 - On Android, `EglOffscreenGl(client, widthPx, heightPx)` gives a client a context with no window. The client draws
   into an EGL pbuffer of that size. Call `close()` to free it.
 

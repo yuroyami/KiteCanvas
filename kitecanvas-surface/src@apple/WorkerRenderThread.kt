@@ -40,6 +40,6 @@ internal class WorkerRenderThread(name: String) : RenderThread {
     }
 
     override fun quit() {
-        worker.requestTermination(processScheduledJobs = true)
+        val _ = worker.requestTermination(processScheduledJobs = true)
     }
 }

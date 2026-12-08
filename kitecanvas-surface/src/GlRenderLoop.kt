@@ -42,6 +42,9 @@ internal interface GlBackend {
 
     /** Frees the surface and the context. */
     fun destroy()
+
+    /** Waits until the GPU has run every GL call so far. The context is current. */
+    fun finish() = Unit
 }
 
 /**
@@ -67,6 +70,9 @@ internal class GlRenderLoop(
 
     // Set and read on the render thread only.
     private var ready = false
+    private var paused = false
+    private var pausedWidthPx = 0
+    private var pausedHeightPx = 0
     private val frames = AtomicInt(IDLE)
 
     fun start(widthPx: Int, heightPx: Int) {
@@ -81,6 +87,12 @@ internal class GlRenderLoop(
 
     fun resize(widthPx: Int, heightPx: Int) {
         thread.post {
+            if (paused) {
+                // No GL call while paused. resume applies the newest size.
+                pausedWidthPx = widthPx
+                pausedHeightPx = heightPx
+                return@post
+            }
             if (!ready || (widthPx == this.widthPx && heightPx == this.heightPx)) return@post
             backend.makeCurrent()
             backend.resize(widthPx, heightPx)
@@ -88,6 +100,39 @@ internal class GlRenderLoop(
             this.heightPx = heightPx
             client.onSurfaceResized(this)
         }
+    }
+
+    /**
+     * Stops every GL call until [resume], and waits until the GPU has run the calls so far.
+     * Frame requests while paused give no draw.
+     */
+    fun pause() {
+        thread.runAndWait {
+            if (paused) return@runAndWait
+            if (ready) {
+                backend.makeCurrent()
+                backend.finish()
+            }
+            pausedWidthPx = widthPx
+            pausedHeightPx = heightPx
+            paused = true
+        }
+    }
+
+    /** Ends a [pause]: applies a size that came while paused, and draws one frame. */
+    fun resume() {
+        thread.post {
+            if (!paused) return@post
+            paused = false
+            if (ready && (pausedWidthPx != widthPx || pausedHeightPx != heightPx)) {
+                backend.makeCurrent()
+                backend.resize(pausedWidthPx, pausedHeightPx)
+                widthPx = pausedWidthPx
+                heightPx = pausedHeightPx
+                client.onSurfaceResized(this)
+            }
+        }
+        requestFrame()
     }
 
     /** Gives the client [GlSurfaceClient.onContextLost], frees the context, and stops the thread. */
@@ -124,7 +169,7 @@ internal class GlRenderLoop(
     private fun draw() {
         frames.store(DRAWING)
         try {
-            if (ready) {
+            if (ready && !paused) {
                 backend.makeCurrent()
                 if (client.onDrawFrame(this)) backend.present()
             }

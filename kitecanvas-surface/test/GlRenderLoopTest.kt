@@ -39,6 +39,7 @@ internal class RecordingBackend(private val log: MutableList<String>) : GlBacken
     override fun makeCurrent() = Unit
     override fun present() { log += "backend present" }
     override fun destroy() { log += "backend destroy" }
+    override fun finish() { log += "backend finish" }
 }
 
 internal class RecordingGlClient(private val log: MutableList<String>, private val show: Boolean = true) : GlSurfaceClient {
@@ -141,5 +142,35 @@ class GlRenderLoopTest {
         loop.resize(10, 10)
         thread.runAll()
         assertEquals(listOf("backend create 10x10", "ready 10x10 fb 7 OpenGlEs 3.0"), log)
+    }
+
+    @Test
+    fun aPauseStopsDrawsAndResumeAppliesTheNewestSize() {
+        val log = mutableListOf<String>()
+        val thread = ManualRenderThread()
+        val loop = GlRenderLoop(RecordingGlClient(log), thread, RecordingBackend(log))
+        loop.start(100, 50)
+        thread.runAll()
+        log.clear()
+
+        loop.pause()
+        loop.requestFrame()
+        loop.resize(300, 90)
+        loop.resize(400, 90)
+        thread.runAll()
+        assertEquals(listOf("backend finish"), log)
+
+        loop.resume()
+        thread.runAll()
+        loop.stop()
+        assertEquals(
+            listOf(
+                "backend finish",
+                "backend resize 400x90", "resized 400x90",
+                "draw", "backend present",
+                "lost", "backend destroy",
+            ),
+            log,
+        )
     }
 }
