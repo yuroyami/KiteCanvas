@@ -78,7 +78,8 @@ class PixelSurfaceClientDeviceTest {
     private fun readback(kind: SurfaceKind) {
         val client = PixelSurfaceClient(FrameScale.Fit)
         val spy = Spy(client)
-        client.write(FramePattern.create())
+        val pattern = FramePattern.create()
+        client.write(pattern)
         val (scenario, _) = show(kind, spy)
         try {
             awaitReady(spy, 1)
@@ -86,11 +87,15 @@ class PixelSurfaceClientDeviceTest {
             val (w, h) = spy.size
             val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
             val handler = HandlerThread("readback").also { it.start() }
-            // An overlay can have no frame on screen yet on a slow emulator: ERROR_SOURCE_NO_DATA. Try again.
+            // An overlay can report no frame on a slow emulator: ERROR_SOURCE_NO_DATA. Write the frame again, like
+            // a decoder does, and try again.
             var result = -1
             val end = SystemClock.uptimeMillis() + 5_000
             do {
-                if (result != -1) Thread.sleep(100)
+                if (result != -1) {
+                    client.write(pattern)
+                    Thread.sleep(100)
+                }
                 val done = CountDownLatch(1)
                 PixelCopy.request(spy.surface!!, bitmap, { result = it; done.countDown() }, Handler(handler.looper))
                 assertTrue(done.await(5, TimeUnit.SECONDS))

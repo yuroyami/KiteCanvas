@@ -445,7 +445,8 @@ jobs:
           disable-animations: true
           working-directory: integration-tests/android-device
           # --continue runs the tests of every module when one of them fails.
-          script: ./gradlew --no-daemon --max-workers=2 --continue ${{ matrix.tasks }}
+          # On a failure the log of the device goes into the report artifact: a crash of the test process shows only there.
+          script: ./gradlew --no-daemon --max-workers=2 --continue ${{ matrix.tasks }} || { mkdir -p logcat/build/reports/androidTests && adb logcat -d -v threadtime > logcat/build/reports/androidTests/logcat.txt; exit 1; }
 
       - uses: actions/upload-artifact@v7
         if: always()
