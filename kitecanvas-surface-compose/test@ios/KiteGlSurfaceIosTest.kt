@@ -48,6 +48,14 @@ class KiteGlSurfaceIosTest {
         NSRunLoop.mainRunLoop.runUntilDate(NSDate.dateWithTimeIntervalSinceNow(0.5))
     }
 
+    /** Runs the main run loop until [done] or five seconds pass. The render thread calls the client later. */
+    private fun runUntil(done: () -> Boolean) {
+        repeat(100) {
+            if (done()) return
+            NSRunLoop.mainRunLoop.runUntilDate(NSDate.dateWithTimeIntervalSinceNow(0.05))
+        }
+    }
+
     @Test
     fun addingAndRemovingGiveOneReadyAndOneLost() {
         val client = Recording()
@@ -58,11 +66,13 @@ class KiteGlSurfaceIosTest {
             if (shown) KiteGlSurface(client, Modifier.size(120.dp, 80.dp))
         }
         window.makeKeyAndVisible()
+        runUntil { client.ready.load() >= 1 }
         settle()
         assertEquals(1, client.ready.load())
         assertEquals(0, client.lost.load())
 
         shown = false
+        runUntil { client.lost.load() >= 1 }
         settle()
         assertEquals(1, client.ready.load())
         assertEquals(1, client.lost.load())
