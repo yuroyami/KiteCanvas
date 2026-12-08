@@ -1,0 +1,13 @@
+product: jvm/amper-plugin
+
+description: Builds the JNI library of KiteCanvas from native/ with zig cc, for one system and CPU per module.
+
+pluginInfo:
+  settingsClass: io.github.yuroyami.buildplugins.natives.NativesSettings
+
+settings:
+  kotlin:
+    version: 2.5.0
+  jvm:
+    jdk:
+      version: 21

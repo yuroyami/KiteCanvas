@@ -58,6 +58,11 @@ jobs:
           key: kotlin-toolchain-${{ runner.os }}-${{ hashFiles('kotlin', 'project.yaml', '**/module.yaml', '*.module-template.yaml', 'libs.versions.toml', 'build-plugins/**/module.yaml') }}
           restore-keys: kotlin-toolchain-${{ runner.os }}-
 
+      # zig builds the JNI library of the kitecanvas-surface-natives modules.
+      - uses: mlugg/setup-zig@v2
+        with:
+          version: 0.17.1
+
       # The runner has sdkmanager only under the SDK, not on PATH.
       - name: Install the Android SDK platform
         run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2" "build-tools;37.0.0"'
@@ -159,6 +164,11 @@ jobs:
           key: kotlin-toolchain-${{ runner.os }}-${{ hashFiles('kotlin', 'project.yaml', '**/module.yaml', '*.module-template.yaml', 'libs.versions.toml', 'build-plugins/**/module.yaml') }}
           restore-keys: kotlin-toolchain-${{ runner.os }}-
 
+      # zig builds the JNI library of the kitecanvas-surface-natives modules.
+      - uses: mlugg/setup-zig@v2
+        with:
+          version: 0.17.1
+
       - name: Test on Windows x64
         shell: cmd
         run: |
@@ -166,9 +176,12 @@ jobs:
           kotlin.bat test -p mingwX64 -m kitecanvas-pixels-testkit || exit /b 1
 
       # The runner has a desktop, so the overlay tests of KiteSurface click a real window.
-      - name: Test the surface overlay on the JVM
+      # The window handle tests load the Windows JNI library and fill a real window through its HWND.
+      - name: Test the surface host and overlay on the JVM
         shell: cmd
-        run: kotlin.bat test -p jvm -m kitecanvas-surface-compose
+        run: |
+          kotlin.bat test -p jvm -m kitecanvas-surface || exit /b 1
+          kotlin.bat test -p jvm -m kitecanvas-surface-compose || exit /b 1
 
   apple:
     name: macOS and iOS simulator tests
@@ -197,6 +210,15 @@ jobs:
               echo "::endgroup::"
             done
           done
+
+      # zig builds the JNI library of the kitecanvas-surface-natives modules.
+      - uses: mlugg/setup-zig@v2
+        with:
+          version: 0.17.1
+
+      # The window handle tests load the macOS JNI library and show a layer over a real canvas.
+      - name: Test the surface host on the JVM
+        run: ./kotlin test -p jvm -m kitecanvas-surface
 
       # The surface modules are not published, so the api job does not compile them. Their macOS tests run on the
       # runner. Their UIKit code is shared by iOS and tvOS, and those tests need a simulator, so they are compiled only.

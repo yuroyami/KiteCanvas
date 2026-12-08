@@ -16,8 +16,10 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import org.junit.jupiter.api.Assumptions.assumeFalse
+import org.junit.jupiter.api.extension.ExtendWith
 
 /** The AWT client in a real window. The window tests skip on a headless JVM. */
+@ExtendWith(ScreenLock::class)
 class PixelSurfaceClientJvmTest {
 
     private fun <T> onEdt(block: () -> T): T {

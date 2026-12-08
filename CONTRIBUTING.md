@@ -9,7 +9,7 @@ KiteCanvas has three layers. A library gives its result to the layer that fits.
 | Layer | Modules | Job |
 |---|---|---|
 | Pixels | `kitecanvas-pixels`, `kitecanvas-pixels-testkit`, `kitecanvas-pixels-skia`, `kitecanvas-pixels-compose`, `kitecanvas-pixels-browser` | Turn a pixel buffer into a platform image, and back. |
-| Surface | `kitecanvas-surface`, `kitecanvas-surface-compose`, `kitecanvas-surface-pixels` | Host a native video or GPU surface in a platform view or in Compose, and show pixel frames on it. |
+| Surface | `kitecanvas-surface`, `kitecanvas-surface-compose`, `kitecanvas-surface-pixels`, `kitecanvas-surface-natives-<platform>` | Host a native video or GPU surface in a platform view or in Compose, and show pixel frames on it. |
 | Vector | `kitecanvas-vector` | Draw paths and strokes in plain Kotlin, the same on every target. |
 
 The surface and vector modules build, but they are not published yet. Their publishing turns on in the release that ships their layer.
@@ -37,6 +37,8 @@ A Kotlin/Native build starts one compiler process for each target, and each proc
 ./kotlin test -p jvm
 ./kotlin check abi
 ```
+
+The JVM build needs zig 0.17 or later on the `PATH`. The `kitecanvas-surface-natives-<platform>` modules compile the C files in `native/` with `zig cc` for six desktop systems and CPUs. The `natives` build plugin in `build-plugins/natives` runs the command. Only those six modules hold native code.
 
 ### Android
 

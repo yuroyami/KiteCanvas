@@ -1,0 +1,21 @@
+# The JNI library of kitecanvas-surface for linux-x64. It holds no Kotlin code.
+product: jvm/lib
+
+apply:
+  - //library.module-template.yaml
+
+settings:
+  # Not published until the surface layer ships in 0.2.0. The module still builds.
+  publishing:
+    enabled: false
+    mavenCentral:
+      enabled: false
+    pom:
+      name: KiteCanvas Surface Natives (linux-x64)
+      description: >-
+        The JNI library of kitecanvas-surface for linux-x64. It gives the native window handle of an AWT canvas. No dependencies.
+
+plugins:
+  natives:
+    enabled: true
+    platform: linux-x64

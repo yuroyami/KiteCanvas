@@ -13,8 +13,10 @@ import kotlin.math.roundToInt
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import org.junit.jupiter.api.extension.ExtendWith
 
 /** The AWT host in a real window. The test skips on a headless JVM. */
+@ExtendWith(ScreenLock::class)
 class KiteSurfaceCanvasTest {
 
     private fun <T> onEdt(block: () -> T): T {

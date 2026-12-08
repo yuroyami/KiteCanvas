@@ -1,0 +1,14 @@
+# Builds the JNI library of the module's platform into its jar. The sources are native/*.c.
+
+tasks:
+  link:
+    action: !io.github.yuroyami.buildplugins.natives.linkNatives
+      platform: ${pluginSettings.platform}
+      zig: ${pluginSettings.zig}
+      sources: ${project.rootDir}/native
+      resourcesDir: ${taskOutputDir}/resources
+
+# The library goes into the jar under io/github/yuroyami/kitecanvas/natives/<platform>/.
+generated:
+  resources:
+    - directory: ${tasks.link.action.resourcesDir}

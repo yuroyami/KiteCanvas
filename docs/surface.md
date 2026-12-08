@@ -78,6 +78,32 @@ same window, so a popup, tooltip or overlay that overlaps the canvas is hidden.
 times `devicePixelRatio`, and it reports a resized surface when either one changes. `dispose()` reports a gone
 surface and removes the canvas. The client picks its own context: 2D, WebGL or WebGPU.
 
+### Native window handle on the JVM
+
+A renderer that draws into a window by itself, for example mpv with its `wid` option, needs the native window of the
+canvas. Get it in `onSurfaceReady`:
+
+```kotlin
+override fun onSurfaceReady(surface: Canvas, widthPx: Int, heightPx: Int) {
+    when (val handle = surface.nativeWindowHandle()) {
+        is NativeWindowHandle.Win32 -> player.setWindowId(handle.hwnd)
+        is NativeWindowHandle.X11 -> player.setWindowId(handle.window)
+        is NativeWindowHandle.MacLayerHost -> handle.setLayer(renderer.layerAddress)
+    }
+}
+```
+
+- On Windows the handle is the `HWND` of the canvas. On Linux it is the X11 window and the address of its `Display`.
+- macOS gives no view for a canvas. AWT shows one `CALayer` of the client over the canvas and keeps it on the bounds of
+  the canvas.
+- A handle is valid from `onSurfaceReady` to `onSurfaceGone`. A canvas that gets a new native window reports gone, then
+  ready, so get the handle again each time.
+- The handle needs a JNI library. Add `kitecanvas-surface-natives-<platform>` for each system and CPU that the app ships
+  on: `macos-arm64`, `macos-x64`, `linux-x64`, `linux-arm64`, `windows-x64` or `windows-arm64`. Without it, the call
+  throws an `IllegalStateException` that names the artifact to add.
+- An app that never calls `nativeWindowHandle` loads no native code.
+- A headless JVM and the Wayland toolkit of the JDK have no window handle.
+
 ## Compose
 
 `KiteSurface(client, modifier, kind)` in `kitecanvas-surface-compose` shows the host of the platform in Compose.

@@ -7,6 +7,30 @@ public final class io/github/yuroyami/kitecanvas/surface/KiteSurfaceCanvas : jav
 	public final fun setClient (Lio/github/yuroyami/kitecanvas/surface/SurfaceClient;)V
 }
 
+public abstract class io/github/yuroyami/kitecanvas/surface/NativeWindowHandle {
+}
+
+public final class io/github/yuroyami/kitecanvas/surface/NativeWindowHandle$MacLayerHost : io/github/yuroyami/kitecanvas/surface/NativeWindowHandle {
+	public final fun removeLayer ()V
+	public final fun setLayer (J)V
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/yuroyami/kitecanvas/surface/NativeWindowHandle$Win32 : io/github/yuroyami/kitecanvas/surface/NativeWindowHandle {
+	public final fun getHwnd ()J
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/yuroyami/kitecanvas/surface/NativeWindowHandle$X11 : io/github/yuroyami/kitecanvas/surface/NativeWindowHandle {
+	public final fun getDisplay ()J
+	public final fun getWindow ()J
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/yuroyami/kitecanvas/surface/NativeWindowHandles {
+	public static final fun nativeWindowHandle (Ljava/awt/Canvas;)Lio/github/yuroyami/kitecanvas/surface/NativeWindowHandle;
+}
+
 public final class io/github/yuroyami/kitecanvas/surface/SurfaceBinding {
 	public fun <init> (Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function1;ZLkotlin/jvm/functions/Function1;)V
 	public synthetic fun <init> (Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function1;ZLkotlin/jvm/functions/Function1;ILkotlin/jvm/internal/DefaultConstructorMarker;)V

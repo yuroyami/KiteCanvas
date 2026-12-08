@@ -18,8 +18,10 @@ import javax.swing.WindowConstants
 import org.junit.jupiter.api.Assumptions.assumeFalse
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import org.junit.jupiter.api.extension.ExtendWith
 
 /** KiteSurface in a real Compose window. The test skips on a headless JVM. */
+@ExtendWith(ScreenLock::class)
 class KiteSurfaceTest {
 
     private class Recording(private val name: String, private val events: MutableList<String>) : SurfaceClient<Canvas> {

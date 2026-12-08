@@ -40,6 +40,11 @@ jobs:
           key: kotlin-toolchain-${{ runner.os }}-${{ hashFiles('kotlin', 'project.yaml', '**/module.yaml', '*.module-template.yaml', 'libs.versions.toml', 'build-plugins/**/module.yaml') }}
           restore-keys: kotlin-toolchain-${{ runner.os }}-
 
+      # zig builds the JNI library of the kitecanvas-surface-natives modules.
+      - uses: mlugg/setup-zig@v2
+        with:
+          version: 0.17.1
+
       - name: Install the Android SDK platform
         run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2" "build-tools;37.0.0"'
 

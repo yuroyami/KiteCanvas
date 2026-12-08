@@ -2,6 +2,7 @@ modules:
   - build-plugins/abi-check
   - build-plugins/dokka
   - build-plugins/klib-abi-check
+  - build-plugins/natives
   - kitecanvas-pixels
   - kitecanvas-pixels-browser
   - kitecanvas-pixels-compose
@@ -9,6 +10,12 @@ modules:
   - kitecanvas-pixels-testkit
   - kitecanvas-surface
   - kitecanvas-surface-compose
+  - kitecanvas-surface-natives-linux-arm64
+  - kitecanvas-surface-natives-linux-x64
+  - kitecanvas-surface-natives-macos-arm64
+  - kitecanvas-surface-natives-macos-x64
+  - kitecanvas-surface-natives-windows-arm64
+  - kitecanvas-surface-natives-windows-x64
   - kitecanvas-surface-pixels
   - kitecanvas-vector
 
@@ -16,3 +23,4 @@ plugins:
   - //build-plugins/abi-check
   - //build-plugins/dokka
   - //build-plugins/klib-abi-check
+  - //build-plugins/natives
