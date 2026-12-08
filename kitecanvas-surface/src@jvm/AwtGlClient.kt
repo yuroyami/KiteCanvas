@@ -53,7 +53,10 @@ public class AwtGlClient(private val client: GlSurfaceClient) : SurfaceClient<Ca
                 return
             }
         }
-        loop = GlRenderLoop(client, JavaRenderThread("KiteCanvas GL"), backend).also { it.start(widthPx, heightPx) }
+        val started = GlRenderLoop(client, JavaRenderThread("KiteCanvas GL"), backend).also { it.start(widthPx, heightPx) }
+        loop = started
+        // On X11 the first frame can come before the window shows, and an expose clears the window.
+        (surface as? KiteSurfaceCanvas)?.onPaint = { started.requestFrame() }
     }
 
     override fun onSurfaceResized(surface: Canvas, widthPx: Int, heightPx: Int) {
@@ -63,6 +66,7 @@ public class AwtGlClient(private val client: GlSurfaceClient) : SurfaceClient<Ca
     /** Waits until the client has freed its GL objects, then frees the context. */
     override fun onSurfaceGone(surface: Canvas) {
         surface.removeComponentListener(followBounds)
+        (surface as? KiteSurfaceCanvas)?.onPaint = null
         loop?.stop()
         loop = null
         layerHost?.removeLayer()

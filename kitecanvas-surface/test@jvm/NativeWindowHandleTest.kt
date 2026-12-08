@@ -41,12 +41,15 @@ class NativeWindowHandleTest {
             events += "ready"
             handles += surface.nativeWindowHandle()
             assertEquals(NativeBridge.OK, NativeBridge.fillForTest(surface, rgb))
+            // Like a real renderer, fill again after each paint: on X11 and Windows a paint clears the window.
+            (surface as KiteSurfaceCanvas).onPaint = { NativeBridge.fillForTest(surface, rgb) }
         }
         override fun onSurfaceResized(surface: Canvas, widthPx: Int, heightPx: Int) {
             assertEquals(NativeBridge.OK, NativeBridge.fillForTest(surface, rgb))
         }
         override fun onSurfaceGone(surface: Canvas) {
             events += "gone"
+            (surface as KiteSurfaceCanvas).onPaint = null
         }
     }
 

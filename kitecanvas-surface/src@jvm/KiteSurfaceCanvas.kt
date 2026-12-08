@@ -3,6 +3,7 @@
 package io.github.yuroyami.kitecanvas.surface
 
 import java.awt.Canvas
+import java.awt.Graphics
 import java.awt.event.ComponentAdapter
 import java.awt.event.ComponentEvent
 import kotlin.math.roundToInt
@@ -42,6 +43,21 @@ public class KiteSurfaceCanvas : Canvas() {
                 value?.onSurfaceReady(this, widthPx, heightPx)
             }
         }
+
+    /**
+     * Runs on the event thread each time AWT paints the canvas. AWT has cleared the window by then,
+     * so a client that draws only on request draws again here.
+     */
+    internal var onPaint: (() -> Unit)? = null
+
+    /** Paints without the clear of [Canvas.update]: the client owns the pixels of the canvas. */
+    override fun update(g: Graphics) {
+        paint(g)
+    }
+
+    override fun paint(g: Graphics) {
+        onPaint?.invoke()
+    }
 
     init {
         addComponentListener(object : ComponentAdapter() {
