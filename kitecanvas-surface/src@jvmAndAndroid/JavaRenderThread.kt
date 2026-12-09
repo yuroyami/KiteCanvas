@@ -32,7 +32,7 @@ internal class JavaRenderThread(name: String) : RenderThread {
     val isCurrent: Boolean get() = Thread.currentThread() === thread
 
     override fun post(task: () -> Unit) {
-        tasks.put(task)
+        tasks.add(task)
     }
 
     override fun runAndWait(task: () -> Unit) {
@@ -40,7 +40,7 @@ internal class JavaRenderThread(name: String) : RenderThread {
         if (!thread.isAlive) return
         val done = CountDownLatch(1)
         var failure: Throwable? = null
-        tasks.put {
+        tasks.add {
             try {
                 task()
             } catch (error: Throwable) {
@@ -49,12 +49,22 @@ internal class JavaRenderThread(name: String) : RenderThread {
                 done.countDown()
             }
         }
-        done.await()
+        // An interrupt must not end the wait: a stop that returned early would free the context under a running client.
+        var interrupted = false
+        while (true) {
+            try {
+                done.await()
+                break
+            } catch (_: InterruptedException) {
+                interrupted = true
+            }
+        }
+        if (interrupted) Thread.currentThread().interrupt()
         failure?.let { throw it }
     }
 
     override fun quit() {
-        tasks.put(quitTask)
+        tasks.add(quitTask)
     }
 
     /** Waits until the thread has ended. For tests. */

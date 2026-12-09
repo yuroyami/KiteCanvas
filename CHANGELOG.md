@@ -5,6 +5,8 @@
 - `GpuImage.newestFrame(drawTimeMs)` gives the newest frame as an `ImageBitmap`, for a composable that draws the
   frames itself instead of `GpuImageView`. That composable calls the new `ReleaseGpuImageFrames(image)`, which frees
   each buffer once the UI renderer has finished the draws that showed it. (#102)
+- `GpuImage.close()`, `EglGlClient.onSurfaceGone` and `EglOffscreenGl.close()` now wait for the client also on an
+  interrupted thread, and keep the interrupt. Before, the wait threw `InterruptedException`. (#103)
 
 ## 0.2.1 - 2026-12-09
 
