@@ -45,6 +45,12 @@ internal interface GlBackend {
 
     /** Waits until the GPU has run every GL call so far. The context is current. */
     fun finish() = Unit
+
+    /**
+     * Draws into [window] from now on, with the same context. The old window surface is freed before
+     * this returns. The context is current. Only a backend that draws into a window supports it.
+     */
+    fun replaceWindow(window: Any): Unit = throw UnsupportedOperationException("This GL host has no window to replace")
 }
 
 /**
@@ -100,6 +106,36 @@ internal class GlRenderLoop(
             this.heightPx = heightPx
             client.onSurfaceResized(this)
         }
+    }
+
+    /**
+     * Moves the context to [window], which has the size [widthPx] by [heightPx]. The client gets
+     * [GlSurfaceClient.onSurfaceResized], then one frame. [oldWindowFree] runs on the render thread
+     * once the old window is free. The call does not wait: a draw that waits for a buffer of the old
+     * window can need the caller's thread to free one.
+     */
+    fun replaceWindow(window: Any, widthPx: Int, heightPx: Int, oldWindowFree: () -> Unit) {
+        thread.post {
+            if (!ready) {
+                oldWindowFree()
+                return@post
+            }
+            backend.makeCurrent()
+            try {
+                backend.replaceWindow(window)
+            } finally {
+                oldWindowFree()
+            }
+            this.widthPx = widthPx
+            this.heightPx = heightPx
+            if (paused) {
+                pausedWidthPx = widthPx
+                pausedHeightPx = heightPx
+            } else {
+                client.onSurfaceResized(this)
+            }
+        }
+        requestFrame()
     }
 
     /**

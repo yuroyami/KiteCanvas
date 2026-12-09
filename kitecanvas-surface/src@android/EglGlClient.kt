@@ -39,6 +39,25 @@ public class EglGlClient(private val client: GlSurfaceClient) : SurfaceClient<Su
     override fun onSurfaceGone(surface: Surface) {
         loops.remove(surface)?.stop()
     }
+
+    /**
+     * Moves the context of [old] to [next] of [widthPx] by [heightPx] pixels, with no new context.
+     * The client keeps its GL objects and gets [GlSurfaceClient.onSurfaceResized].
+     *
+     * The call does not wait. [oldIsFree] runs on the render thread once the EGL surface of [old] is
+     * gone, and [old] can be released from then on. It runs at once when [old] has no context.
+     */
+    public fun onSurfaceReplaced(old: Surface, next: Surface, widthPx: Int, heightPx: Int, oldIsFree: () -> Unit) {
+        if (old === next) {
+            onSurfaceResized(next, widthPx, heightPx)
+            oldIsFree()
+            return
+        }
+        val loop = loops.remove(old) ?: return oldIsFree()
+        loops.remove(next)?.stop()
+        loops[next] = loop
+        loop.replaceWindow(next, widthPx, heightPx, oldIsFree)
+    }
 }
 
 /**
@@ -72,7 +91,7 @@ public class EglOffscreenGl(client: GlSurfaceClient, widthPx: Int, heightPx: Int
 }
 
 /** A [GlBackend] with EGL14. It draws into [window], or into a pbuffer when [window] is null. */
-internal class EglGlBackend(private val window: Surface?) : GlBackend {
+internal class EglGlBackend(private var window: Surface?) : GlBackend {
 
     private var display: EGLDisplay = EGL14.EGL_NO_DISPLAY
     private var context: EGLContext = EGL14.EGL_NO_CONTEXT
@@ -158,6 +177,16 @@ internal class EglGlBackend(private val window: Surface?) : GlBackend {
         EGL14.eglDestroySurface(display, surface)
         surface = EGL14.EGL_NO_SURFACE
         createSurface(widthPx, heightPx)
+        makeCurrent()
+    }
+
+    override fun replaceWindow(window: Any) {
+        check(this.window != null) { "A pbuffer has no window to replace" }
+        EGL14.eglMakeCurrent(display, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_CONTEXT)
+        EGL14.eglDestroySurface(display, surface)
+        surface = EGL14.EGL_NO_SURFACE
+        this.window = window as Surface
+        createSurface(0, 0)
         makeCurrent()
     }
 

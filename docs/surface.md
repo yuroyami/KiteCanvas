@@ -205,18 +205,24 @@ fun Scene(renderer: GlSurfaceClient) {
 
 ### GPU frames in Compose on Android
 
-`GpuImage(widthPx, heightPx, client)` gives a `GlSurfaceClient` a ring of hardware buffers. `GpuImageView(image)`
-draws the newest frame as Compose content, so Compose clip, alpha and rotation apply to it. No frame is copied to
-CPU memory.
+`GpuImage(widthPx, heightPx, client)` gives a `GlSurfaceClient` an OpenGL ES context and a ring of buffers.
+`GpuImageView(image)` draws the newest frame as Compose content, so Compose clip, alpha and rotation apply to it.
 
 ```kotlin
 val image = remember { GpuImage(1920, 1080, renderer) }
 GpuImageView(image, Modifier.fillMaxSize())
 ```
 
-- It needs API 31. Call `GpuImage.isSupported()` first, and use pixel frames where it returns `false`.
-- A buffer is written again only after the GPU finished every frame that drew it. The frame metrics of the window
-  give that proof, so the view must be in an activity window.
+- From API 31 the frames stay on the GPU. Below API 31 the image copies each frame into one bitmap in CPU memory.
+  `image.staysOnGpu` says which path runs. The client code is the same for both.
+- On the GPU path, a buffer is written again only after the GPU finished every frame that drew it. The frame metrics
+  of the window give that proof, so the view must be in an activity window.
+- From API 33 the image waits for the GPU fence of each frame on its own thread. Below API 33 the render thread
+  calls `glFinish` after each frame.
+- `image.resize(widthPx, heightPx)` gives the frames a new size with the same context. The client gets
+  `onSurfaceResized`. The old frame stays on screen until a frame of the new size comes.
+- `GpuImageView(image, modifier, contentScale, filterQuality)` scales the frame by a `ContentScale` and centres it.
+  The two-argument form stretches the frame to the view.
 - Call `close()` after the last `GpuImageView` of the image has left the composition.
 
 ## Pixel frames

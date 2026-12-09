@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.2.1 - unreleased
+
+- `GpuImage.resize(widthPx, heightPx)` gives the frames a new size with the same OpenGL ES context. (#101)
+- `GpuImage` now works below API 31: it copies each frame into a bitmap in CPU memory there. `GpuImage.staysOnGpu`
+  says which path runs, and `GpuImage.isSupported()` now always returns `true`. (#101)
+- From API 33, `GpuImage` waits for the GPU fence of each frame on its image thread, instead of a `glFinish` after
+  each frame on the render thread. (#101)
+- A new `GpuImageView` overload takes a `ContentScale` and a `FilterQuality`. (#101)
+- `EglGlClient.onSurfaceReplaced` moves a context to another `Surface` with no new context. (#101)
+
 ## 0.2.0 - 2026-12-09
 
 It publishes the surface layer: three modules that host a native video or GPU surface in a platform view or in

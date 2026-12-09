@@ -4,6 +4,7 @@ public final class io/github/yuroyami/kitecanvas/surface/EglGlClient : io/github
 	public synthetic fun onSurfaceGone (Ljava/lang/Object;)V
 	public fun onSurfaceReady (Landroid/view/Surface;II)V
 	public synthetic fun onSurfaceReady (Ljava/lang/Object;II)V
+	public final fun onSurfaceReplaced (Landroid/view/Surface;Landroid/view/Surface;IILkotlin/jvm/functions/Function0;)V
 	public fun onSurfaceResized (Landroid/view/Surface;II)V
 	public synthetic fun onSurfaceResized (Ljava/lang/Object;II)V
 }

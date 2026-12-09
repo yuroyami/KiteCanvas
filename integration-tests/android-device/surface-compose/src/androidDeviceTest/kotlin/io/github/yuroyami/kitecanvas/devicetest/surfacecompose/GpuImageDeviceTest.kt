@@ -23,17 +23,23 @@ import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** GpuImage in a Compose activity on a real device, from API 31. */
+/** GpuImage in a Compose activity on a real device: frames on the GPU from API 31, copied to CPU memory below. */
 @RunWith(AndroidJUnit4::class)
 class GpuImageDeviceTest {
 
     /** Fills each frame with red and blue in turn, and asks for the next frame at once. */
     private class Alternating : GlSurfaceClient {
         val frames = AtomicInteger()
-        override fun onContextReady(surface: GlSurface) = surface.requestFrame()
+        val contexts = AtomicInteger()
+        @Volatile var drawnSize = ""
+        override fun onContextReady(surface: GlSurface) {
+            contexts.incrementAndGet()
+            surface.requestFrame()
+        }
         override fun onSurfaceResized(surface: GlSurface) = surface.requestFrame()
         override fun onDrawFrame(surface: GlSurface): Boolean {
             val red = frames.getAndIncrement() % 2 == 0
+            drawnSize = "${surface.widthPx}x${surface.heightPx}"
             GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, surface.framebuffer)
             GLES20.glViewport(0, 0, surface.widthPx, surface.heightPx)
             GLES20.glClearColor(if (red) 1f else 0f, 0f, if (red) 0f else 1f, 1f)
@@ -52,7 +58,6 @@ class GpuImageDeviceTest {
 
     @Test
     fun everyScreenshotHoldsOneColourOnly() {
-        assumeTrue(Build.VERSION.SDK_INT >= 31)
         val client = Alternating()
         val image = GpuImage(256, 256, client)
         val scenario = show(image)
@@ -97,6 +102,33 @@ class GpuImageDeviceTest {
         } finally {
             scenario.close()
             image.close()
+        }
+    }
+
+    @Test
+    fun aResizeKeepsTheContextAndDrawsAtTheNewSize() {
+        val client = Alternating()
+        val image = GpuImage(64, 64, client)
+        assertTrue(image.staysOnGpu == (Build.VERSION.SDK_INT >= 31), "staysOnGpu is ${image.staysOnGpu} on API ${Build.VERSION.SDK_INT}")
+        val scenario = show(image)
+        try {
+            waitFor("ten frames") { client.frames.get() >= 10 }
+            InstrumentationRegistry.getInstrumentation().runOnMainSync { image.resize(128, 96) }
+            val afterResize = client.frames.get()
+            waitFor("ten frames at 128x96") { client.drawnSize == "128x96" && client.frames.get() >= afterResize + 10 }
+            assertTrue(client.contexts.get() == 1, "the resize made ${client.contexts.get()} contexts")
+            assertTrue(image.widthPx == 128 && image.heightPx == 96, "the image is ${image.widthPx}x${image.heightPx}")
+        } finally {
+            scenario.close()
+            image.close()
+        }
+    }
+
+    private fun waitFor(what: String, condition: () -> Boolean) {
+        val end = System.nanoTime() + 20_000_000_000L
+        while (!condition()) {
+            assertTrue(System.nanoTime() < end, "no $what in 20 seconds")
+            Thread.sleep(20)
         }
     }
 }

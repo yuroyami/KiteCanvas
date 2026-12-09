@@ -4,9 +4,11 @@ public final class io/github/yuroyami/kitecanvas/surface/compose/GpuImage : java
 	public fun <init> (IILio/github/yuroyami/kitecanvas/surface/GlSurfaceClient;)V
 	public fun close ()V
 	public final fun getHeightPx ()I
+	public final fun getStaysOnGpu ()Z
 	public final fun getWidthPx ()I
 	public static final fun isSupported ()Z
 	public final fun requestFrame ()V
+	public final fun resize (II)V
 }
 
 public final class io/github/yuroyami/kitecanvas/surface/compose/GpuImage$Companion {
@@ -15,6 +17,7 @@ public final class io/github/yuroyami/kitecanvas/surface/compose/GpuImage$Compan
 
 public final class io/github/yuroyami/kitecanvas/surface/compose/GpuImage_androidKt {
 	public static final fun GpuImageView (Lio/github/yuroyami/kitecanvas/surface/compose/GpuImage;Landroidx/compose/ui/Modifier;Landroidx/compose/runtime/Composer;II)V
+	public static final fun GpuImageView-DJqXB-Q (Lio/github/yuroyami/kitecanvas/surface/compose/GpuImage;Landroidx/compose/ui/Modifier;Landroidx/compose/ui/layout/ContentScale;ILandroidx/compose/runtime/Composer;II)V
 }
 
 public final class io/github/yuroyami/kitecanvas/surface/compose/KiteGlSurface_androidKt {

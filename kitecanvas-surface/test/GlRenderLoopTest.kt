@@ -40,6 +40,7 @@ internal class RecordingBackend(private val log: MutableList<String>) : GlBacken
     override fun present() { log += "backend present" }
     override fun destroy() { log += "backend destroy" }
     override fun finish() { log += "backend finish" }
+    override fun replaceWindow(window: Any) { log += "backend window $window" }
 }
 
 internal class RecordingGlClient(private val log: MutableList<String>, private val show: Boolean = true) : GlSurfaceClient {
@@ -172,5 +173,39 @@ class GlRenderLoopTest {
             ),
             log,
         )
+    }
+
+    @Test
+    fun aReplacedWindowKeepsTheContextAndResizesTheClient() {
+        val log = mutableListOf<String>()
+        val thread = ManualRenderThread()
+        val loop = GlRenderLoop(RecordingGlClient(log), thread, RecordingBackend(log))
+
+        loop.start(100, 50)
+        thread.runAll()
+        loop.replaceWindow("next", 300, 120) { log += "old free" }
+        thread.runAll()
+
+        assertEquals(
+            listOf(
+                "backend create 100x50", "ready 100x50 fb 7 OpenGlEs 3.0",
+                "backend window next", "old free", "resized 300x120",
+                "draw", "backend present",
+            ),
+            log,
+        )
+        assertEquals(300, loop.widthPx)
+    }
+
+    @Test
+    fun aWindowReplacedBeforeTheContextExistsDoesNothing() {
+        val log = mutableListOf<String>()
+        val thread = ManualRenderThread()
+        val loop = GlRenderLoop(RecordingGlClient(log), thread, RecordingBackend(log))
+
+        loop.replaceWindow("next", 300, 120) { log += "old free" }
+        thread.runAll()
+
+        assertEquals(listOf("old free"), log)
     }
 }

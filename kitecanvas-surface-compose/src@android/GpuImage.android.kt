@@ -18,42 +18,60 @@ import android.os.HandlerThread
 import android.os.Looper
 import android.view.FrameMetrics
 import android.view.Window
-import androidx.annotation.RequiresApi
 import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import io.github.yuroyami.kitecanvas.surface.EglGlClient
 import io.github.yuroyami.kitecanvas.surface.GlSurface
 import io.github.yuroyami.kitecanvas.surface.GlSurfaceClient
+import java.nio.ByteBuffer
+import java.time.Duration
+import kotlin.math.roundToInt
 
 /**
- * Frames that a [GlSurfaceClient] draws on the GPU, for Compose with no copy to CPU memory.
- * It is the GPU twin of `LiveImage`. Show it with [GpuImageView].
+ * Frames that a [GlSurfaceClient] draws on the GPU, for Compose. It is the GPU twin of
+ * `LiveImage`. Show it with [GpuImageView].
  *
- * The image owns an OpenGL ES context and a ring of hardware buffers of [widthPx] by [heightPx]
- * pixels. Each frame that the client shows fills one buffer. Compose draws the newest buffer
- * through a hardware bitmap, so Compose clip, alpha and rotation apply to it.
+ * The image owns an OpenGL ES context and buffers of [widthPx] by [heightPx] pixels. Each frame
+ * that the client shows fills one buffer, and Compose draws the newest frame.
  *
- * A buffer is written again only after the UI renderer has finished every frame that drew it. The
- * proof comes from the frame metrics of the window, which need API 31. Check [isSupported] and use
- * pixel frames below it.
+ * From API 31 the frames stay on the GPU: Compose draws each buffer through a hardware bitmap. A
+ * buffer is written again only after the UI renderer has finished every frame that drew it. The
+ * frame metrics of the window prove that, and they need API 31.
+ * Below API 31 the image copies each frame into one bitmap in CPU memory. [staysOnGpu] says which
+ * path runs. The client code is the same for both.
  *
  * Call [close] after the last [GpuImageView] that shows the image has left the composition.
  */
-@RequiresApi(Build.VERSION_CODES.S)
 public class GpuImage(
-    /** The width of each frame in pixels. */
-    public val widthPx: Int,
-    /** The height of each frame in pixels. */
-    public val heightPx: Int,
+    widthPx: Int,
+    heightPx: Int,
     client: GlSurfaceClient,
 ) : AutoCloseable {
+
+    /** The width of each frame in pixels. [resize] changes it. */
+    @Volatile
+    public var widthPx: Int = widthPx
+        private set
+
+    /** The height of each frame in pixels. [resize] changes it. */
+    @Volatile
+    public var heightPx: Int = heightPx
+        private set
+
+    /** `true` when the frames stay on the GPU (API 31 and newer), `false` when each frame is copied to CPU memory. */
+    public val staysOnGpu: Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
 
     internal class Frame(val image: Image, val bitmap: Bitmap) {
         fun release() {
@@ -64,30 +82,70 @@ public class GpuImage(
 
     private val thread = HandlerThread("KiteCanvas GpuImage").apply { start() }
     private val handler = Handler(thread.looper)
-    private val reader = ImageReader.newInstance(widthPx, heightPx, PixelFormat.RGBA_8888, BUFFERS, USAGE)
-    private val host = EglGlClient(FinishingClient(client))
+    private val main = Handler(Looper.getMainLooper())
     private val lock = Any()
     private val ledger = RetireLedger<Frame>()
     private var closed = false
+    @Volatile private var reader: ImageReader
+    private val host = EglGlClient(FinishingClient(client))
+
+    // The CPU path below API 31. The image thread fills a buffer, and the main thread copies the newest
+    // one into the bitmap. Compose draws on the main thread too, so it never sees a half-written bitmap.
+    private var pending: ByteBuffer? = null
+    private var pendingWidth = 0
+    private var pendingHeight = 0
+    private var spare: ByteBuffer? = null
+    private var cpuBitmap: Bitmap? = null
 
     // Compose reads it in the draw, so each new frame draws again.
     internal val version = mutableIntStateOf(0)
 
     init {
         require(widthPx > 0 && heightPx > 0) { "A GpuImage cannot be ${widthPx}x$heightPx" }
-        reader.setOnImageAvailableListener({ takeImages() }, handler)
+        reader = newReader(widthPx, heightPx)
         host.onSurfaceReady(reader.surface, widthPx, heightPx)
+    }
+
+    private fun newReader(width: Int, height: Int): ImageReader {
+        val next = if (staysOnGpu) {
+            ImageReader.newInstance(width, height, PixelFormat.RGBA_8888, BUFFERS, USAGE)
+        } else {
+            ImageReader.newInstance(width, height, PixelFormat.RGBA_8888, CPU_BUFFERS)
+        }
+        next.setOnImageAvailableListener({ if (staysOnGpu) takeImages(it) else copyImages(it) }, handler)
+        return next
+    }
+
+    /**
+     * Gives the frames a new size, with the same context. The client gets
+     * [GlSurfaceClient.onSurfaceResized] and then draws into buffers of the new size. The frame on
+     * screen stays until a frame of the new size comes. Call it on the main thread.
+     */
+    public fun resize(widthPx: Int, heightPx: Int) {
+        require(widthPx > 0 && heightPx > 0) { "A GpuImage cannot be ${widthPx}x$heightPx" }
+        val old = synchronized(lock) {
+            if (closed || (widthPx == this.widthPx && heightPx == this.heightPx)) return
+            val old = reader
+            reader = newReader(widthPx, heightPx)
+            this.widthPx = widthPx
+            this.heightPx = heightPx
+            old
+        }
+        // A bitmap keeps its own reference to its buffer, so the frames of the old size stay valid after
+        // the old reader closes. The image thread closes it after the images it has already taken.
+        host.onSurfaceReplaced(old.surface, reader.surface, widthPx, heightPx) { handler.post { old.close() } }
     }
 
     // Runs on the image thread. A buffer that the client queued while every buffer was held waits
     // in the reader, so a release also calls it.
-    private fun takeImages() {
+    private fun takeImages(source: ImageReader) {
         while (true) {
             val image = try {
-                reader.acquireNextImage()
+                source.acquireNextImage()
             } catch (full: IllegalStateException) {
                 return
             } ?: return
+            awaitFence(image)
             val buffer = image.hardwareBuffer
             val bitmap = buffer?.let { Bitmap.wrapHardwareBuffer(it, ColorSpace.get(ColorSpace.Named.SRGB)) }
             buffer?.close()
@@ -104,9 +162,70 @@ public class GpuImage(
         }
     }
 
+    // The UI renderer reads a hardware bitmap with no fence, so the image thread waits for the GPU
+    // here. That keeps the render thread free. Below API 33 the client finishes each frame instead.
+    private fun awaitFence(image: Image) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+        image.fence.use { fence -> if (fence.isValid) fence.await(FENCE_TIMEOUT) }
+    }
+
+    // Runs on the image thread below API 31. Locking a CPU image waits for the GPU by itself.
+    private fun copyImages(source: ImageReader) {
+        val image = try {
+            source.acquireLatestImage()
+        } catch (closedReader: IllegalStateException) {
+            return
+        } ?: return
+        val width = image.width
+        val height = image.height
+        val bytes = width * height * 4
+        val target = synchronized(lock) { spare.also { spare = null } }?.takeIf { it.capacity() >= bytes }
+            ?: ByteBuffer.allocateDirect(bytes)
+        try {
+            val plane = image.planes[0]
+            val rows = plane.buffer
+            target.clear()
+            for (row in 0 until height) {
+                rows.limit(row * plane.rowStride + width * 4)
+                rows.position(row * plane.rowStride)
+                target.put(rows)
+            }
+            target.flip()
+        } finally {
+            image.close()
+        }
+        val post = synchronized(lock) {
+            if (closed) return
+            val dropped = pending
+            pending = target
+            pendingWidth = width
+            pendingHeight = height
+            // The main thread has not taken the last frame yet. It takes this one instead.
+            if (dropped != null) spare = dropped
+            dropped == null
+        }
+        if (post) main.post(::showPending)
+    }
+
+    // Runs on the main thread below API 31.
+    private fun showPending() {
+        val (buffer, width, height) = synchronized(lock) {
+            val taken = pending ?: return
+            pending = null
+            Triple(taken, pendingWidth, pendingHeight)
+        }
+        val bitmap = cpuBitmap?.takeIf { it.width == width && it.height == height }
+            ?: Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).also { cpuBitmap = it }
+        buffer.rewind()
+        bitmap.copyPixelsFromBuffer(buffer)
+        synchronized(lock) { if (spare == null) spare = buffer }
+        version.intValue++
+    }
+
     /** Records that a draw at [drawTime] shows the newest frame, and returns its bitmap. */
-    internal fun recordNewest(drawTime: Long): Bitmap? = synchronized(lock) {
-        if (closed) null else ledger.recordNewest(drawTime)?.bitmap
+    internal fun recordNewest(drawTime: Long): Bitmap? {
+        if (!staysOnGpu) return cpuBitmap.takeIf { !closed }
+        return synchronized(lock) { if (closed) null else ledger.recordNewest(drawTime)?.bitmap }
     }
 
     /** The UI renderer finished the draw at [drawTime]. */
@@ -114,7 +233,7 @@ public class GpuImage(
         val free = synchronized(lock) { if (closed) emptyList() else ledger.proven(drawTime) }
         if (free.isEmpty()) return
         free.forEach { it.release() }
-        handler.post(::takeImages)
+        handler.post { takeImages(reader) }
     }
 
     /** Asks the client for one frame, as [GlSurface.requestFrame] does. */
@@ -129,6 +248,8 @@ public class GpuImage(
         val all = synchronized(lock) {
             if (closed) return
             closed = true
+            pending = null
+            spare = null
             ledger.releaseAll()
         }
         // Free buffers first: a producer that waits for a free buffer can then finish its frame.
@@ -136,10 +257,13 @@ public class GpuImage(
         host.onSurfaceGone(reader.surface)
         reader.close()
         thread.quitSafely()
+        main.post { cpuBitmap = null }
     }
 
-    // The UI renderer reads a hardware bitmap with no fence before API 33, so each frame finishes first.
+    // Below API 33 the UI renderer reads a hardware bitmap with no fence, so each frame finishes first.
     private inner class FinishingClient(private val client: GlSurfaceClient) : GlSurfaceClient {
+        private val finish = staysOnGpu && Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU
+
         override fun onContextReady(surface: GlSurface) {
             this@GpuImage.surface = surface
             client.onContextReady(surface)
@@ -149,7 +273,7 @@ public class GpuImage(
 
         override fun onDrawFrame(surface: GlSurface): Boolean {
             val show = client.onDrawFrame(surface)
-            if (show) GLES20.glFinish()
+            if (show && finish) GLES20.glFinish()
             return show
         }
 
@@ -162,46 +286,78 @@ public class GpuImage(
     public companion object {
         // Three buffers for draws in flight and one for the client to fill.
         private const val BUFFERS = 4
+        // One buffer for the client and one that the image thread copies.
+        private const val CPU_BUFFERS = 2
         private const val USAGE = HardwareBuffer.USAGE_GPU_SAMPLED_IMAGE or HardwareBuffer.USAGE_GPU_COLOR_OUTPUT
+        private val FENCE_TIMEOUT: Duration = Duration.ofSeconds(1)
 
-        /** `true` from API 31, where the window reports when the GPU finished a frame. */
+        /**
+         * Always `true`: a [GpuImage] works on every API level of this module.
+         * Below API 31 it copies each frame to CPU memory. Read [staysOnGpu] for that.
+         */
         @JvmStatic
-        public fun isSupported(): Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+        public fun isSupported(): Boolean = true
     }
 }
 
 /**
- * Draws the newest frame of [image], scaled to the size of [modifier].
+ * Draws the newest frame of [image], stretched to the size of [modifier].
  *
- * Use one view for each image. The view must be in a window of an activity, because the frame
- * metrics of that window prove when a buffer is free.
+ * Use one view for each image. From API 31 the view must be in a window of an activity, because
+ * the frame metrics of that window prove when a buffer is free.
  */
-@RequiresApi(Build.VERSION_CODES.S)
 @Composable
 public fun GpuImageView(image: GpuImage, modifier: Modifier = Modifier) {
+    GpuImageView(image, modifier, ContentScale.FillBounds, FilterQuality.Low)
+}
+
+/**
+ * Draws the newest frame of [image] in the size of [modifier], scaled by [contentScale] and centred.
+ * [filterQuality] is the filter for the scaling.
+ *
+ * Use one view for each image. From API 31 the view must be in a window of an activity, because
+ * the frame metrics of that window prove when a buffer is free.
+ */
+@Composable
+public fun GpuImageView(
+    image: GpuImage,
+    modifier: Modifier = Modifier,
+    contentScale: ContentScale,
+    filterQuality: FilterQuality = FilterQuality.Low,
+) {
     val view = LocalView.current
-    DisposableEffect(view, image) {
-        val window = view.context.findWindow()
-        val listener = Window.OnFrameMetricsAvailableListener { _, metrics, _ ->
-            // GPU_DURATION is set only after the GPU work of that frame is done.
-            if (metrics.getMetric(FrameMetrics.GPU_DURATION) >= 0) {
-                image.proven(metrics.getMetric(FrameMetrics.VSYNC_TIMESTAMP) / 1_000_000)
+    if (image.staysOnGpu) {
+        DisposableEffect(view, image) {
+            val window = view.context.findWindow()
+            val listener = Window.OnFrameMetricsAvailableListener { _, metrics, _ ->
+                // GPU_DURATION is set only after the GPU work of that frame is done.
+                if (metrics.getMetric(FrameMetrics.GPU_DURATION) >= 0) {
+                    image.proven(metrics.getMetric(FrameMetrics.VSYNC_TIMESTAMP) / 1_000_000)
+                }
             }
+            window?.addOnFrameMetricsAvailableListener(listener, Handler(Looper.getMainLooper()))
+            if (window == null) println("GpuImageView: the view has no activity window, so no buffer is freed until close")
+            onDispose { window?.removeOnFrameMetricsAvailableListener(listener) }
         }
-        window?.addOnFrameMetricsAvailableListener(listener, Handler(Looper.getMainLooper()))
-        if (window == null) println("GpuImageView: the view has no activity window, so no buffer is freed until close")
-        onDispose { window?.removeOnFrameMetricsAvailableListener(listener) }
     }
     Canvas(modifier) {
         image.version.intValue
         // View.drawingTime is the vsync time of this frame in milliseconds, as FrameMetrics reports it.
         val bitmap = image.recordNewest(view.drawingTime) ?: return@Canvas
-        drawImage(
-            bitmap.asImageBitmap(),
-            srcOffset = IntOffset.Zero,
-            srcSize = IntSize(bitmap.width, bitmap.height),
-            dstSize = IntSize(size.width.toInt(), size.height.toInt()),
-        )
+        val source = Size(bitmap.width.toFloat(), bitmap.height.toFloat())
+        val scale = contentScale.computeScaleFactor(source, size)
+        val drawn = IntSize((source.width * scale.scaleX).roundToInt(), (source.height * scale.scaleY).roundToInt())
+        val offset = Alignment.Center.align(drawn, IntSize(size.width.roundToInt(), size.height.roundToInt()), layoutDirection)
+        clipRect {
+            drawImage(
+                bitmap.asImageBitmap(),
+                srcOffset = IntOffset.Zero,
+                srcSize = IntSize(bitmap.width, bitmap.height),
+                dstOffset = offset,
+                dstSize = drawn,
+                filterQuality = filterQuality,
+            )
+        }
     }
 }
 
