@@ -59,6 +59,19 @@ class AwtGlClientTest {
         return Robot().getPixelColor(origin.x + x, origin.y + y)
     }
 
+    // A slow runner shows the GL frame later than settle() waits. Read until the colour comes, up to five seconds.
+    private fun colorWhen(canvas: KiteSurfaceCanvas, x: Int, y: Int, wanted: (Color) -> Boolean): Color {
+        val end = System.nanoTime() + 5_000_000_000L
+        while (true) {
+            val color = colorAt(canvas, x, y)
+            if (wanted(color) || System.nanoTime() > end) return color
+            Thread.sleep(50)
+        }
+    }
+
+    private val red: (Color) -> Boolean = { it.red > 180 && it.blue < 90 }
+    private val blue: (Color) -> Boolean = { it.blue > 180 && it.red < 90 }
+
     @Test
     fun aClientClearShowsOnScreenWithTheGlOriginAtTheBottom() {
         assumeTrue(AwtGlClient.isSupported(), "no OpenGL context for AWT here")
@@ -76,15 +89,15 @@ class AwtGlClientTest {
             settle()
             // A virtual machine, such as a macOS CI runner, can have no OpenGL at all.
             assumeTrue(client.events.any { it.startsWith("ready ") }, "no OpenGL context on this machine")
-            val top = colorAt(canvas, 100, 10)
-            val bottom = colorAt(canvas, 100, 110)
-            assertTrue(top.red > 180 && top.blue < 90, "the top shows $top, not red")
-            assertTrue(bottom.blue > 180 && bottom.red < 90, "the bottom shows $bottom, not blue")
+            val top = colorWhen(canvas, 100, 10, red)
+            val bottom = colorWhen(canvas, 100, 110, blue)
+            assertTrue(red(top), "the top shows $top, not red")
+            assertTrue(blue(bottom), "the bottom shows $bottom, not blue")
 
             onEdt { frame.setBounds(160, 160, 300, 180) }
             settle()
-            val grown = colorAt(canvas, 280, 170)
-            assertTrue(grown.blue > 180 && grown.red < 90, "the grown bottom shows $grown, not blue")
+            val grown = colorWhen(canvas, 280, 170, blue)
+            assertTrue(blue(grown), "the grown bottom shows $grown, not blue")
         } finally {
             onEdt { frame.dispose() }
         }
