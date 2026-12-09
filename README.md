@@ -44,10 +44,10 @@ fun Gradient() {
 
 ```kotlin
 commonMain.dependencies {
-    implementation("io.github.yuroyami:kitecanvas-pixels-compose:0.2.0")
+    implementation("io.github.yuroyami:kitecanvas-pixels-compose:0.2.1")
 }
 commonTest.dependencies {
-    implementation("io.github.yuroyami:kitecanvas-pixels-testkit:0.2.0")
+    implementation("io.github.yuroyami:kitecanvas-pixels-testkit:0.2.1")
 }
 ```
 
@@ -55,12 +55,12 @@ A project on the Kotlin Toolchain lists the same coordinates in its `module.yaml
 
 ```yaml
 dependencies:
-  - io.github.yuroyami:kitecanvas-pixels-compose:0.2.0
+  - io.github.yuroyami:kitecanvas-pixels-compose:0.2.1
 ```
 
 ## Modules
 
-KiteCanvas has three layers. A library gives its result to the layer that fits. 0.2.0 publishes the pixel layer and the surface layer.
+KiteCanvas has three layers. A library gives its result to the layer that fits. The pixel layer and the surface layer are published.
 
 | Layer | Modules | Job | State |
 |---|---|---|---|

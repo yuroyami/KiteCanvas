@@ -15,7 +15,7 @@ A hand-off named `asâ€¦` shares the array with the image. A hand-off named `toâ€
 
 ## Which module do I need?
 
-Every module has the group `io.github.yuroyami` and the version `0.2.0`.
+Every module has the group `io.github.yuroyami` and the version `0.2.1`.
 
 | I want to... | Module |
 |---|---|
@@ -36,10 +36,10 @@ so you do not add it a second time.
     kotlin {
         sourceSets {
             commonMain.dependencies {
-                implementation("io.github.yuroyami:kitecanvas-pixels-compose:0.2.0")
+                implementation("io.github.yuroyami:kitecanvas-pixels-compose:0.2.1")
             }
             commonTest.dependencies {
-                implementation("io.github.yuroyami:kitecanvas-pixels-testkit:0.2.0")
+                implementation("io.github.yuroyami:kitecanvas-pixels-testkit:0.2.1")
             }
         }
     }
@@ -49,10 +49,10 @@ so you do not add it a second time.
 
     ```yaml
     dependencies:
-      - io.github.yuroyami:kitecanvas-pixels-compose:0.2.0
+      - io.github.yuroyami:kitecanvas-pixels-compose:0.2.1
 
     test-dependencies:
-      - io.github.yuroyami:kitecanvas-pixels-testkit:0.2.0
+      - io.github.yuroyami:kitecanvas-pixels-testkit:0.2.1
     ```
 
 Each module builds for its own set of targets. Check [Targets and versions](targets-and-versions.md) before you add

@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.2.1 - unreleased
+## 0.2.1 - 2026-12-09
 
 - `GpuImage.resize(widthPx, heightPx)` gives the frames a new size with the same OpenGL ES context. (#101)
 - `GpuImage` now works below API 31: it copies each frame into a bitmap in CPU memory there. `GpuImage.staysOnGpu`
