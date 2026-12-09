@@ -2,7 +2,7 @@
 """Compare the files of a Maven Central zip with the committed list in scripts/central-files.txt.
 
 The zip must hold each file of the list, each with its .asc, .md5 and .sha1 file, and nothing else.
-Extra checksum files (.sha256, .sha512) are allowed. A surface or vector file is never allowed.
+Extra checksum files (.sha256, .sha512) are allowed. A vector file is never allowed.
 Only the kitecanvas-surface-natives artifacts may hold a native library, and no other POM may name them.
 
 Usage: python3 scripts/check-central-zip.py <zip> <version>
@@ -54,7 +54,7 @@ def main():
     for name in sorted(base):
         errors += [f"no {s} file for {name}" for s in SIDE_FILES if name + s not in names]
     errors += natives
-    errors += [f"a surface or vector file: {n}" for n in sorted(names) if "/kitecanvas-surface" in n or "/kitecanvas-vector" in n]
+    errors += [f"a vector file: {n}" for n in sorted(names) if "/kitecanvas-vector" in n]
     if errors:
         print(f"{zip_path} does not match scripts/central-files.txt ({len(errors)} problems):", file=sys.stderr)
         for error in errors:
