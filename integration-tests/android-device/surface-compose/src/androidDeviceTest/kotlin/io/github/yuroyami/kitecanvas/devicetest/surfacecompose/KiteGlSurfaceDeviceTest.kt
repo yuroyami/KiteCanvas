@@ -17,13 +17,19 @@ import io.github.yuroyami.kitecanvas.surface.GlSurface
 import io.github.yuroyami.kitecanvas.surface.GlSurfaceClient
 import io.github.yuroyami.kitecanvas.surface.compose.KiteGlSurface
 import java.util.Collections
+import java.util.concurrent.TimeUnit
 import kotlin.test.assertEquals
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.Timeout
 import org.junit.runner.RunWith
 
 /** KiteGlSurface in a Compose activity on a real device. */
 @RunWith(AndroidJUnit4::class)
 class KiteGlSurfaceDeviceTest {
+    // A stuck test fails with the stack of the stuck thread, not by running into the CI job's time limit.
+    @get:Rule
+    val timeout: Timeout = Timeout.builder().withTimeout(120, TimeUnit.SECONDS).withLookingForStuckThread(true).build()
 
     private class Recording(private val events: MutableList<String>) : GlSurfaceClient {
         override fun onContextReady(surface: GlSurface) {

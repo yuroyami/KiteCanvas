@@ -18,6 +18,7 @@ import io.github.yuroyami.kitecanvas.pixels.testkit.sourceOver
 import io.github.yuroyami.kitecanvas.pixels.toAndroidBitmap
 import io.github.yuroyami.kitecanvas.pixels.toPixelBuffer
 import java.nio.ByteBuffer
+import java.util.concurrent.TimeUnit
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
@@ -25,12 +26,17 @@ import kotlin.test.assertNotSame
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
 import org.junit.Assume.assumeTrue
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.Timeout
 import org.junit.runner.RunWith
 
 /** The Android hand-off of kitecanvas-pixels, on the bitmaps of a real device. */
 @RunWith(AndroidJUnit4::class)
 class AndroidBitmapsDeviceTest {
+    // A stuck test fails with the stack of the stuck thread, not by running into the CI job's time limit.
+    @get:Rule
+    val timeout: Timeout = Timeout.builder().withTimeout(120, TimeUnit.SECONDS).withLookingForStuckThread(true).build()
 
     private fun pairs(): List<Pair<PixelLayout, AlphaKind>> =
         PixelLayout.entries.flatMap { layout -> AlphaKind.entries.map { layout to it } }

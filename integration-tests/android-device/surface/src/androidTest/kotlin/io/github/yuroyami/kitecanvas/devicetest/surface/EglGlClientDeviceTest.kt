@@ -31,12 +31,17 @@ import java.util.concurrent.atomic.AtomicInteger
 import kotlin.math.abs
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.Timeout
 import org.junit.runner.RunWith
 
 /** The OpenGL ES host on a real device. */
 @RunWith(AndroidJUnit4::class)
 class EglGlClientDeviceTest {
+    // A stuck test fails with the stack of the stuck thread, not by running into the CI job's time limit.
+    @get:Rule
+    val timeout: Timeout = Timeout.builder().withTimeout(120, TimeUnit.SECONDS).withLookingForStuckThread(true).build()
 
     private val fill = Color.rgb(0x20, 0xC0, 0x60)
 

@@ -4,9 +4,9 @@ package io.github.yuroyami.kitecanvas.devicetest.compose
 
 import android.graphics.Bitmap
 import android.os.Build
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.Paint
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.yuroyami.kitecanvas.pixels.AlphaKind
@@ -19,15 +19,21 @@ import io.github.yuroyami.kitecanvas.pixels.testkit.TestPattern
 import io.github.yuroyami.kitecanvas.pixels.testkit.assertSamePixels
 import io.github.yuroyami.kitecanvas.pixels.testkit.checkerboard
 import io.github.yuroyami.kitecanvas.pixels.testkit.sourceOver
+import java.util.concurrent.TimeUnit
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import org.junit.Assume.assumeTrue
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.Timeout
 import org.junit.runner.RunWith
 
 /** The Compose hand-off of kitecanvas-pixels-compose, on the bitmaps of a real device. */
 @RunWith(AndroidJUnit4::class)
 class ImageBitmapsDeviceTest {
+    // A stuck test fails with the stack of the stuck thread, not by running into the CI job's time limit.
+    @get:Rule
+    val timeout: Timeout = Timeout.builder().withTimeout(120, TimeUnit.SECONDS).withLookingForStuckThread(true).build()
 
     private fun pairs(): List<Pair<PixelLayout, AlphaKind>> =
         PixelLayout.entries.flatMap { layout -> AlphaKind.entries.map { layout to it } }

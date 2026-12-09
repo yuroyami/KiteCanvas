@@ -18,13 +18,19 @@ import io.github.yuroyami.kitecanvas.surface.SurfaceClient
 import io.github.yuroyami.kitecanvas.surface.SurfaceKind
 import io.github.yuroyami.kitecanvas.surface.compose.KiteSurface
 import java.util.Collections
+import java.util.concurrent.TimeUnit
 import kotlin.test.assertEquals
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.Timeout
 import org.junit.runner.RunWith
 
 /** KiteSurface in a Compose activity on a real device, for both kinds of surface. */
 @RunWith(AndroidJUnit4::class)
 class KiteSurfaceDeviceTest {
+    // A stuck test fails with the stack of the stuck thread, not by running into the CI job's time limit.
+    @get:Rule
+    val timeout: Timeout = Timeout.builder().withTimeout(120, TimeUnit.SECONDS).withLookingForStuckThread(true).build()
 
     private class Recording(private val name: String, private val events: MutableList<String>) : SurfaceClient<Surface> {
         override fun onSurfaceReady(surface: Surface, widthPx: Int, heightPx: Int) {

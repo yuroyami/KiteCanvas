@@ -20,15 +20,21 @@ import io.github.yuroyami.kitecanvas.surface.GlSurfaceClient
 import io.github.yuroyami.kitecanvas.surface.compose.GpuImage
 import io.github.yuroyami.kitecanvas.surface.compose.GpuImageView
 import io.github.yuroyami.kitecanvas.surface.compose.ReleaseGpuImageFrames
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.assertTrue
 import org.junit.Assume.assumeTrue
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.Timeout
 import org.junit.runner.RunWith
 
 /** GpuImage in a Compose activity on a real device: frames on the GPU from API 31, copied to CPU memory below. */
 @RunWith(AndroidJUnit4::class)
 class GpuImageDeviceTest {
+    // A stuck test fails with the stack of the stuck thread, not by running into the CI job's time limit.
+    @get:Rule
+    val timeout: Timeout = Timeout.builder().withTimeout(120, TimeUnit.SECONDS).withLookingForStuckThread(true).build()
 
     /** Fills each frame with red and blue in turn, and asks for the next frame at once. */
     private class Alternating : GlSurfaceClient {
