@@ -44,10 +44,10 @@ fun Gradient() {
 
 ```kotlin
 commonMain.dependencies {
-    implementation("io.github.yuroyami:kitecanvas-pixels-compose:0.2.1")
+    implementation("io.github.yuroyami:kitecanvas-pixels-compose:0.2.2")
 }
 commonTest.dependencies {
-    implementation("io.github.yuroyami:kitecanvas-pixels-testkit:0.2.1")
+    implementation("io.github.yuroyami:kitecanvas-pixels-testkit:0.2.2")
 }
 ```
 
@@ -55,7 +55,7 @@ A project on the Kotlin Toolchain lists the same coordinates in its `module.yaml
 
 ```yaml
 dependencies:
-  - io.github.yuroyami:kitecanvas-pixels-compose:0.2.1
+  - io.github.yuroyami:kitecanvas-pixels-compose:0.2.2
 ```
 
 ## Modules

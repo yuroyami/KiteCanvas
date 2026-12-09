@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.2.2 - unreleased
+## 0.2.2 - 2026-12-09
 
 - `GpuImage.newestFrame(drawTimeMs)` gives the newest frame as an `ImageBitmap`, for a composable that draws the
   frames itself instead of `GpuImageView`. That composable calls the new `ReleaseGpuImageFrames(image)`, which frees
