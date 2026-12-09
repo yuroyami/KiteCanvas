@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.2.0 - unreleased
+## 0.2.0 - 2026-12-09
 
 It publishes the surface layer: three modules that host a native video or GPU surface in a platform view or in
 Compose, plus one JNI library for each desktop platform.

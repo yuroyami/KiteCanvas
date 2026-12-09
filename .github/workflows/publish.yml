@@ -1,6 +1,6 @@
 name: Publish
 
-# A release of the five published modules: built on one Mac, checked, signed and sent to Maven Central
+# A release of the published modules: built on one Mac, checked, signed and sent to Maven Central
 # as one deployment. It runs when the owner publishes a GitHub release, and by hand as a dry run that
 # builds, signs and checks the zip without uploading it. It never runs on a pull request.
 
@@ -79,6 +79,8 @@ jobs:
       - name: Compile every platform, one module and one platform at a time
         run: |
           for m in $MODULES; do
+            # A natives module holds only a JNI library and has no klib. The publish builds it.
+            case $m in kitecanvas-surface-natives-*) continue ;; esac
             tasks=$(./kotlin show tasks | sed -nE "s/^task (:$m:compile([A-Za-z0-9]+Release|Js|WasmJs|WasmWasi))( .*)?$/\1/p" | grep -vE 'Test|AndroidRelease$')
             test -n "$tasks"
             for task in $tasks; do
@@ -89,16 +91,19 @@ jobs:
           done
           ./kotlin build -p jvm -p android
 
-      # The klib checks take the five modules only: the step above compiles no klib of the others.
+      # The klib checks take the Kotlin modules only: the natives modules have no klib.
       - name: Check the public API against the dumps
         run: |
           ./kotlin check abi androidAbi
           args=""
-          for m in $MODULES; do args="$args -m $m"; done
+          for m in $MODULES; do
+            case $m in kitecanvas-surface-natives-*) continue ;; esac
+            args="$args -m $m"
+          done
           # shellcheck disable=SC2086
           ./kotlin check klibAbi klibOnlyAbi $args
 
-      # Each module.yaml names its modules with -m, so the publish takes exactly the five modules.
+      # Each module.yaml names its modules with -m, so the publish takes exactly the modules of MODULES.
       - name: List the modules for the toolchain
         id: modules
         run: |
