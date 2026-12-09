@@ -223,7 +223,23 @@ GpuImageView(image, Modifier.fillMaxSize())
   `onSurfaceResized`. The old frame stays on screen until a frame of the new size comes.
 - `GpuImageView(image, modifier, contentScale, filterQuality)` scales the frame by a `ContentScale` and centres it.
   The two-argument form stretches the frame to the view.
-- Call `close()` after the last `GpuImageView` of the image has left the composition.
+- Call `close()` after the last composable that shows the image has left the composition.
+
+To draw the frames in your own composable, call `image.newestFrame(drawTimeMs)` inside the draw, with the
+`View.drawingTime` of that draw. Call `ReleaseGpuImageFrames(image)` in the same composable, so the buffers are freed
+once the draws that showed them have finished.
+
+```kotlin
+val view = LocalView.current
+ReleaseGpuImageFrames(image)
+Canvas(Modifier.fillMaxSize()) {
+    val frame = image.newestFrame(view.drawingTime) ?: return@Canvas
+    drawImage(frame)
+}
+```
+
+- Draw the frame in the same draw only, and do not keep it: its buffer is written again after that draw.
+- Reading `newestFrame` in a draw makes the draw run again for each new frame.
 
 ## Pixel frames
 

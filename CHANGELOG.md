@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.2 - unreleased
+
+- `GpuImage.newestFrame(drawTimeMs)` gives the newest frame as an `ImageBitmap`, for a composable that draws the
+  frames itself instead of `GpuImageView`. That composable calls the new `ReleaseGpuImageFrames(image)`, which frees
+  each buffer once the UI renderer has finished the draws that showed it. (#102)
+
 ## 0.2.1 - 2026-12-09
 
 - `GpuImage.resize(widthPx, heightPx)` gives the frames a new size with the same OpenGL ES context. (#101)

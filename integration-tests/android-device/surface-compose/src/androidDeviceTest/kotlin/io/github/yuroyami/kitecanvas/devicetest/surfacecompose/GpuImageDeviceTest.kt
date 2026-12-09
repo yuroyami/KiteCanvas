@@ -7,8 +7,10 @@ import android.opengl.GLES20
 import android.os.Build
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -17,6 +19,7 @@ import io.github.yuroyami.kitecanvas.surface.GlSurface
 import io.github.yuroyami.kitecanvas.surface.GlSurfaceClient
 import io.github.yuroyami.kitecanvas.surface.compose.GpuImage
 import io.github.yuroyami.kitecanvas.surface.compose.GpuImageView
+import io.github.yuroyami.kitecanvas.surface.compose.ReleaseGpuImageFrames
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.assertTrue
 import org.junit.Assume.assumeTrue
@@ -121,6 +124,36 @@ class GpuImageDeviceTest {
         } finally {
             scenario.close()
             image.close()
+        }
+    }
+
+    // A composable that draws newestFrame itself must keep getting frames once every buffer has been on screen.
+    @Test
+    fun anOwnDrawWithNewestFrameKeepsGettingFrames() {
+        val client = Alternating()
+        val image = GpuImage(64, 64, client)
+        val drawn = AtomicInteger()
+        val scenario = ActivityScenario.launch(ComponentActivity::class.java)
+        scenario.onActivity {
+            it.setContent {
+                val view = LocalView.current
+                ReleaseGpuImageFrames(image)
+                Canvas(Modifier.size(100.dp)) {
+                    val frame = image.newestFrame(view.drawingTime) ?: return@Canvas
+                    drawImage(frame)
+                    drawn.incrementAndGet()
+                }
+            }
+        }
+        try {
+            waitFor("200 frames") { client.frames.get() >= 200 }
+            waitFor("100 draws") { drawn.get() >= 100 }
+        } finally {
+            scenario.close()
+            image.close()
+        }
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            assertTrue(image.newestFrame(0L) == null, "a closed image still gives a frame")
         }
     }
 

@@ -26,6 +26,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.layout.ContentScale
@@ -51,7 +52,10 @@ import kotlin.math.roundToInt
  * Below API 31 the image copies each frame into one bitmap in CPU memory. [staysOnGpu] says which
  * path runs. The client code is the same for both.
  *
- * Call [close] after the last [GpuImageView] that shows the image has left the composition.
+ * To draw the frames yourself instead of with [GpuImageView], call [newestFrame] in the draw and
+ * [ReleaseGpuImageFrames] in the same composable.
+ *
+ * Call [close] after the last composable that shows the image has left the composition.
  */
 public class GpuImage(
     widthPx: Int,
@@ -221,6 +225,20 @@ public class GpuImage(
         version.intValue++
     }
 
+    /**
+     * The newest frame, or `null` before the first frame and after [close]. Call it inside a draw on
+     * the main thread, with the `View.drawingTime` of that draw. Reading it in a draw makes the draw
+     * run again for each new frame.
+     *
+     * From API 31 the call records that this draw shows the frame. Its buffer is written again only
+     * after the UI renderer has finished that draw, which [ReleaseGpuImageFrames] proves. Draw the
+     * frame in the same draw only, and do not keep it.
+     */
+    public fun newestFrame(drawTimeMs: Long): ImageBitmap? {
+        version.intValue
+        return recordNewest(drawTimeMs)?.asImageBitmap()
+    }
+
     /** Records that a draw at [drawTime] shows the newest frame, and returns its bitmap. */
     internal fun recordNewest(drawTime: Long): Bitmap? {
         if (!staysOnGpu) return cpuBitmap.takeIf { !closed }
@@ -326,38 +344,49 @@ public fun GpuImageView(
     filterQuality: FilterQuality = FilterQuality.Low,
 ) {
     val view = LocalView.current
-    if (image.staysOnGpu) {
-        DisposableEffect(view, image) {
-            val window = view.context.findWindow()
-            val listener = Window.OnFrameMetricsAvailableListener { _, metrics, _ ->
-                // GPU_DURATION is set only after the GPU work of that frame is done.
-                if (metrics.getMetric(FrameMetrics.GPU_DURATION) >= 0) {
-                    image.proven(metrics.getMetric(FrameMetrics.VSYNC_TIMESTAMP) / 1_000_000)
-                }
-            }
-            window?.addOnFrameMetricsAvailableListener(listener, Handler(Looper.getMainLooper()))
-            if (window == null) println("GpuImageView: the view has no activity window, so no buffer is freed until close")
-            onDispose { window?.removeOnFrameMetricsAvailableListener(listener) }
-        }
-    }
+    ReleaseGpuImageFrames(image)
     Canvas(modifier) {
-        image.version.intValue
         // View.drawingTime is the vsync time of this frame in milliseconds, as FrameMetrics reports it.
-        val bitmap = image.recordNewest(view.drawingTime) ?: return@Canvas
-        val source = Size(bitmap.width.toFloat(), bitmap.height.toFloat())
+        val frame = image.newestFrame(view.drawingTime) ?: return@Canvas
+        val source = Size(frame.width.toFloat(), frame.height.toFloat())
         val scale = contentScale.computeScaleFactor(source, size)
         val drawn = IntSize((source.width * scale.scaleX).roundToInt(), (source.height * scale.scaleY).roundToInt())
         val offset = Alignment.Center.align(drawn, IntSize(size.width.roundToInt(), size.height.roundToInt()), layoutDirection)
         clipRect {
             drawImage(
-                bitmap.asImageBitmap(),
+                frame,
                 srcOffset = IntOffset.Zero,
-                srcSize = IntSize(bitmap.width, bitmap.height),
+                srcSize = IntSize(frame.width, frame.height),
                 dstOffset = offset,
                 dstSize = drawn,
                 filterQuality = filterQuality,
             )
         }
+    }
+}
+
+/**
+ * Frees the buffers of [image] once the UI renderer has finished the draws that showed them. Call it
+ * in the composable whose draw calls [GpuImage.newestFrame]. [GpuImageView] calls it by itself.
+ *
+ * From API 31 the composable must be in a window of an activity, because the frame metrics of that
+ * window prove when a draw has finished. Below API 31 it does nothing.
+ */
+@Composable
+public fun ReleaseGpuImageFrames(image: GpuImage) {
+    if (!image.staysOnGpu) return
+    val view = LocalView.current
+    DisposableEffect(view, image) {
+        val window = view.context.findWindow()
+        val listener = Window.OnFrameMetricsAvailableListener { _, metrics, _ ->
+            // GPU_DURATION is set only after the GPU work of that frame is done.
+            if (metrics.getMetric(FrameMetrics.GPU_DURATION) >= 0) {
+                image.proven(metrics.getMetric(FrameMetrics.VSYNC_TIMESTAMP) / 1_000_000)
+            }
+        }
+        window?.addOnFrameMetricsAvailableListener(listener, Handler(Looper.getMainLooper()))
+        if (window == null) println("ReleaseGpuImageFrames: the view has no activity window, so no buffer is freed until close")
+        onDispose { window?.removeOnFrameMetricsAvailableListener(listener) }
     }
 }
 
