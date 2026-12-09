@@ -36,7 +36,6 @@ import io.github.yuroyami.kitecanvas.surface.EglGlClient
 import io.github.yuroyami.kitecanvas.surface.GlSurface
 import io.github.yuroyami.kitecanvas.surface.GlSurfaceClient
 import java.nio.ByteBuffer
-import java.time.Duration
 import kotlin.math.roundToInt
 
 /**
@@ -166,7 +165,7 @@ public class GpuImage(
     // here. That keeps the render thread free. Below API 33 the client finishes each frame instead.
     private fun awaitFence(image: Image) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
-        image.fence.use { fence -> if (fence.isValid) fence.await(FENCE_TIMEOUT) }
+        image.fence.use { fence -> if (fence.isValid) fence.await(java.time.Duration.ofMillis(FENCE_TIMEOUT_MS)) }
     }
 
     // Runs on the image thread below API 31. Locking a CPU image waits for the GPU by itself.
@@ -289,7 +288,8 @@ public class GpuImage(
         // One buffer for the client and one that the image thread copies.
         private const val CPU_BUFFERS = 2
         private const val USAGE = HardwareBuffer.USAGE_GPU_SAMPLED_IMAGE or HardwareBuffer.USAGE_GPU_COLOR_OUTPUT
-        private val FENCE_TIMEOUT: Duration = Duration.ofSeconds(1)
+        // java.time needs API 26, so the companion keeps a plain number.
+        private const val FENCE_TIMEOUT_MS = 1_000L
 
         /**
          * Always `true`: a [GpuImage] works on every API level of this module.
