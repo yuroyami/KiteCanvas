@@ -89,7 +89,8 @@ class GpuImageDeviceTest {
                 Thread.sleep(37)
             }
             assertTrue(checked > 0, "no screenshot")
-            assertTrue(client.frames.get() > 60, "only ${client.frames.get()} frames")
+            // Frames follow the draws, and a slow emulator draws fewer than 60 per second.
+            waitFor("60 frames") { client.frames.get() > 60 }
         } finally {
             scenario.close()
             image.close()

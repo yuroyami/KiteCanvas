@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Below API 31, `GpuImage` now copies a new frame only after a draw took the last one, and posts no message per
+  frame to the main thread. Before, a client that draws without pause kept the main thread busy all the time, so
+  `ActivityScenario` and other code that waits for an idle main thread could wait for minutes. The client now draws no
+  faster than Compose shows the frames. (#105)
+
 ## 0.2.2 - 2026-12-09
 
 - `GpuImage.newestFrame(drawTimeMs)` gives the newest frame as an `ImageBitmap`, for a composable that draws the

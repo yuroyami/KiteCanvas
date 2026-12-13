@@ -52,6 +52,9 @@ import kotlin.math.roundToInt
  * Below API 31 the image copies each frame into one bitmap in CPU memory. [staysOnGpu] says which
  * path runs. The client code is the same for both.
  *
+ * Below API 31 the client also draws no faster than Compose shows the frames. While a copied frame
+ * waits for a draw, a client that asks for more frames waits for a free buffer.
+ *
  * To draw the frames yourself instead of with [GpuImageView], call [newestFrame] in the draw and
  * [ReleaseGpuImageFrames] in the same composable.
  *
@@ -76,6 +79,9 @@ public class GpuImage(
     /** `true` when the frames stay on the GPU (API 31 and newer), `false` when each frame is copied to CPU memory. */
     public val staysOnGpu: Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
 
+    // A frame of the CPU path: the pixels of one image, row after row with no padding.
+    internal class CpuFrame(val pixels: ByteBuffer, val width: Int, val height: Int)
+
     internal class Frame(val image: Image, val bitmap: Bitmap) {
         fun release() {
             bitmap.recycle()
@@ -92,12 +98,9 @@ public class GpuImage(
     @Volatile private var reader: ImageReader
     private val host = EglGlClient(FinishingClient(client))
 
-    // The CPU path below API 31. The image thread fills a buffer, and the main thread copies the newest
-    // one into the bitmap. Compose draws on the main thread too, so it never sees a half-written bitmap.
-    private var pending: ByteBuffer? = null
-    private var pendingWidth = 0
-    private var pendingHeight = 0
-    private var spare: ByteBuffer? = null
+    // The CPU path below API 31. The image thread fills a buffer, and the draw copies it into the bitmap.
+    // The gate paces the copies by the draws, so the main thread gets no message per frame.
+    private val copies = CopyGate<CpuFrame>()
     private var cpuBitmap: Bitmap? = null
 
     // Compose reads it in the draw, so each new frame draws again.
@@ -136,6 +139,8 @@ public class GpuImage(
         }
         // A bitmap keeps its own reference to its buffer, so the frames of the old size stay valid after
         // the old reader closes. The image thread closes it after the images it has already taken.
+        // On the CPU path the image thread drops the images left in the old reader, so the client can finish its frame.
+        if (!staysOnGpu) handler.post { copyImages(old) }
         host.onSurfaceReplaced(old.surface, reader.surface, widthPx, heightPx) { handler.post { old.close() } }
     }
 
@@ -174,15 +179,18 @@ public class GpuImage(
 
     // Runs on the image thread below API 31. Locking a CPU image waits for the GPU by itself.
     private fun copyImages(source: ImageReader) {
+        val action = synchronized(lock) { copies.onImages(current = source === reader) }
+        if (action == CopyGate.Action.Leave) return
         val image = try {
             source.acquireLatestImage()
         } catch (closedReader: IllegalStateException) {
             return
         } ?: return
+        if (action == CopyGate.Action.Drop) return image.close()
         val width = image.width
         val height = image.height
         val bytes = width * height * 4
-        val target = synchronized(lock) { spare.also { spare = null } }?.takeIf { it.capacity() >= bytes }
+        val target = synchronized(lock) { copies.takeSpare() }?.pixels?.takeIf { it.capacity() >= bytes }
             ?: ByteBuffer.allocateDirect(bytes)
         try {
             val plane = image.planes[0]
@@ -197,32 +205,24 @@ public class GpuImage(
         } finally {
             image.close()
         }
-        val post = synchronized(lock) {
-            if (closed) return
-            val dropped = pending
-            pending = target
-            pendingWidth = width
-            pendingHeight = height
-            // The main thread has not taken the last frame yet. It takes this one instead.
-            if (dropped != null) spare = dropped
-            dropped == null
-        }
-        if (post) main.post(::showPending)
+        if (!synchronized(lock) { copies.publish(CpuFrame(target, width, height)) }) return
+        version.intValue++
     }
 
-    // Runs on the main thread below API 31.
-    private fun showPending() {
-        val (buffer, width, height) = synchronized(lock) {
-            val taken = pending ?: return
-            pending = null
-            Triple(taken, pendingWidth, pendingHeight)
+    // Runs in a draw on the main thread below API 31. Takes the copied frame, then lets the image thread copy the next.
+    private fun takeCopied(): Bitmap? {
+        val frame = synchronized(lock) {
+            if (closed) return null
+            copies.take() ?: return cpuBitmap
         }
-        val bitmap = cpuBitmap?.takeIf { it.width == width && it.height == height }
-            ?: Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).also { cpuBitmap = it }
-        buffer.rewind()
-        bitmap.copyPixelsFromBuffer(buffer)
-        synchronized(lock) { if (spare == null) spare = buffer }
-        version.intValue++
+        val bitmap = cpuBitmap?.takeIf { it.width == frame.width && it.height == frame.height }
+            ?: Bitmap.createBitmap(frame.width, frame.height, Bitmap.Config.ARGB_8888).also { cpuBitmap = it }
+        frame.pixels.rewind()
+        bitmap.copyPixelsFromBuffer(frame.pixels)
+        synchronized(lock) { copies.giveBack(frame) }
+        // The images that came while the frame waited are still in the reader.
+        handler.post { copyImages(reader) }
+        return bitmap
     }
 
     /**
@@ -241,7 +241,7 @@ public class GpuImage(
 
     /** Records that a draw at [drawTime] shows the newest frame, and returns its bitmap. */
     internal fun recordNewest(drawTime: Long): Bitmap? {
-        if (!staysOnGpu) return cpuBitmap.takeIf { !closed }
+        if (!staysOnGpu) return takeCopied()
         return synchronized(lock) { if (closed) null else ledger.recordNewest(drawTime)?.bitmap }
     }
 
@@ -265,13 +265,14 @@ public class GpuImage(
         val all = synchronized(lock) {
             if (closed) return
             closed = true
-            pending = null
-            spare = null
+            copies.close()
             ledger.releaseAll()
         }
         // Free buffers first: a producer that waits for a free buffer can then finish its frame.
         all.forEach { it.release() }
-        host.onSurfaceGone(reader.surface)
+        val last = reader
+        if (!staysOnGpu) handler.post { copyImages(last) }
+        host.onSurfaceGone(last.surface)
         reader.close()
         thread.quitSafely()
         main.post { cpuBitmap = null }
