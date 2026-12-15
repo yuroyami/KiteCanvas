@@ -29,14 +29,15 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parents[2]
 HERE = Path(__file__).resolve().parent
-# The modules whose tests run on each platform. kitecanvas-surface-compose and kitecanvas-vector are
-# left out: they have no web tests yet.
+# The modules whose tests run on each platform. kitecanvas-surface-compose is left out: it has no web
+# tests yet.
 BROWSER_MODULES = (
     "kitecanvas-pixels",
     "kitecanvas-pixels-testkit",
     "kitecanvas-pixels-browser",
     "kitecanvas-surface",
     "kitecanvas-surface-pixels",
+    "kitecanvas-vector",
 )
 # The modules that need the Skiko runtime. On JS the script adds the runtime beside the test entry.
 SKIKO_MODULES = (
@@ -46,7 +47,7 @@ SKIKO_MODULES = (
 MODULES = {
     "js": BROWSER_MODULES + SKIKO_MODULES,
     "wasmJs": BROWSER_MODULES + SKIKO_MODULES,
-    "wasmWasi": ("kitecanvas-pixels", "kitecanvas-pixels-testkit"),
+    "wasmWasi": ("kitecanvas-pixels", "kitecanvas-pixels-testkit", "kitecanvas-vector"),
 }
 ARTIFACTS = ROOT / "build/artifacts/CompiledWebArtifact"
 LOGS = ROOT / "build/web-tests"

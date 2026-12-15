@@ -16,6 +16,10 @@ product:
     - linuxX64
     - linuxArm64
     - mingwX64
+    - androidNativeArm32
+    - androidNativeArm64
+    - androidNativeX64
+    - androidNativeX86
     - js
     - wasmJs
     - wasmWasi
@@ -37,7 +41,7 @@ settings:
     pom:
       name: KiteCanvas Vector
       description: >-
-        Fills and strokes paths in plain Kotlin into a KiteCanvas pixel buffer, the same on 17 targets.
+        Fills and strokes paths in plain Kotlin into a KiteCanvas pixel buffer, the same on 21 targets.
 
 # Pin the klib name to "io.github.yuroyami:kitecanvas-vector", the group and artifact name.
 # Set it per platform: on @native, it also renames the klibs of shared native code,
@@ -87,6 +91,22 @@ settings@linuxArm64:
     freeCompilerArgs: [ -module-name=io.github.yuroyami:kitecanvas-vector, -Xshort-module-name=kitecanvas-vector ]
 
 settings@mingwX64:
+  kotlin:
+    freeCompilerArgs: [ -module-name=io.github.yuroyami:kitecanvas-vector, -Xshort-module-name=kitecanvas-vector ]
+
+settings@androidNativeArm32:
+  kotlin:
+    freeCompilerArgs: [ -module-name=io.github.yuroyami:kitecanvas-vector, -Xshort-module-name=kitecanvas-vector ]
+
+settings@androidNativeArm64:
+  kotlin:
+    freeCompilerArgs: [ -module-name=io.github.yuroyami:kitecanvas-vector, -Xshort-module-name=kitecanvas-vector ]
+
+settings@androidNativeX64:
+  kotlin:
+    freeCompilerArgs: [ -module-name=io.github.yuroyami:kitecanvas-vector, -Xshort-module-name=kitecanvas-vector ]
+
+settings@androidNativeX86:
   kotlin:
     freeCompilerArgs: [ -module-name=io.github.yuroyami:kitecanvas-vector, -Xshort-module-name=kitecanvas-vector ]
 
@@ -152,6 +172,22 @@ test-settings@mingwX64:
   kotlin:
     freeCompilerArgs: [ -module-name=kitecanvas-vector_test, -Xshort-module-name=kitecanvas-vector_test ]
 
+test-settings@androidNativeArm32:
+  kotlin:
+    freeCompilerArgs: [ -module-name=kitecanvas-vector_test, -Xshort-module-name=kitecanvas-vector_test ]
+
+test-settings@androidNativeArm64:
+  kotlin:
+    freeCompilerArgs: [ -module-name=kitecanvas-vector_test, -Xshort-module-name=kitecanvas-vector_test ]
+
+test-settings@androidNativeX64:
+  kotlin:
+    freeCompilerArgs: [ -module-name=kitecanvas-vector_test, -Xshort-module-name=kitecanvas-vector_test ]
+
+test-settings@androidNativeX86:
+  kotlin:
+    freeCompilerArgs: [ -module-name=kitecanvas-vector_test, -Xshort-module-name=kitecanvas-vector_test ]
+
 test-settings@js:
   kotlin:
     freeCompilerArgs: [ -Xir-module-name=kitecanvas-vector_test ]
@@ -171,4 +207,4 @@ plugins:
     android: true
     # `./kotlin check klibAbi` reads the klib of each of these platforms. Compile each one first,
     # one platform for each call: `./kotlin task :kitecanvas-vector:compile<Platform>Release`.
-    klibPlatforms: [ iosArm64, iosSimulatorArm64, iosX64, macosArm64, tvosArm64, tvosSimulatorArm64, watchosArm64, watchosDeviceArm64, watchosSimulatorArm64, linuxX64, linuxArm64, mingwX64, js, wasmJs, wasmWasi ]
+    klibPlatforms: [ iosArm64, iosSimulatorArm64, iosX64, macosArm64, tvosArm64, tvosSimulatorArm64, watchosArm64, watchosDeviceArm64, watchosSimulatorArm64, linuxX64, linuxArm64, mingwX64, androidNativeArm32, androidNativeArm64, androidNativeX64, androidNativeX86, js, wasmJs, wasmWasi ]

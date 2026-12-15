@@ -1,8 +1,292 @@
 // Klib ABI Dump
-// Targets: [iosArm64, iosSimulatorArm64, iosX64, js, linuxArm64, linuxX64, macosArm64, mingwX64, tvosArm64, tvosSimulatorArm64, wasmJs, wasmWasi, watchosArm64, watchosDeviceArm64, watchosSimulatorArm64]
+// Targets: [androidNativeArm32, androidNativeArm64, androidNativeX64, androidNativeX86, iosArm64, iosSimulatorArm64, iosX64, js, linuxArm64, linuxX64, macosArm64, mingwX64, tvosArm64, tvosSimulatorArm64, wasmJs, wasmWasi, watchosArm64, watchosDeviceArm64, watchosSimulatorArm64]
 // Rendering settings:
 // - Signature version: 2
 // - Show manifest properties: true
 // - Show declarations: true
 
 // Library unique name: <io.github.yuroyami:kitecanvas-vector>
+final enum class io.github.yuroyami.kitecanvas.vector/Cap : kotlin/Enum<io.github.yuroyami.kitecanvas.vector/Cap> { // io.github.yuroyami.kitecanvas.vector/Cap|null[0]
+    enum entry Butt // io.github.yuroyami.kitecanvas.vector/Cap.Butt|null[0]
+    enum entry Round // io.github.yuroyami.kitecanvas.vector/Cap.Round|null[0]
+    enum entry Square // io.github.yuroyami.kitecanvas.vector/Cap.Square|null[0]
+
+    final val entries // io.github.yuroyami.kitecanvas.vector/Cap.entries|#static{}entries[0]
+        final fun <get-entries>(): kotlin.enums/EnumEntries<io.github.yuroyami.kitecanvas.vector/Cap> // io.github.yuroyami.kitecanvas.vector/Cap.entries.<get-entries>|<get-entries>#static(){}[0]
+
+    final fun valueOf(kotlin/String): io.github.yuroyami.kitecanvas.vector/Cap // io.github.yuroyami.kitecanvas.vector/Cap.valueOf|valueOf#static(kotlin.String){}[0]
+    final fun values(): kotlin/Array<io.github.yuroyami.kitecanvas.vector/Cap> // io.github.yuroyami.kitecanvas.vector/Cap.values|values#static(){}[0]
+}
+
+final enum class io.github.yuroyami.kitecanvas.vector/Join : kotlin/Enum<io.github.yuroyami.kitecanvas.vector/Join> { // io.github.yuroyami.kitecanvas.vector/Join|null[0]
+    enum entry Bevel // io.github.yuroyami.kitecanvas.vector/Join.Bevel|null[0]
+    enum entry Miter // io.github.yuroyami.kitecanvas.vector/Join.Miter|null[0]
+    enum entry Round // io.github.yuroyami.kitecanvas.vector/Join.Round|null[0]
+
+    final val entries // io.github.yuroyami.kitecanvas.vector/Join.entries|#static{}entries[0]
+        final fun <get-entries>(): kotlin.enums/EnumEntries<io.github.yuroyami.kitecanvas.vector/Join> // io.github.yuroyami.kitecanvas.vector/Join.entries.<get-entries>|<get-entries>#static(){}[0]
+
+    final fun valueOf(kotlin/String): io.github.yuroyami.kitecanvas.vector/Join // io.github.yuroyami.kitecanvas.vector/Join.valueOf|valueOf#static(kotlin.String){}[0]
+    final fun values(): kotlin/Array<io.github.yuroyami.kitecanvas.vector/Join> // io.github.yuroyami.kitecanvas.vector/Join.values|values#static(){}[0]
+}
+
+final enum class io.github.yuroyami.kitecanvas.vector/KiteBlendMode : kotlin/Enum<io.github.yuroyami.kitecanvas.vector/KiteBlendMode> { // io.github.yuroyami.kitecanvas.vector/KiteBlendMode|null[0]
+    enum entry Color // io.github.yuroyami.kitecanvas.vector/KiteBlendMode.Color|null[0]
+    enum entry ColorBurn // io.github.yuroyami.kitecanvas.vector/KiteBlendMode.ColorBurn|null[0]
+    enum entry ColorDodge // io.github.yuroyami.kitecanvas.vector/KiteBlendMode.ColorDodge|null[0]
+    enum entry Darken // io.github.yuroyami.kitecanvas.vector/KiteBlendMode.Darken|null[0]
+    enum entry Difference // io.github.yuroyami.kitecanvas.vector/KiteBlendMode.Difference|null[0]
+    enum entry Exclusion // io.github.yuroyami.kitecanvas.vector/KiteBlendMode.Exclusion|null[0]
+    enum entry HardLight // io.github.yuroyami.kitecanvas.vector/KiteBlendMode.HardLight|null[0]
+    enum entry Hue // io.github.yuroyami.kitecanvas.vector/KiteBlendMode.Hue|null[0]
+    enum entry Lighten // io.github.yuroyami.kitecanvas.vector/KiteBlendMode.Lighten|null[0]
+    enum entry Luminosity // io.github.yuroyami.kitecanvas.vector/KiteBlendMode.Luminosity|null[0]
+    enum entry Multiply // io.github.yuroyami.kitecanvas.vector/KiteBlendMode.Multiply|null[0]
+    enum entry Normal // io.github.yuroyami.kitecanvas.vector/KiteBlendMode.Normal|null[0]
+    enum entry Overlay // io.github.yuroyami.kitecanvas.vector/KiteBlendMode.Overlay|null[0]
+    enum entry Saturation // io.github.yuroyami.kitecanvas.vector/KiteBlendMode.Saturation|null[0]
+    enum entry Screen // io.github.yuroyami.kitecanvas.vector/KiteBlendMode.Screen|null[0]
+    enum entry SoftLight // io.github.yuroyami.kitecanvas.vector/KiteBlendMode.SoftLight|null[0]
+
+    final val entries // io.github.yuroyami.kitecanvas.vector/KiteBlendMode.entries|#static{}entries[0]
+        final fun <get-entries>(): kotlin.enums/EnumEntries<io.github.yuroyami.kitecanvas.vector/KiteBlendMode> // io.github.yuroyami.kitecanvas.vector/KiteBlendMode.entries.<get-entries>|<get-entries>#static(){}[0]
+
+    final fun valueOf(kotlin/String): io.github.yuroyami.kitecanvas.vector/KiteBlendMode // io.github.yuroyami.kitecanvas.vector/KiteBlendMode.valueOf|valueOf#static(kotlin.String){}[0]
+    final fun values(): kotlin/Array<io.github.yuroyami.kitecanvas.vector/KiteBlendMode> // io.github.yuroyami.kitecanvas.vector/KiteBlendMode.values|values#static(){}[0]
+
+    final object Companion // io.github.yuroyami.kitecanvas.vector/KiteBlendMode.Companion|null[0]
+}
+
+final class io.github.yuroyami.kitecanvas.vector/Bounds { // io.github.yuroyami.kitecanvas.vector/Bounds|null[0]
+    constructor <init>(kotlin/Double, kotlin/Double, kotlin/Double, kotlin/Double) // io.github.yuroyami.kitecanvas.vector/Bounds.<init>|<init>(kotlin.Double;kotlin.Double;kotlin.Double;kotlin.Double){}[0]
+
+    final val height // io.github.yuroyami.kitecanvas.vector/Bounds.height|{}height[0]
+        final fun <get-height>(): kotlin/Double // io.github.yuroyami.kitecanvas.vector/Bounds.height.<get-height>|<get-height>(){}[0]
+    final val maxX // io.github.yuroyami.kitecanvas.vector/Bounds.maxX|{}maxX[0]
+        final fun <get-maxX>(): kotlin/Double // io.github.yuroyami.kitecanvas.vector/Bounds.maxX.<get-maxX>|<get-maxX>(){}[0]
+    final val maxY // io.github.yuroyami.kitecanvas.vector/Bounds.maxY|{}maxY[0]
+        final fun <get-maxY>(): kotlin/Double // io.github.yuroyami.kitecanvas.vector/Bounds.maxY.<get-maxY>|<get-maxY>(){}[0]
+    final val minX // io.github.yuroyami.kitecanvas.vector/Bounds.minX|{}minX[0]
+        final fun <get-minX>(): kotlin/Double // io.github.yuroyami.kitecanvas.vector/Bounds.minX.<get-minX>|<get-minX>(){}[0]
+    final val minY // io.github.yuroyami.kitecanvas.vector/Bounds.minY|{}minY[0]
+        final fun <get-minY>(): kotlin/Double // io.github.yuroyami.kitecanvas.vector/Bounds.minY.<get-minY>|<get-minY>(){}[0]
+    final val width // io.github.yuroyami.kitecanvas.vector/Bounds.width|{}width[0]
+        final fun <get-width>(): kotlin/Double // io.github.yuroyami.kitecanvas.vector/Bounds.width.<get-width>|<get-width>(){}[0]
+
+    final fun component1(): kotlin/Double // io.github.yuroyami.kitecanvas.vector/Bounds.component1|component1(){}[0]
+    final fun component2(): kotlin/Double // io.github.yuroyami.kitecanvas.vector/Bounds.component2|component2(){}[0]
+    final fun component3(): kotlin/Double // io.github.yuroyami.kitecanvas.vector/Bounds.component3|component3(){}[0]
+    final fun component4(): kotlin/Double // io.github.yuroyami.kitecanvas.vector/Bounds.component4|component4(){}[0]
+    final fun copy(kotlin/Double = ..., kotlin/Double = ..., kotlin/Double = ..., kotlin/Double = ...): io.github.yuroyami.kitecanvas.vector/Bounds // io.github.yuroyami.kitecanvas.vector/Bounds.copy|copy(kotlin.Double;kotlin.Double;kotlin.Double;kotlin.Double){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // io.github.yuroyami.kitecanvas.vector/Bounds.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // io.github.yuroyami.kitecanvas.vector/Bounds.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // io.github.yuroyami.kitecanvas.vector/Bounds.toString|toString(){}[0]
+}
+
+final class io.github.yuroyami.kitecanvas.vector/KiteMatrix { // io.github.yuroyami.kitecanvas.vector/KiteMatrix|null[0]
+    constructor <init>(kotlin/Double, kotlin/Double, kotlin/Double, kotlin/Double, kotlin/Double, kotlin/Double) // io.github.yuroyami.kitecanvas.vector/KiteMatrix.<init>|<init>(kotlin.Double;kotlin.Double;kotlin.Double;kotlin.Double;kotlin.Double;kotlin.Double){}[0]
+
+    final val a // io.github.yuroyami.kitecanvas.vector/KiteMatrix.a|{}a[0]
+        final fun <get-a>(): kotlin/Double // io.github.yuroyami.kitecanvas.vector/KiteMatrix.a.<get-a>|<get-a>(){}[0]
+    final val b // io.github.yuroyami.kitecanvas.vector/KiteMatrix.b|{}b[0]
+        final fun <get-b>(): kotlin/Double // io.github.yuroyami.kitecanvas.vector/KiteMatrix.b.<get-b>|<get-b>(){}[0]
+    final val c // io.github.yuroyami.kitecanvas.vector/KiteMatrix.c|{}c[0]
+        final fun <get-c>(): kotlin/Double // io.github.yuroyami.kitecanvas.vector/KiteMatrix.c.<get-c>|<get-c>(){}[0]
+    final val d // io.github.yuroyami.kitecanvas.vector/KiteMatrix.d|{}d[0]
+        final fun <get-d>(): kotlin/Double // io.github.yuroyami.kitecanvas.vector/KiteMatrix.d.<get-d>|<get-d>(){}[0]
+    final val e // io.github.yuroyami.kitecanvas.vector/KiteMatrix.e|{}e[0]
+        final fun <get-e>(): kotlin/Double // io.github.yuroyami.kitecanvas.vector/KiteMatrix.e.<get-e>|<get-e>(){}[0]
+    final val f // io.github.yuroyami.kitecanvas.vector/KiteMatrix.f|{}f[0]
+        final fun <get-f>(): kotlin/Double // io.github.yuroyami.kitecanvas.vector/KiteMatrix.f.<get-f>|<get-f>(){}[0]
+
+    final fun component1(): kotlin/Double // io.github.yuroyami.kitecanvas.vector/KiteMatrix.component1|component1(){}[0]
+    final fun component2(): kotlin/Double // io.github.yuroyami.kitecanvas.vector/KiteMatrix.component2|component2(){}[0]
+    final fun component3(): kotlin/Double // io.github.yuroyami.kitecanvas.vector/KiteMatrix.component3|component3(){}[0]
+    final fun component4(): kotlin/Double // io.github.yuroyami.kitecanvas.vector/KiteMatrix.component4|component4(){}[0]
+    final fun component5(): kotlin/Double // io.github.yuroyami.kitecanvas.vector/KiteMatrix.component5|component5(){}[0]
+    final fun component6(): kotlin/Double // io.github.yuroyami.kitecanvas.vector/KiteMatrix.component6|component6(){}[0]
+    final fun concat(io.github.yuroyami.kitecanvas.vector/KiteMatrix): io.github.yuroyami.kitecanvas.vector/KiteMatrix // io.github.yuroyami.kitecanvas.vector/KiteMatrix.concat|concat(io.github.yuroyami.kitecanvas.vector.KiteMatrix){}[0]
+    final fun copy(kotlin/Double = ..., kotlin/Double = ..., kotlin/Double = ..., kotlin/Double = ..., kotlin/Double = ..., kotlin/Double = ...): io.github.yuroyami.kitecanvas.vector/KiteMatrix // io.github.yuroyami.kitecanvas.vector/KiteMatrix.copy|copy(kotlin.Double;kotlin.Double;kotlin.Double;kotlin.Double;kotlin.Double;kotlin.Double){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // io.github.yuroyami.kitecanvas.vector/KiteMatrix.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // io.github.yuroyami.kitecanvas.vector/KiteMatrix.hashCode|hashCode(){}[0]
+    final fun invert(): io.github.yuroyami.kitecanvas.vector/KiteMatrix? // io.github.yuroyami.kitecanvas.vector/KiteMatrix.invert|invert(){}[0]
+    final fun keepsCircles(): kotlin/Boolean // io.github.yuroyami.kitecanvas.vector/KiteMatrix.keepsCircles|keepsCircles(){}[0]
+    final fun scale(kotlin/Double, kotlin/Double): io.github.yuroyami.kitecanvas.vector/KiteMatrix // io.github.yuroyami.kitecanvas.vector/KiteMatrix.scale|scale(kotlin.Double;kotlin.Double){}[0]
+    final fun scaleX(): kotlin/Double // io.github.yuroyami.kitecanvas.vector/KiteMatrix.scaleX|scaleX(){}[0]
+    final fun scaleY(): kotlin/Double // io.github.yuroyami.kitecanvas.vector/KiteMatrix.scaleY|scaleY(){}[0]
+    final fun toString(): kotlin/String // io.github.yuroyami.kitecanvas.vector/KiteMatrix.toString|toString(){}[0]
+    final fun transformPoint(kotlin/Double, kotlin/Double): kotlin/Pair<kotlin/Double, kotlin/Double> // io.github.yuroyami.kitecanvas.vector/KiteMatrix.transformPoint|transformPoint(kotlin.Double;kotlin.Double){}[0]
+    final fun transformX(kotlin/Double, kotlin/Double): kotlin/Double // io.github.yuroyami.kitecanvas.vector/KiteMatrix.transformX|transformX(kotlin.Double;kotlin.Double){}[0]
+    final fun transformY(kotlin/Double, kotlin/Double): kotlin/Double // io.github.yuroyami.kitecanvas.vector/KiteMatrix.transformY|transformY(kotlin.Double;kotlin.Double){}[0]
+    final fun translate(kotlin/Double, kotlin/Double): io.github.yuroyami.kitecanvas.vector/KiteMatrix // io.github.yuroyami.kitecanvas.vector/KiteMatrix.translate|translate(kotlin.Double;kotlin.Double){}[0]
+
+    final object Companion { // io.github.yuroyami.kitecanvas.vector/KiteMatrix.Companion|null[0]
+        final val IDENTITY // io.github.yuroyami.kitecanvas.vector/KiteMatrix.Companion.IDENTITY|{}IDENTITY[0]
+            final fun <get-IDENTITY>(): io.github.yuroyami.kitecanvas.vector/KiteMatrix // io.github.yuroyami.kitecanvas.vector/KiteMatrix.Companion.IDENTITY.<get-IDENTITY>|<get-IDENTITY>(){}[0]
+
+        final fun scaling(kotlin/Double, kotlin/Double): io.github.yuroyami.kitecanvas.vector/KiteMatrix // io.github.yuroyami.kitecanvas.vector/KiteMatrix.Companion.scaling|scaling(kotlin.Double;kotlin.Double){}[0]
+        final fun translation(kotlin/Double, kotlin/Double): io.github.yuroyami.kitecanvas.vector/KiteMatrix // io.github.yuroyami.kitecanvas.vector/KiteMatrix.Companion.translation|translation(kotlin.Double;kotlin.Double){}[0]
+    }
+}
+
+final class io.github.yuroyami.kitecanvas.vector/KitePath { // io.github.yuroyami.kitecanvas.vector/KitePath|null[0]
+    constructor <init>(kotlin.collections/List<io.github.yuroyami.kitecanvas.vector/KitePath.Segment>) // io.github.yuroyami.kitecanvas.vector/KitePath.<init>|<init>(kotlin.collections.List<io.github.yuroyami.kitecanvas.vector.KitePath.Segment>){}[0]
+
+    final val segments // io.github.yuroyami.kitecanvas.vector/KitePath.segments|{}segments[0]
+        final fun <get-segments>(): kotlin.collections/List<io.github.yuroyami.kitecanvas.vector/KitePath.Segment> // io.github.yuroyami.kitecanvas.vector/KitePath.segments.<get-segments>|<get-segments>(){}[0]
+
+    final fun bounds(io.github.yuroyami.kitecanvas.vector/KiteMatrix = ...): io.github.yuroyami.kitecanvas.vector/Bounds? // io.github.yuroyami.kitecanvas.vector/KitePath.bounds|bounds(io.github.yuroyami.kitecanvas.vector.KiteMatrix){}[0]
+    final fun component1(): kotlin.collections/List<io.github.yuroyami.kitecanvas.vector/KitePath.Segment> // io.github.yuroyami.kitecanvas.vector/KitePath.component1|component1(){}[0]
+    final fun copy(kotlin.collections/List<io.github.yuroyami.kitecanvas.vector/KitePath.Segment> = ...): io.github.yuroyami.kitecanvas.vector/KitePath // io.github.yuroyami.kitecanvas.vector/KitePath.copy|copy(kotlin.collections.List<io.github.yuroyami.kitecanvas.vector.KitePath.Segment>){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // io.github.yuroyami.kitecanvas.vector/KitePath.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // io.github.yuroyami.kitecanvas.vector/KitePath.hashCode|hashCode(){}[0]
+    final fun isEmpty(): kotlin/Boolean // io.github.yuroyami.kitecanvas.vector/KitePath.isEmpty|isEmpty(){}[0]
+    final fun toString(): kotlin/String // io.github.yuroyami.kitecanvas.vector/KitePath.toString|toString(){}[0]
+
+    final class Builder { // io.github.yuroyami.kitecanvas.vector/KitePath.Builder|null[0]
+        constructor <init>() // io.github.yuroyami.kitecanvas.vector/KitePath.Builder.<init>|<init>(){}[0]
+
+        final fun arc(kotlin/Double, kotlin/Double, kotlin/Double, kotlin/Double, kotlin/Double) // io.github.yuroyami.kitecanvas.vector/KitePath.Builder.arc|arc(kotlin.Double;kotlin.Double;kotlin.Double;kotlin.Double;kotlin.Double){}[0]
+        final fun build(): io.github.yuroyami.kitecanvas.vector/KitePath // io.github.yuroyami.kitecanvas.vector/KitePath.Builder.build|build(){}[0]
+        final fun close() // io.github.yuroyami.kitecanvas.vector/KitePath.Builder.close|close(){}[0]
+        final fun curveTo(kotlin/Double, kotlin/Double, kotlin/Double, kotlin/Double, kotlin/Double, kotlin/Double) // io.github.yuroyami.kitecanvas.vector/KitePath.Builder.curveTo|curveTo(kotlin.Double;kotlin.Double;kotlin.Double;kotlin.Double;kotlin.Double;kotlin.Double){}[0]
+        final fun curveToV(kotlin/Double, kotlin/Double, kotlin/Double, kotlin/Double) // io.github.yuroyami.kitecanvas.vector/KitePath.Builder.curveToV|curveToV(kotlin.Double;kotlin.Double;kotlin.Double;kotlin.Double){}[0]
+        final fun curveToY(kotlin/Double, kotlin/Double, kotlin/Double, kotlin/Double) // io.github.yuroyami.kitecanvas.vector/KitePath.Builder.curveToY|curveToY(kotlin.Double;kotlin.Double;kotlin.Double;kotlin.Double){}[0]
+        final fun isEmpty(): kotlin/Boolean // io.github.yuroyami.kitecanvas.vector/KitePath.Builder.isEmpty|isEmpty(){}[0]
+        final fun lineTo(kotlin/Double, kotlin/Double) // io.github.yuroyami.kitecanvas.vector/KitePath.Builder.lineTo|lineTo(kotlin.Double;kotlin.Double){}[0]
+        final fun moveTo(kotlin/Double, kotlin/Double) // io.github.yuroyami.kitecanvas.vector/KitePath.Builder.moveTo|moveTo(kotlin.Double;kotlin.Double){}[0]
+        final fun quadTo(kotlin/Double, kotlin/Double, kotlin/Double, kotlin/Double) // io.github.yuroyami.kitecanvas.vector/KitePath.Builder.quadTo|quadTo(kotlin.Double;kotlin.Double;kotlin.Double;kotlin.Double){}[0]
+        final fun rectangle(kotlin/Double, kotlin/Double, kotlin/Double, kotlin/Double) // io.github.yuroyami.kitecanvas.vector/KitePath.Builder.rectangle|rectangle(kotlin.Double;kotlin.Double;kotlin.Double;kotlin.Double){}[0]
+        final fun reset() // io.github.yuroyami.kitecanvas.vector/KitePath.Builder.reset|reset(){}[0]
+    }
+
+    sealed class Segment { // io.github.yuroyami.kitecanvas.vector/KitePath.Segment|null[0]
+        final class CurveTo : io.github.yuroyami.kitecanvas.vector/KitePath.Segment { // io.github.yuroyami.kitecanvas.vector/KitePath.Segment.CurveTo|null[0]
+            constructor <init>(kotlin/Double, kotlin/Double, kotlin/Double, kotlin/Double, kotlin/Double, kotlin/Double) // io.github.yuroyami.kitecanvas.vector/KitePath.Segment.CurveTo.<init>|<init>(kotlin.Double;kotlin.Double;kotlin.Double;kotlin.Double;kotlin.Double;kotlin.Double){}[0]
+
+            final val x1 // io.github.yuroyami.kitecanvas.vector/KitePath.Segment.CurveTo.x1|{}x1[0]
+                final fun <get-x1>(): kotlin/Double // io.github.yuroyami.kitecanvas.vector/KitePath.Segment.CurveTo.x1.<get-x1>|<get-x1>(){}[0]
+            final val x2 // io.github.yuroyami.kitecanvas.vector/KitePath.Segment.CurveTo.x2|{}x2[0]
+                final fun <get-x2>(): kotlin/Double // io.github.yuroyami.kitecanvas.vector/KitePath.Segment.CurveTo.x2.<get-x2>|<get-x2>(){}[0]
+            final val x3 // io.github.yuroyami.kitecanvas.vector/KitePath.Segment.CurveTo.x3|{}x3[0]
+                final fun <get-x3>(): kotlin/Double // io.github.yuroyami.kitecanvas.vector/KitePath.Segment.CurveTo.x3.<get-x3>|<get-x3>(){}[0]
+            final val y1 // io.github.yuroyami.kitecanvas.vector/KitePath.Segment.CurveTo.y1|{}y1[0]
+                final fun <get-y1>(): kotlin/Double // io.github.yuroyami.kitecanvas.vector/KitePath.Segment.CurveTo.y1.<get-y1>|<get-y1>(){}[0]
+            final val y2 // io.github.yuroyami.kitecanvas.vector/KitePath.Segment.CurveTo.y2|{}y2[0]
+                final fun <get-y2>(): kotlin/Double // io.github.yuroyami.kitecanvas.vector/KitePath.Segment.CurveTo.y2.<get-y2>|<get-y2>(){}[0]
+            final val y3 // io.github.yuroyami.kitecanvas.vector/KitePath.Segment.CurveTo.y3|{}y3[0]
+                final fun <get-y3>(): kotlin/Double // io.github.yuroyami.kitecanvas.vector/KitePath.Segment.CurveTo.y3.<get-y3>|<get-y3>(){}[0]
+
+            final fun component1(): kotlin/Double // io.github.yuroyami.kitecanvas.vector/KitePath.Segment.CurveTo.component1|component1(){}[0]
+            final fun component2(): kotlin/Double // io.github.yuroyami.kitecanvas.vector/KitePath.Segment.CurveTo.component2|component2(){}[0]
+            final fun component3(): kotlin/Double // io.github.yuroyami.kitecanvas.vector/KitePath.Segment.CurveTo.component3|component3(){}[0]
+            final fun component4(): kotlin/Double // io.github.yuroyami.kitecanvas.vector/KitePath.Segment.CurveTo.component4|component4(){}[0]
+            final fun component5(): kotlin/Double // io.github.yuroyami.kitecanvas.vector/KitePath.Segment.CurveTo.component5|component5(){}[0]
+            final fun component6(): kotlin/Double // io.github.yuroyami.kitecanvas.vector/KitePath.Segment.CurveTo.component6|component6(){}[0]
+            final fun copy(kotlin/Double = ..., kotlin/Double = ..., kotlin/Double = ..., kotlin/Double = ..., kotlin/Double = ..., kotlin/Double = ...): io.github.yuroyami.kitecanvas.vector/KitePath.Segment.CurveTo // io.github.yuroyami.kitecanvas.vector/KitePath.Segment.CurveTo.copy|copy(kotlin.Double;kotlin.Double;kotlin.Double;kotlin.Double;kotlin.Double;kotlin.Double){}[0]
+            final fun equals(kotlin/Any?): kotlin/Boolean // io.github.yuroyami.kitecanvas.vector/KitePath.Segment.CurveTo.equals|equals(kotlin.Any?){}[0]
+            final fun hashCode(): kotlin/Int // io.github.yuroyami.kitecanvas.vector/KitePath.Segment.CurveTo.hashCode|hashCode(){}[0]
+            final fun toString(): kotlin/String // io.github.yuroyami.kitecanvas.vector/KitePath.Segment.CurveTo.toString|toString(){}[0]
+        }
+
+        final class LineTo : io.github.yuroyami.kitecanvas.vector/KitePath.Segment { // io.github.yuroyami.kitecanvas.vector/KitePath.Segment.LineTo|null[0]
+            constructor <init>(kotlin/Double, kotlin/Double) // io.github.yuroyami.kitecanvas.vector/KitePath.Segment.LineTo.<init>|<init>(kotlin.Double;kotlin.Double){}[0]
+
+            final val x // io.github.yuroyami.kitecanvas.vector/KitePath.Segment.LineTo.x|{}x[0]
+                final fun <get-x>(): kotlin/Double // io.github.yuroyami.kitecanvas.vector/KitePath.Segment.LineTo.x.<get-x>|<get-x>(){}[0]
+            final val y // io.github.yuroyami.kitecanvas.vector/KitePath.Segment.LineTo.y|{}y[0]
+                final fun <get-y>(): kotlin/Double // io.github.yuroyami.kitecanvas.vector/KitePath.Segment.LineTo.y.<get-y>|<get-y>(){}[0]
+
+            final fun component1(): kotlin/Double // io.github.yuroyami.kitecanvas.vector/KitePath.Segment.LineTo.component1|component1(){}[0]
+            final fun component2(): kotlin/Double // io.github.yuroyami.kitecanvas.vector/KitePath.Segment.LineTo.component2|component2(){}[0]
+            final fun copy(kotlin/Double = ..., kotlin/Double = ...): io.github.yuroyami.kitecanvas.vector/KitePath.Segment.LineTo // io.github.yuroyami.kitecanvas.vector/KitePath.Segment.LineTo.copy|copy(kotlin.Double;kotlin.Double){}[0]
+            final fun equals(kotlin/Any?): kotlin/Boolean // io.github.yuroyami.kitecanvas.vector/KitePath.Segment.LineTo.equals|equals(kotlin.Any?){}[0]
+            final fun hashCode(): kotlin/Int // io.github.yuroyami.kitecanvas.vector/KitePath.Segment.LineTo.hashCode|hashCode(){}[0]
+            final fun toString(): kotlin/String // io.github.yuroyami.kitecanvas.vector/KitePath.Segment.LineTo.toString|toString(){}[0]
+        }
+
+        final class MoveTo : io.github.yuroyami.kitecanvas.vector/KitePath.Segment { // io.github.yuroyami.kitecanvas.vector/KitePath.Segment.MoveTo|null[0]
+            constructor <init>(kotlin/Double, kotlin/Double) // io.github.yuroyami.kitecanvas.vector/KitePath.Segment.MoveTo.<init>|<init>(kotlin.Double;kotlin.Double){}[0]
+
+            final val x // io.github.yuroyami.kitecanvas.vector/KitePath.Segment.MoveTo.x|{}x[0]
+                final fun <get-x>(): kotlin/Double // io.github.yuroyami.kitecanvas.vector/KitePath.Segment.MoveTo.x.<get-x>|<get-x>(){}[0]
+            final val y // io.github.yuroyami.kitecanvas.vector/KitePath.Segment.MoveTo.y|{}y[0]
+                final fun <get-y>(): kotlin/Double // io.github.yuroyami.kitecanvas.vector/KitePath.Segment.MoveTo.y.<get-y>|<get-y>(){}[0]
+
+            final fun component1(): kotlin/Double // io.github.yuroyami.kitecanvas.vector/KitePath.Segment.MoveTo.component1|component1(){}[0]
+            final fun component2(): kotlin/Double // io.github.yuroyami.kitecanvas.vector/KitePath.Segment.MoveTo.component2|component2(){}[0]
+            final fun copy(kotlin/Double = ..., kotlin/Double = ...): io.github.yuroyami.kitecanvas.vector/KitePath.Segment.MoveTo // io.github.yuroyami.kitecanvas.vector/KitePath.Segment.MoveTo.copy|copy(kotlin.Double;kotlin.Double){}[0]
+            final fun equals(kotlin/Any?): kotlin/Boolean // io.github.yuroyami.kitecanvas.vector/KitePath.Segment.MoveTo.equals|equals(kotlin.Any?){}[0]
+            final fun hashCode(): kotlin/Int // io.github.yuroyami.kitecanvas.vector/KitePath.Segment.MoveTo.hashCode|hashCode(){}[0]
+            final fun toString(): kotlin/String // io.github.yuroyami.kitecanvas.vector/KitePath.Segment.MoveTo.toString|toString(){}[0]
+        }
+
+        final class QuadTo : io.github.yuroyami.kitecanvas.vector/KitePath.Segment { // io.github.yuroyami.kitecanvas.vector/KitePath.Segment.QuadTo|null[0]
+            constructor <init>(kotlin/Double, kotlin/Double, kotlin/Double, kotlin/Double) // io.github.yuroyami.kitecanvas.vector/KitePath.Segment.QuadTo.<init>|<init>(kotlin.Double;kotlin.Double;kotlin.Double;kotlin.Double){}[0]
+
+            final val x1 // io.github.yuroyami.kitecanvas.vector/KitePath.Segment.QuadTo.x1|{}x1[0]
+                final fun <get-x1>(): kotlin/Double // io.github.yuroyami.kitecanvas.vector/KitePath.Segment.QuadTo.x1.<get-x1>|<get-x1>(){}[0]
+            final val x2 // io.github.yuroyami.kitecanvas.vector/KitePath.Segment.QuadTo.x2|{}x2[0]
+                final fun <get-x2>(): kotlin/Double // io.github.yuroyami.kitecanvas.vector/KitePath.Segment.QuadTo.x2.<get-x2>|<get-x2>(){}[0]
+            final val y1 // io.github.yuroyami.kitecanvas.vector/KitePath.Segment.QuadTo.y1|{}y1[0]
+                final fun <get-y1>(): kotlin/Double // io.github.yuroyami.kitecanvas.vector/KitePath.Segment.QuadTo.y1.<get-y1>|<get-y1>(){}[0]
+            final val y2 // io.github.yuroyami.kitecanvas.vector/KitePath.Segment.QuadTo.y2|{}y2[0]
+                final fun <get-y2>(): kotlin/Double // io.github.yuroyami.kitecanvas.vector/KitePath.Segment.QuadTo.y2.<get-y2>|<get-y2>(){}[0]
+
+            final fun component1(): kotlin/Double // io.github.yuroyami.kitecanvas.vector/KitePath.Segment.QuadTo.component1|component1(){}[0]
+            final fun component2(): kotlin/Double // io.github.yuroyami.kitecanvas.vector/KitePath.Segment.QuadTo.component2|component2(){}[0]
+            final fun component3(): kotlin/Double // io.github.yuroyami.kitecanvas.vector/KitePath.Segment.QuadTo.component3|component3(){}[0]
+            final fun component4(): kotlin/Double // io.github.yuroyami.kitecanvas.vector/KitePath.Segment.QuadTo.component4|component4(){}[0]
+            final fun copy(kotlin/Double = ..., kotlin/Double = ..., kotlin/Double = ..., kotlin/Double = ...): io.github.yuroyami.kitecanvas.vector/KitePath.Segment.QuadTo // io.github.yuroyami.kitecanvas.vector/KitePath.Segment.QuadTo.copy|copy(kotlin.Double;kotlin.Double;kotlin.Double;kotlin.Double){}[0]
+            final fun equals(kotlin/Any?): kotlin/Boolean // io.github.yuroyami.kitecanvas.vector/KitePath.Segment.QuadTo.equals|equals(kotlin.Any?){}[0]
+            final fun hashCode(): kotlin/Int // io.github.yuroyami.kitecanvas.vector/KitePath.Segment.QuadTo.hashCode|hashCode(){}[0]
+            final fun toString(): kotlin/String // io.github.yuroyami.kitecanvas.vector/KitePath.Segment.QuadTo.toString|toString(){}[0]
+        }
+
+        final object Close : io.github.yuroyami.kitecanvas.vector/KitePath.Segment { // io.github.yuroyami.kitecanvas.vector/KitePath.Segment.Close|null[0]
+            final fun equals(kotlin/Any?): kotlin/Boolean // io.github.yuroyami.kitecanvas.vector/KitePath.Segment.Close.equals|equals(kotlin.Any?){}[0]
+            final fun hashCode(): kotlin/Int // io.github.yuroyami.kitecanvas.vector/KitePath.Segment.Close.hashCode|hashCode(){}[0]
+            final fun toString(): kotlin/String // io.github.yuroyami.kitecanvas.vector/KitePath.Segment.Close.toString|toString(){}[0]
+        }
+    }
+
+    final object Companion { // io.github.yuroyami.kitecanvas.vector/KitePath.Companion|null[0]
+        final val EMPTY // io.github.yuroyami.kitecanvas.vector/KitePath.Companion.EMPTY|{}EMPTY[0]
+            final fun <get-EMPTY>(): io.github.yuroyami.kitecanvas.vector/KitePath // io.github.yuroyami.kitecanvas.vector/KitePath.Companion.EMPTY.<get-EMPTY>|<get-EMPTY>(){}[0]
+    }
+}
+
+final class io.github.yuroyami.kitecanvas.vector/KiteStrokePen { // io.github.yuroyami.kitecanvas.vector/KiteStrokePen|null[0]
+    final val dashScale // io.github.yuroyami.kitecanvas.vector/KiteStrokePen.dashScale|{}dashScale[0]
+        final fun <get-dashScale>(): kotlin/Double // io.github.yuroyami.kitecanvas.vector/KiteStrokePen.dashScale.<get-dashScale>|<get-dashScale>(){}[0]
+    final val pathMatrix // io.github.yuroyami.kitecanvas.vector/KiteStrokePen.pathMatrix|{}pathMatrix[0]
+        final fun <get-pathMatrix>(): io.github.yuroyami.kitecanvas.vector/KiteMatrix // io.github.yuroyami.kitecanvas.vector/KiteStrokePen.pathMatrix.<get-pathMatrix>|<get-pathMatrix>(){}[0]
+    final val strokeMatrix // io.github.yuroyami.kitecanvas.vector/KiteStrokePen.strokeMatrix|{}strokeMatrix[0]
+        final fun <get-strokeMatrix>(): io.github.yuroyami.kitecanvas.vector/KiteMatrix? // io.github.yuroyami.kitecanvas.vector/KiteStrokePen.strokeMatrix.<get-strokeMatrix>|<get-strokeMatrix>(){}[0]
+    final val width // io.github.yuroyami.kitecanvas.vector/KiteStrokePen.width|{}width[0]
+        final fun <get-width>(): kotlin/Double // io.github.yuroyami.kitecanvas.vector/KiteStrokePen.width.<get-width>|<get-width>(){}[0]
+}
+
+final class io.github.yuroyami.kitecanvas.vector/StrokeStyle { // io.github.yuroyami.kitecanvas.vector/StrokeStyle|null[0]
+    constructor <init>(kotlin/Double, io.github.yuroyami.kitecanvas.vector/Cap = ..., io.github.yuroyami.kitecanvas.vector/Join = ..., kotlin/Double = ..., kotlin/DoubleArray? = ..., kotlin/Double = ..., kotlin/Double = ..., kotlin/Double = ...) // io.github.yuroyami.kitecanvas.vector/StrokeStyle.<init>|<init>(kotlin.Double;io.github.yuroyami.kitecanvas.vector.Cap;io.github.yuroyami.kitecanvas.vector.Join;kotlin.Double;kotlin.DoubleArray?;kotlin.Double;kotlin.Double;kotlin.Double){}[0]
+
+    final val cap // io.github.yuroyami.kitecanvas.vector/StrokeStyle.cap|{}cap[0]
+        final fun <get-cap>(): io.github.yuroyami.kitecanvas.vector/Cap // io.github.yuroyami.kitecanvas.vector/StrokeStyle.cap.<get-cap>|<get-cap>(){}[0]
+    final val dashPhase // io.github.yuroyami.kitecanvas.vector/StrokeStyle.dashPhase|{}dashPhase[0]
+        final fun <get-dashPhase>(): kotlin/Double // io.github.yuroyami.kitecanvas.vector/StrokeStyle.dashPhase.<get-dashPhase>|<get-dashPhase>(){}[0]
+    final val dashes // io.github.yuroyami.kitecanvas.vector/StrokeStyle.dashes|{}dashes[0]
+        final fun <get-dashes>(): kotlin/DoubleArray? // io.github.yuroyami.kitecanvas.vector/StrokeStyle.dashes.<get-dashes>|<get-dashes>(){}[0]
+    final val join // io.github.yuroyami.kitecanvas.vector/StrokeStyle.join|{}join[0]
+        final fun <get-join>(): io.github.yuroyami.kitecanvas.vector/Join // io.github.yuroyami.kitecanvas.vector/StrokeStyle.join.<get-join>|<get-join>(){}[0]
+    final val minWidthPx // io.github.yuroyami.kitecanvas.vector/StrokeStyle.minWidthPx|{}minWidthPx[0]
+        final fun <get-minWidthPx>(): kotlin/Double // io.github.yuroyami.kitecanvas.vector/StrokeStyle.minWidthPx.<get-minWidthPx>|<get-minWidthPx>(){}[0]
+    final val miterLimit // io.github.yuroyami.kitecanvas.vector/StrokeStyle.miterLimit|{}miterLimit[0]
+        final fun <get-miterLimit>(): kotlin/Double // io.github.yuroyami.kitecanvas.vector/StrokeStyle.miterLimit.<get-miterLimit>|<get-miterLimit>(){}[0]
+    final val width // io.github.yuroyami.kitecanvas.vector/StrokeStyle.width|{}width[0]
+        final fun <get-width>(): kotlin/Double // io.github.yuroyami.kitecanvas.vector/StrokeStyle.width.<get-width>|<get-width>(){}[0]
+    final val zeroWidthPx // io.github.yuroyami.kitecanvas.vector/StrokeStyle.zeroWidthPx|{}zeroWidthPx[0]
+        final fun <get-zeroWidthPx>(): kotlin/Double // io.github.yuroyami.kitecanvas.vector/StrokeStyle.zeroWidthPx.<get-zeroWidthPx>|<get-zeroWidthPx>(){}[0]
+}
+
+final fun (io.github.yuroyami.kitecanvas.vector/KitePath).io.github.yuroyami.kitecanvas.vector/strokeOutline(io.github.yuroyami.kitecanvas.vector/StrokeStyle, kotlin/Double = ...): io.github.yuroyami.kitecanvas.vector/KitePath // io.github.yuroyami.kitecanvas.vector/strokeOutline|strokeOutline@io.github.yuroyami.kitecanvas.vector.KitePath(io.github.yuroyami.kitecanvas.vector.StrokeStyle;kotlin.Double){}[0]
+final fun io.github.yuroyami.kitecanvas.vector/strokePen(io.github.yuroyami.kitecanvas.vector/KiteMatrix, kotlin/Double, kotlin/Double = ..., kotlin/Double = ...): io.github.yuroyami.kitecanvas.vector/KiteStrokePen // io.github.yuroyami.kitecanvas.vector/strokePen|strokePen(io.github.yuroyami.kitecanvas.vector.KiteMatrix;kotlin.Double;kotlin.Double;kotlin.Double){}[0]
