@@ -2,7 +2,8 @@
 
 ## Unreleased
 
-- `kitecanvas-vector`, not published yet, holds the 2D geometry that the vector layer draws with: `KiteMatrix`,
+- `kitecanvas-vector` is published, for 21 targets. (#111)
+- `kitecanvas-vector` holds the 2D geometry that the vector layer draws with: `KiteMatrix`,
   `KitePath` with its `Builder`, `Bounds`, `KiteBlendMode`, `StrokeStyle` with `Cap` and `Join`,
   `KitePath.strokeOutline` and `strokePen`. `KitePath.Builder.arc` adds a circular arc as cubic curves. The module
   now builds for 21 targets, with the four Android Native targets. (#39)

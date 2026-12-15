@@ -58,15 +58,17 @@ dependencies:
   - io.github.yuroyami:kitecanvas-pixels-compose:0.2.2
 ```
 
+The vector layer, `io.github.yuroyami:kitecanvas-vector`, is published from 0.3.0 on.
+
 ## Modules
 
-KiteCanvas has three layers. A library gives its result to the layer that fits. The pixel layer and the surface layer are published.
+KiteCanvas has three layers. A library gives its result to the layer that fits. The pixel layer and the surface layer are published. The vector layer is published from 0.3.0 on.
 
 | Layer | Modules | Job | State |
 |---|---|---|---|
 | Pixels | `kitecanvas-pixels`, `kitecanvas-pixels-testkit`, `kitecanvas-pixels-skia`, `kitecanvas-pixels-compose`, `kitecanvas-pixels-browser` | Turn a pixel buffer into a platform image, and back. | Published. `LiveImage` and the `ImageData` hand-off are experimental. |
 | Surface | `kitecanvas-surface`, `kitecanvas-surface-compose`, `kitecanvas-surface-pixels` | Host a native video or GPU surface in a platform view or in Compose. | Published since 0.2.0. See [Native surfaces](docs/surface.md). |
-| Vector | `kitecanvas-vector` | Draw paths and strokes in plain Kotlin, the same on every target. | Not started. Not published before 0.3.0. |
+| Vector | `kitecanvas-vector` | Draw paths and strokes in plain Kotlin, the same on every target. | Built and tested on 21 targets. Published from 0.3.0 on. |
 
 The pixel modules, with the group `io.github.yuroyami`:
 

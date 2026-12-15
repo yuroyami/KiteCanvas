@@ -21,6 +21,7 @@ env:
   KOTLIN_CLI_NO_WELCOME_BANNER: 1
   MODULES: >-
     kitecanvas-pixels kitecanvas-pixels-testkit kitecanvas-pixels-skia kitecanvas-pixels-compose kitecanvas-pixels-browser
+    kitecanvas-vector
     kitecanvas-surface kitecanvas-surface-compose kitecanvas-surface-pixels
     kitecanvas-surface-natives-linux-arm64 kitecanvas-surface-natives-linux-x64
     kitecanvas-surface-natives-macos-arm64 kitecanvas-surface-natives-macos-x64
@@ -137,7 +138,7 @@ jobs:
           # shellcheck disable=SC2086
           scripts/central-zip.sh build/central-bundle.zip $MODULES
 
-      # The zip holds the files of scripts/central-files.txt and nothing else: no vector file.
+      # The zip holds the files of scripts/central-files.txt and nothing else.
       - name: Compare the zip with the committed file list
         run: python3 scripts/check-central-zip.py build/central-bundle.zip "${{ steps.version.outputs.version }}"
 

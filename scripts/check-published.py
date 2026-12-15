@@ -9,7 +9,6 @@ It reads each .pom and .module file of the published modules and fails when one 
 - Each dependency that a module.yaml marks `exported` is in the POM of each platform at compile scope.
 - No file names `components-resources`.
 - The manifest of each Compose AAR says minSdk 24. The other AARs say 21.
-- No vector module is published.
 
 Usage: python3 scripts/check-published.py [--repository <Maven folder>] [--version <version>]
 The defaults are ~/.m2/repository and the version in library.module-template.yaml.
@@ -35,12 +34,13 @@ MODULES = {
     "kitecanvas-pixels-skia": None,
     "kitecanvas-pixels-compose": 24,
     "kitecanvas-pixels-browser": None,
+    "kitecanvas-vector": 21,
     "kitecanvas-surface": 21,
     "kitecanvas-surface-compose": 24,
     "kitecanvas-surface-pixels": 21,
 } | {f"kitecanvas-surface-natives-{n}": None for n in NATIVES}
 # Modules that are not published yet.
-UNPUBLISHED = ("kitecanvas-vector",)
+UNPUBLISHED = ()
 POM = "{http://maven.apache.org/POM/4.0.0}"
 ANDROID = "{http://schemas.android.com/apk/res/android}"
 

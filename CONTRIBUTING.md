@@ -12,7 +12,7 @@ KiteCanvas has three layers. A library gives its result to the layer that fits.
 | Surface | `kitecanvas-surface`, `kitecanvas-surface-compose`, `kitecanvas-surface-pixels`, `kitecanvas-surface-natives-<platform>` | Host a native video or GPU surface in a platform view or in Compose, and show pixel frames on it. |
 | Vector | `kitecanvas-vector` | Draw paths and strokes in plain Kotlin, the same on every target. |
 
-The surface and vector modules build, but they are not published yet. Their publishing turns on in the release that ships their layer.
+Every module of the three layers is published.
 
 ## The gate
 
@@ -118,7 +118,7 @@ python3 scripts/check-published.py
 
 The publish compiles every platform of the modules at once. On a laptop, compile each native platform first, one module and one platform for each call, for example `./kotlin task :kitecanvas-pixels:compileIosArm64Release`.
 
-The check reads each `.pom` and `.module` file. It checks the Maven Central fields, the version, the exported dependencies, every platform, the `minSdk` of each AAR, and that no surface or vector module is published.
+The check reads each `.pom` and `.module` file. It checks the Maven Central fields, the version, the exported dependencies, every platform, and the `minSdk` of each AAR.
 
 The release zip may hold only the files that `scripts/central-files.txt` lists. When you add a platform to a published module, add the five files of each new artifact to that list. This check compares the list with the module files and needs no publish:
 
