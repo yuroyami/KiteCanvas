@@ -80,6 +80,14 @@ The toolchain links the JS tests of the modules that use Skia with no Skiko runt
 
 The run fails when a test fails, when a module runs no test, and when a test is ignored. It prints the Chrome version. It uses `$CHROME` when that is set, else the installed Google Chrome. CI uses the Chrome for Testing version that `scripts/web-tests/chrome-for-testing.txt` names.
 
+### MuPDF fixtures
+
+The vector module follows MuPDF where the PDF specification leaves a rule open, for example how nested clips combine. `kitecanvas-vector/test/MupdfFixtures.kt` holds small pages that MuPDF drew, and `MupdfRulesTest` compares our coverage with them. The tests need no MuPDF. To add a page or move to a new MuPDF version, edit `scripts/mupdf-fixtures/generate.py` and run it. It needs `mutool` on the `PATH`:
+
+```sh
+python3 scripts/mupdf-fixtures/generate.py
+```
+
 ### Build files
 
 A change to a `module.yaml`, `project.yaml`, a template or `libs.versions.toml` can change what a user downloads. Publish the five modules to the local Maven repository, then check the files:
