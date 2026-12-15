@@ -85,5 +85,12 @@ public data class KiteMatrix(
 
         /** A scale by [sx] on x and [sy] on y. */
         public fun scaling(sx: Double, sy: Double): KiteMatrix = KiteMatrix(sx, 0.0, 0.0, sy, 0.0, 0.0)
+
+        /**
+         * The transform for [RasterSurface.drawPixels] that draws a buffer of [width] by [height]
+         * pixels upright at its own size, with its top left corner at (0, 0).
+         */
+        public fun forPixels(width: Int, height: Int): KiteMatrix =
+            KiteMatrix(width.toDouble(), 0.0, 0.0, -height.toDouble(), 0.0, height.toDouble())
     }
 }

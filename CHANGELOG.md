@@ -6,6 +6,10 @@
   `KitePath` with its `Builder`, `Bounds`, `KiteBlendMode`, `StrokeStyle` with `Cap` and `Join`,
   `KitePath.strokeOutline` and `strokePen`. `KitePath.Builder.arc` adds a circular arc as cubic curves. The module
   now builds for 21 targets, with the four Android Native targets. (#39)
+- `RasterSurface` in `kitecanvas-vector` fills and strokes paths into pixels in plain Kotlin, with clips, layers
+  (isolated, non-isolated and knockout), every blend mode, an `AlphaMask` per layer and `drawPixels`. `Paint` is a
+  solid colour, a `LinearGradient` or a `RadialGradient` between two circles, with a `Spread` for each end.
+  `KiteMatrix.forPixels` gives the transform that draws a buffer upright at its own size. (#40)
 - Below API 31, `GpuImage` now copies a new frame only after a draw took the last one, and posts no message per
   frame to the main thread. Before, a client that draws without pause kept the main thread busy all the time, so
   `ActivityScenario` and other code that waits for an idle main thread could wait for minutes. The client now draws no

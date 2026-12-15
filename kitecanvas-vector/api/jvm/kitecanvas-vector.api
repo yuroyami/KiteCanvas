@@ -1,3 +1,12 @@
+public final class io/github/yuroyami/kitecanvas/vector/AlphaMask {
+	public fun <init> (IIII[F)V
+	public final fun getHeight ()I
+	public final fun getLeft ()I
+	public final fun getTop ()I
+	public final fun getValues ()[F
+	public final fun getWidth ()I
+}
+
 public final class io/github/yuroyami/kitecanvas/vector/Bounds {
 	public fun <init> (DDDD)V
 	public final fun component1 ()D
@@ -24,6 +33,17 @@ public final class io/github/yuroyami/kitecanvas/vector/Cap : java/lang/Enum {
 	public static fun getEntries ()Lkotlin/enums/EnumEntries;
 	public static fun valueOf (Ljava/lang/String;)Lio/github/yuroyami/kitecanvas/vector/Cap;
 	public static fun values ()[Lio/github/yuroyami/kitecanvas/vector/Cap;
+}
+
+public final class io/github/yuroyami/kitecanvas/vector/GradientStop {
+	public fun <init> (DDDDD)V
+	public synthetic fun <init> (DDDDDILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (DI)V
+	public final fun getAlpha ()D
+	public final fun getBlue ()D
+	public final fun getGreen ()D
+	public final fun getOffset ()D
+	public final fun getRed ()D
 }
 
 public final class io/github/yuroyami/kitecanvas/vector/Join : java/lang/Enum {
@@ -94,6 +114,7 @@ public final class io/github/yuroyami/kitecanvas/vector/KiteMatrix {
 }
 
 public final class io/github/yuroyami/kitecanvas/vector/KiteMatrix$Companion {
+	public final fun forPixels (II)Lio/github/yuroyami/kitecanvas/vector/KiteMatrix;
 	public final fun getIDENTITY ()Lio/github/yuroyami/kitecanvas/vector/KiteMatrix;
 	public final fun scaling (DD)Lio/github/yuroyami/kitecanvas/vector/KiteMatrix;
 	public final fun translation (DD)Lio/github/yuroyami/kitecanvas/vector/KiteMatrix;
@@ -213,6 +234,88 @@ public final class io/github/yuroyami/kitecanvas/vector/KiteStrokePen {
 	public final fun getPathMatrix ()Lio/github/yuroyami/kitecanvas/vector/KiteMatrix;
 	public final fun getStrokeMatrix ()Lio/github/yuroyami/kitecanvas/vector/KiteMatrix;
 	public final fun getWidth ()D
+}
+
+public abstract interface class io/github/yuroyami/kitecanvas/vector/Paint {
+}
+
+public final class io/github/yuroyami/kitecanvas/vector/Paint$LinearGradient : io/github/yuroyami/kitecanvas/vector/Paint {
+	public fun <init> (DDDDLjava/util/List;Lio/github/yuroyami/kitecanvas/vector/Spread;Lio/github/yuroyami/kitecanvas/vector/Spread;Lio/github/yuroyami/kitecanvas/vector/KiteMatrix;)V
+	public synthetic fun <init> (DDDDLjava/util/List;Lio/github/yuroyami/kitecanvas/vector/Spread;Lio/github/yuroyami/kitecanvas/vector/Spread;Lio/github/yuroyami/kitecanvas/vector/KiteMatrix;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getSpreadEnd ()Lio/github/yuroyami/kitecanvas/vector/Spread;
+	public final fun getSpreadStart ()Lio/github/yuroyami/kitecanvas/vector/Spread;
+	public final fun getStops ()Ljava/util/List;
+	public final fun getTransform ()Lio/github/yuroyami/kitecanvas/vector/KiteMatrix;
+	public final fun getX0 ()D
+	public final fun getX1 ()D
+	public final fun getY0 ()D
+	public final fun getY1 ()D
+}
+
+public final class io/github/yuroyami/kitecanvas/vector/Paint$RadialGradient : io/github/yuroyami/kitecanvas/vector/Paint {
+	public fun <init> (DDDDDDLjava/util/List;Lio/github/yuroyami/kitecanvas/vector/Spread;Lio/github/yuroyami/kitecanvas/vector/Spread;Lio/github/yuroyami/kitecanvas/vector/KiteMatrix;)V
+	public synthetic fun <init> (DDDDDDLjava/util/List;Lio/github/yuroyami/kitecanvas/vector/Spread;Lio/github/yuroyami/kitecanvas/vector/Spread;Lio/github/yuroyami/kitecanvas/vector/KiteMatrix;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getR0 ()D
+	public final fun getR1 ()D
+	public final fun getSpreadEnd ()Lio/github/yuroyami/kitecanvas/vector/Spread;
+	public final fun getSpreadStart ()Lio/github/yuroyami/kitecanvas/vector/Spread;
+	public final fun getStops ()Ljava/util/List;
+	public final fun getTransform ()Lio/github/yuroyami/kitecanvas/vector/KiteMatrix;
+	public final fun getX0 ()D
+	public final fun getX1 ()D
+	public final fun getY0 ()D
+	public final fun getY1 ()D
+}
+
+public final class io/github/yuroyami/kitecanvas/vector/Paint$Solid : io/github/yuroyami/kitecanvas/vector/Paint {
+	public fun <init> (DDDD)V
+	public synthetic fun <init> (DDDDILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (I)V
+	public final fun getAlpha ()D
+	public final fun getBlue ()D
+	public final fun getGreen ()D
+	public final fun getRed ()D
+}
+
+public final class io/github/yuroyami/kitecanvas/vector/RasterSurface {
+	public static final field Companion Lio/github/yuroyami/kitecanvas/vector/RasterSurface$Companion;
+	public static final field DEFAULT_MAX_PIXELS J
+	public fun <init> (IIJ)V
+	public synthetic fun <init> (IIJILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun clear (DDDD)V
+	public final fun clear (I)V
+	public static synthetic fun clear$default (Lio/github/yuroyami/kitecanvas/vector/RasterSurface;DDDDILjava/lang/Object;)V
+	public final fun drawPixels (Lio/github/yuroyami/kitecanvas/pixels/PixelBuffer;Lio/github/yuroyami/kitecanvas/vector/KiteMatrix;DZLio/github/yuroyami/kitecanvas/vector/KiteBlendMode;)V
+	public static synthetic fun drawPixels$default (Lio/github/yuroyami/kitecanvas/vector/RasterSurface;Lio/github/yuroyami/kitecanvas/pixels/PixelBuffer;Lio/github/yuroyami/kitecanvas/vector/KiteMatrix;DZLio/github/yuroyami/kitecanvas/vector/KiteBlendMode;ILjava/lang/Object;)V
+	public final fun fill (Lio/github/yuroyami/kitecanvas/vector/KitePath;Lio/github/yuroyami/kitecanvas/vector/KiteMatrix;Lio/github/yuroyami/kitecanvas/vector/Paint;ZLio/github/yuroyami/kitecanvas/vector/KiteBlendMode;)V
+	public static synthetic fun fill$default (Lio/github/yuroyami/kitecanvas/vector/RasterSurface;Lio/github/yuroyami/kitecanvas/vector/KitePath;Lio/github/yuroyami/kitecanvas/vector/KiteMatrix;Lio/github/yuroyami/kitecanvas/vector/Paint;ZLio/github/yuroyami/kitecanvas/vector/KiteBlendMode;ILjava/lang/Object;)V
+	public final fun getHeight ()I
+	public final fun getWidth ()I
+	public final fun popClip ()V
+	public final fun popLayer (Lio/github/yuroyami/kitecanvas/vector/AlphaMask;)V
+	public static synthetic fun popLayer$default (Lio/github/yuroyami/kitecanvas/vector/RasterSurface;Lio/github/yuroyami/kitecanvas/vector/AlphaMask;ILjava/lang/Object;)V
+	public final fun pushClip (Lio/github/yuroyami/kitecanvas/vector/KitePath;Lio/github/yuroyami/kitecanvas/vector/KiteMatrix;Z)V
+	public static synthetic fun pushClip$default (Lio/github/yuroyami/kitecanvas/vector/RasterSurface;Lio/github/yuroyami/kitecanvas/vector/KitePath;Lio/github/yuroyami/kitecanvas/vector/KiteMatrix;ZILjava/lang/Object;)V
+	public final fun pushLayer (DLio/github/yuroyami/kitecanvas/vector/KiteBlendMode;Lio/github/yuroyami/kitecanvas/vector/Bounds;ZZ)V
+	public static synthetic fun pushLayer$default (Lio/github/yuroyami/kitecanvas/vector/RasterSurface;DLio/github/yuroyami/kitecanvas/vector/KiteBlendMode;Lio/github/yuroyami/kitecanvas/vector/Bounds;ZZILjava/lang/Object;)V
+	public final fun snapshot (IIII)Lio/github/yuroyami/kitecanvas/pixels/PixelBuffer;
+	public static synthetic fun snapshot$default (Lio/github/yuroyami/kitecanvas/vector/RasterSurface;IIIIILjava/lang/Object;)Lio/github/yuroyami/kitecanvas/pixels/PixelBuffer;
+	public final fun stroke (Lio/github/yuroyami/kitecanvas/vector/KitePath;Lio/github/yuroyami/kitecanvas/vector/KiteMatrix;Lio/github/yuroyami/kitecanvas/vector/Paint;Lio/github/yuroyami/kitecanvas/vector/StrokeStyle;Lio/github/yuroyami/kitecanvas/vector/KiteBlendMode;)V
+	public static synthetic fun stroke$default (Lio/github/yuroyami/kitecanvas/vector/RasterSurface;Lio/github/yuroyami/kitecanvas/vector/KitePath;Lio/github/yuroyami/kitecanvas/vector/KiteMatrix;Lio/github/yuroyami/kitecanvas/vector/Paint;Lio/github/yuroyami/kitecanvas/vector/StrokeStyle;Lio/github/yuroyami/kitecanvas/vector/KiteBlendMode;ILjava/lang/Object;)V
+	public final fun toPixelBuffer ()Lio/github/yuroyami/kitecanvas/pixels/PixelBuffer;
+}
+
+public final class io/github/yuroyami/kitecanvas/vector/RasterSurface$Companion {
+}
+
+public final class io/github/yuroyami/kitecanvas/vector/Spread : java/lang/Enum {
+	public static final field None Lio/github/yuroyami/kitecanvas/vector/Spread;
+	public static final field Pad Lio/github/yuroyami/kitecanvas/vector/Spread;
+	public static final field Reflect Lio/github/yuroyami/kitecanvas/vector/Spread;
+	public static final field Repeat Lio/github/yuroyami/kitecanvas/vector/Spread;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/yuroyami/kitecanvas/vector/Spread;
+	public static fun values ()[Lio/github/yuroyami/kitecanvas/vector/Spread;
 }
 
 public final class io/github/yuroyami/kitecanvas/vector/StrokeOutlineKt {
