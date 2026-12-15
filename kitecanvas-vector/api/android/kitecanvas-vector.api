@@ -291,6 +291,7 @@ public final class io/github/yuroyami/kitecanvas/vector/RasterSurface {
 	public static synthetic fun fill$default (Lio/github/yuroyami/kitecanvas/vector/RasterSurface;Lio/github/yuroyami/kitecanvas/vector/KitePath;Lio/github/yuroyami/kitecanvas/vector/KiteMatrix;Lio/github/yuroyami/kitecanvas/vector/Paint;ZLio/github/yuroyami/kitecanvas/vector/KiteBlendMode;ILjava/lang/Object;)V
 	public final fun getHeight ()I
 	public final fun getWidth ()I
+	public final fun paintBounds ()Lio/github/yuroyami/kitecanvas/vector/Bounds;
 	public final fun popClip ()V
 	public final fun popLayer (Lio/github/yuroyami/kitecanvas/vector/AlphaMask;)V
 	public static synthetic fun popLayer$default (Lio/github/yuroyami/kitecanvas/vector/RasterSurface;Lio/github/yuroyami/kitecanvas/vector/AlphaMask;ILjava/lang/Object;)V
@@ -303,6 +304,7 @@ public final class io/github/yuroyami/kitecanvas/vector/RasterSurface {
 	public final fun stroke (Lio/github/yuroyami/kitecanvas/vector/KitePath;Lio/github/yuroyami/kitecanvas/vector/KiteMatrix;Lio/github/yuroyami/kitecanvas/vector/Paint;Lio/github/yuroyami/kitecanvas/vector/StrokeStyle;Lio/github/yuroyami/kitecanvas/vector/KiteBlendMode;)V
 	public static synthetic fun stroke$default (Lio/github/yuroyami/kitecanvas/vector/RasterSurface;Lio/github/yuroyami/kitecanvas/vector/KitePath;Lio/github/yuroyami/kitecanvas/vector/KiteMatrix;Lio/github/yuroyami/kitecanvas/vector/Paint;Lio/github/yuroyami/kitecanvas/vector/StrokeStyle;Lio/github/yuroyami/kitecanvas/vector/KiteBlendMode;ILjava/lang/Object;)V
 	public final fun toPixelBuffer ()Lio/github/yuroyami/kitecanvas/pixels/PixelBuffer;
+	public final fun writePixels (Lio/github/yuroyami/kitecanvas/pixels/PixelBuffer;II)V
 }
 
 public final class io/github/yuroyami/kitecanvas/vector/RasterSurface$Companion {

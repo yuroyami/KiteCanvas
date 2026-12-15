@@ -14,6 +14,9 @@
   now sums in `Double` instead of `Float`, which Kotlin/JS rounded differently, and lengths no longer come from the
   `hypot` of each platform. A set of scenes checks this on the JVM, JS, wasmJs, wasmWasi, macOS, Linux and
   Windows. (#41)
+- `RasterSurface.paintBounds()` gives the box of device pixels that a paint can reach now. (#107)
+- `RasterSurface.writePixels` writes a buffer into the current layer pixel for pixel, as the HTML canvas
+  `putImageData` does: no transform, clip, alpha or blend mode applies. (#109)
 - Below API 31, `GpuImage` now copies a new frame only after a draw took the last one, and posts no message per
   frame to the main thread. Before, a client that draws without pause kept the main thread busy all the time, so
   `ActivityScenario` and other code that waits for an idle main thread could wait for minutes. The client now draws no

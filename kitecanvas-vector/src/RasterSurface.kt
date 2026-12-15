@@ -216,12 +216,8 @@ public class RasterSurface(
     ) {
         val inverse = transform.invert() ?: return
         if (pixels.width == 0 || pixels.height == 0) return
-        val source = if (pixels.layout == PixelLayout.ArgbInt && pixels.alphaKind == AlphaKind.Premultiplied) {
-            ImageSource(pixels.ints, pixels.offset, pixels.rowStride, pixels.width, pixels.height, inverse, smooth, unit(alpha))
-        } else {
-            val copy = pixels.converted(PixelLayout.ArgbInt, AlphaKind.Premultiplied)
-            ImageSource(copy.ints, 0, copy.width, copy.width, copy.height, inverse, smooth, unit(alpha))
-        }
+        val src = premultipliedInts(pixels)
+        val source = ImageSource(src.ints, src.offset, src.rowStride, src.width, src.height, inverse, smooth, unit(alpha))
         scan.add(UNIT_SQUARE, transform)
         paint(false, source, blendMode)
     }
@@ -241,6 +237,36 @@ public class RasterSurface(
         return PixelBuffer.ofInts(out, width, height, AlphaKind.Premultiplied)
     }
 
+    /**
+     * The box of device pixels that a paint can reach now: the box of the current layer, cut by
+     * the box of the current clip. The sides are whole pixels. When nothing can show, the box is
+     * empty, with its four sides at 0.
+     */
+    public fun paintBounds(): Bounds {
+        val box = paintBox()
+        return Bounds(box[0].toDouble(), box[1].toDouble(), box[2].toDouble(), box[3].toDouble())
+    }
+
+    /**
+     * Writes [pixels] into the current layer with their top left corner at ([left], [top]), pixel
+     * for pixel, as the HTML canvas `putImageData` does. No transform, clip, alpha or blend mode
+     * applies: each pixel of the buffer replaces the pixel under it. The part outside the layer
+     * is dropped.
+     */
+    public fun writePixels(pixels: PixelBuffer, left: Int, top: Int) {
+        val layer = target
+        // Longs, so a position near Int.MAX_VALUE cannot wrap around into the layer.
+        val x0 = max(layer.left.toLong(), left.toLong())
+        val y0 = max(layer.top.toLong(), top.toLong())
+        val x1 = min(layer.right.toLong(), left.toLong() + pixels.width)
+        val y1 = min(layer.bottom.toLong(), top.toLong() + pixels.height)
+        if (x0 >= x1 || y0 >= y1) return
+        val src = premultipliedInts(pixels)
+        for (y in y0.toInt() until y1.toInt()) for (x in x0.toInt() until x1.toInt()) {
+            layer.pixels[layer.index(x, y)] = src.ints[src.offset + (y - top) * src.rowStride + (x - left)]
+        }
+    }
+
     /** The pixels of the surface with straight alpha, as a new buffer. Open layers are not in it. */
     public fun toPixelBuffer(): PixelBuffer {
         val src = layers.first().pixels
@@ -257,6 +283,11 @@ public class RasterSurface(
     public fun clear(argb: Int) {
         clear((argb ushr 16 and 255) / 255.0, (argb ushr 8 and 255) / 255.0, (argb and 255) / 255.0, (argb ushr 24) / 255.0)
     }
+
+    /** [pixels] as premultiplied `ArgbInt`: the buffer itself when it already is, else a copy. */
+    private fun premultipliedInts(pixels: PixelBuffer): PixelBuffer =
+        if (pixels.layout == PixelLayout.ArgbInt && pixels.alphaKind == AlphaKind.Premultiplied) pixels
+        else pixels.converted(PixelLayout.ArgbInt, AlphaKind.Premultiplied)
 
     /** The device pixels that the control points of [path] under [m] cover, as left, top, right and bottom, inside the surface. */
     private fun deviceBox(path: KitePath, m: KiteMatrix): IntArray {
