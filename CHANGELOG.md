@@ -10,6 +10,9 @@
   frame to the main thread. Before, a client that draws without pause kept the main thread busy all the time, so
   `ActivityScenario` and other code that waits for an idle main thread could wait for minutes. The client now draws no
   faster than Compose shows the frames. (#105)
+- The build moves to the Kotlin Toolchain 0.15.0. The Wasm artifacts are `<artifact>-wasm-js` and
+  `<artifact>-wasm-wasi` instead of `<artifact>-wasmjs` and `<artifact>-wasmwasi`. Gradle consumers find them
+  through the module metadata. Only a direct dependency on the old artifact ID breaks.
 
 ## 0.2.2 - 2026-12-09
 

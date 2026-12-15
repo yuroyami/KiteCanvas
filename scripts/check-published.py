@@ -156,6 +156,11 @@ def check_aar(path, min_sdk):
         fail(f"{path}: minSdk {found}, not {min_sdk}")
 
 
+def artifact_suffix(platform):
+    """The artifact suffix of a platform, as the Kotlin Toolchain 0.15.0 publishes it."""
+    return {"wasmJs": "wasm-js", "wasmWasi": "wasm-wasi"}.get(platform, platform.lower())
+
+
 def check_central_list():
     """Compares the artifacts of scripts/central-files.txt with the platforms of each published module.yaml."""
     path = ROOT / "scripts/central-files.txt"
@@ -170,7 +175,7 @@ def check_central_list():
         listed.setdefault(artifact, set()).add(line.rsplit("/", 1)[1].replace(f"{artifact}-{{version}}", ""))
     expected = set()
     for module in MODULES:
-        expected |= {module} | {f"{module}-{p.lower()}" for p in platforms(module)}
+        expected |= {module} | {f"{module}-{artifact_suffix(p)}" for p in platforms(module)}
     for artifact in sorted(expected - listed.keys()):
         fail(f"{path.name}: no files for {artifact}, but its module.yaml has the platform")
     for artifact in sorted(listed.keys() - expected):
@@ -205,7 +210,7 @@ def main():
         exports = exported(module, libraries)
         module_platforms = platforms(module)
         # The root artifact holds the common metadata. Each platform has an artifact of its own.
-        artifacts = {None: module} | {p: f"{module}-{p.lower()}" for p in module_platforms}
+        artifacts = {None: module} | {p: f"{module}-{artifact_suffix(p)}" for p in module_platforms}
         root_variants = set()
         for platform, artifact in artifacts.items():
             folder = base / artifact / version
