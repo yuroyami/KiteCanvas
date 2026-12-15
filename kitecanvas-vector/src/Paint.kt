@@ -68,8 +68,10 @@ public sealed interface Paint {
     /**
      * A gradient along the line from ([x0], [y0]) to ([x1], [y1]). [transform] maps these points
      * into the space of the path, so the gradient moves with the path.
+     *
+     * The colours come from [stops], or from [table] when the gradient was made with one.
      */
-    public class LinearGradient(
+    public class LinearGradient private constructor(
         /** The x of the start point. */
         public val x0: Double,
         /** The y of the start point. */
@@ -78,22 +80,38 @@ public sealed interface Paint {
         public val x1: Double,
         /** The y of the end point. */
         public val y1: Double,
-        /** The colours. An empty list paints nothing. */
+        /** The colours, blended between stops. Empty when [table] gives the colours. An empty list paints nothing. */
         public val stops: List<GradientStop>,
+        /** The colours as a table with no blend between entries, or null when [stops] gives them. */
+        public val table: ColorTable?,
         /** How the gradient continues before the start point. */
-        public val spreadStart: Spread = Spread.Pad,
+        public val spreadStart: Spread,
         /** How the gradient continues after the end point. */
-        public val spreadEnd: Spread = Spread.Pad,
+        public val spreadEnd: Spread,
         /** Maps the gradient into the space of the path. */
-        public val transform: KiteMatrix = KiteMatrix.IDENTITY,
-    ) : Paint
+        public val transform: KiteMatrix,
+    ) : Paint {
+        /** A gradient whose colours blend between [stops]. */
+        public constructor(
+            x0: Double, y0: Double, x1: Double, y1: Double, stops: List<GradientStop>,
+            spreadStart: Spread = Spread.Pad, spreadEnd: Spread = Spread.Pad, transform: KiteMatrix = KiteMatrix.IDENTITY,
+        ) : this(x0, y0, x1, y1, stops, null, spreadStart, spreadEnd, transform)
+
+        /** A gradient whose colours come from [table], with no blend between entries. */
+        public constructor(
+            x0: Double, y0: Double, x1: Double, y1: Double, table: ColorTable,
+            spreadStart: Spread = Spread.Pad, spreadEnd: Spread = Spread.Pad, transform: KiteMatrix = KiteMatrix.IDENTITY,
+        ) : this(x0, y0, x1, y1, emptyList(), table, spreadStart, spreadEnd, transform)
+    }
 
     /**
      * A gradient from the circle at ([x0], [y0]) with radius [r0] to the circle at ([x1], [y1])
      * with radius [r1]. It covers SVG focal gradients and PDF type 3 shadings. [transform] maps
      * the circles into the space of the path.
+     *
+     * The colours come from [stops], or from [table] when the gradient was made with one.
      */
-    public class RadialGradient(
+    public class RadialGradient private constructor(
         /** The x of the centre of the start circle. */
         public val x0: Double,
         /** The y of the centre of the start circle. */
@@ -106,73 +124,119 @@ public sealed interface Paint {
         public val y1: Double,
         /** The radius of the end circle. */
         public val r1: Double,
-        /** The colours. An empty list paints nothing. */
+        /** The colours, blended between stops. Empty when [table] gives the colours. An empty list paints nothing. */
         public val stops: List<GradientStop>,
+        /** The colours as a table with no blend between entries, or null when [stops] gives them. */
+        public val table: ColorTable?,
         /** How the gradient continues inside the start circle, toward smaller circles. */
-        public val spreadStart: Spread = Spread.Pad,
+        public val spreadStart: Spread,
         /** How the gradient continues past the end circle. */
-        public val spreadEnd: Spread = Spread.Pad,
+        public val spreadEnd: Spread,
         /** Maps the circles into the space of the path. */
-        public val transform: KiteMatrix = KiteMatrix.IDENTITY,
-    ) : Paint
+        public val transform: KiteMatrix,
+    ) : Paint {
+        /** A gradient whose colours blend between [stops]. */
+        public constructor(
+            x0: Double, y0: Double, r0: Double, x1: Double, y1: Double, r1: Double, stops: List<GradientStop>,
+            spreadStart: Spread = Spread.Pad, spreadEnd: Spread = Spread.Pad, transform: KiteMatrix = KiteMatrix.IDENTITY,
+        ) : this(x0, y0, r0, x1, y1, r1, stops, null, spreadStart, spreadEnd, transform)
+
+        /** A gradient whose colours come from [table], with no blend between entries. */
+        public constructor(
+            x0: Double, y0: Double, r0: Double, x1: Double, y1: Double, r1: Double, table: ColorTable,
+            spreadStart: Spread = Spread.Pad, spreadEnd: Spread = Spread.Pad, transform: KiteMatrix = KiteMatrix.IDENTITY,
+        ) : this(x0, y0, r0, x1, y1, r1, emptyList(), table, spreadStart, spreadEnd, transform)
+    }
+}
+
+/**
+ * The colours of a gradient as a table: entry 0 at offset 0, the last entry at offset 1, and the
+ * others evenly spaced between. A pixel takes the nearest entry, with no blend between entries,
+ * so a table sampled from a function gives the same pixels as the function's own sampler.
+ * Throws [IllegalArgumentException] for an empty list.
+ */
+public class ColorTable(
+    /** The entries, with channels from 0 to 1 and straight alpha. */
+    public val colors: List<Paint.Solid>,
+) {
+    init {
+        require(colors.isNotEmpty()) { "a colour table needs at least one colour" }
+    }
 }
 
 /** A channel from 0 to 1; NaN is 0. */
 internal fun unit(v: Double): Double = if (v > 0.0) min(v, 1.0) else 0.0
 
-/**
- * The colours of a gradient at [STEPS] even steps from 0 to 1, premultiplied. Between two stops
- * the colour moves in premultiplied channels, as CSS gradients do, so a clear stop adds no dark fringe.
- */
-internal class GradientTable(stops: List<GradientStop>) {
-    val red = DoubleArray(STEPS)
-    val green = DoubleArray(STEPS)
-    val blue = DoubleArray(STEPS)
-    val alpha = DoubleArray(STEPS)
-
-    init {
-        // Each offset is at least the one before it, so stops out of order make a hard step (SVG 1.1, 13.2.4).
-        val n = stops.size
-        val at = DoubleArray(n)
-        var floorOffset = 0.0
-        for (i in 0 until n) { floorOffset = max(floorOffset, unit(stops[i].offset)); at[i] = floorOffset }
-        val pa = DoubleArray(n) { unit(stops[it].alpha) }
-        val pr = DoubleArray(n) { unit(stops[it].red) * pa[it] }
-        val pg = DoubleArray(n) { unit(stops[it].green) * pa[it] }
-        val pb = DoubleArray(n) { unit(stops[it].blue) * pa[it] }
-        var next = 0
-        for (i in 0 until STEPS) {
-            val t = i / (STEPS - 1.0)
-            // The first stop whose offset is past t; a stop at t itself is behind it.
-            while (next < n && at[next] <= t) next++
-            val j = when {
-                next == 0 -> 0
-                next == n -> n - 1
-                else -> -1
-            }
-            if (j >= 0) {
-                red[i] = pr[j]; green[i] = pg[j]; blue[i] = pb[j]; alpha[i] = pa[j]
-                continue
-            }
-            val a = next - 1
-            val span = at[next] - at[a]
-            val f = if (span > 0.0) (t - at[a]) / span else 1.0
-            red[i] = pr[a] + (pr[next] - pr[a]) * f
-            green[i] = pg[a] + (pg[next] - pg[a]) * f
-            blue[i] = pb[a] + (pb[next] - pb[a]) * f
-            alpha[i] = pa[a] + (pa[next] - pa[a]) * f
-        }
-    }
-
+/** Premultiplied colours at even steps from 0 to 1; a pixel takes the nearest. */
+internal class GradientSamples private constructor(
+    private val red: DoubleArray, private val green: DoubleArray, private val blue: DoubleArray, private val alpha: DoubleArray,
+) {
     /** Writes the colour at [t], from 0 to 1, into [out] as premultiplied red, green, blue and alpha. */
     fun put(t: Double, out: DoubleArray) {
-        val i = (t.coerceIn(0.0, 1.0) * (STEPS - 1) + 0.5).toInt()
+        val i = (t.coerceIn(0.0, 1.0) * (red.size - 1) + 0.5).toInt()
         out[0] = red[i]; out[1] = green[i]; out[2] = blue[i]; out[3] = alpha[i]
     }
 
     companion object {
-        /** Colours a gradient is sampled at, enough that a step is under one level of a byte. */
+        /** Colours a gradient of stops is sampled at, enough that a step is under one level of a byte. */
         const val STEPS = 1024
+
+        /** The samples of [table], or of [stops] when there is no table. Null when neither has a colour. */
+        fun of(stops: List<GradientStop>, table: ColorTable?): GradientSamples? = when {
+            table != null -> {
+                val c = table.colors
+                val a = DoubleArray(c.size) { unit(c[it].alpha) }
+                GradientSamples(
+                    DoubleArray(c.size) { unit(c[it].red) * a[it] }, DoubleArray(c.size) { unit(c[it].green) * a[it] },
+                    DoubleArray(c.size) { unit(c[it].blue) * a[it] }, a,
+                )
+            }
+            stops.isEmpty() -> null
+            else -> ofStops(stops)
+        }
+
+        /**
+         * Between two stops the colour moves in premultiplied channels, as CSS gradients do, so a
+         * clear stop adds no dark fringe.
+         */
+        private fun ofStops(stops: List<GradientStop>): GradientSamples {
+            val red = DoubleArray(STEPS)
+            val green = DoubleArray(STEPS)
+            val blue = DoubleArray(STEPS)
+            val alpha = DoubleArray(STEPS)
+            // Each offset is at least the one before it, so stops out of order make a hard step (SVG 1.1, 13.2.4).
+            val n = stops.size
+            val at = DoubleArray(n)
+            var floorOffset = 0.0
+            for (i in 0 until n) { floorOffset = max(floorOffset, unit(stops[i].offset)); at[i] = floorOffset }
+            val pa = DoubleArray(n) { unit(stops[it].alpha) }
+            val pr = DoubleArray(n) { unit(stops[it].red) * pa[it] }
+            val pg = DoubleArray(n) { unit(stops[it].green) * pa[it] }
+            val pb = DoubleArray(n) { unit(stops[it].blue) * pa[it] }
+            var next = 0
+            for (i in 0 until STEPS) {
+                val t = i / (STEPS - 1.0)
+                // The first stop whose offset is past t; a stop at t itself is behind it.
+                while (next < n && at[next] <= t) next++
+                val j = when {
+                    next == 0 -> 0
+                    next == n -> n - 1
+                    else -> -1
+                }
+                if (j >= 0) {
+                    red[i] = pr[j]; green[i] = pg[j]; blue[i] = pb[j]; alpha[i] = pa[j]
+                    continue
+                }
+                val a = next - 1
+                val span = at[next] - at[a]
+                val f = if (span > 0.0) (t - at[a]) / span else 1.0
+                red[i] = pr[a] + (pr[next] - pr[a]) * f
+                green[i] = pg[a] + (pg[next] - pg[a]) * f
+                blue[i] = pb[a] + (pb[next] - pb[a]) * f
+                alpha[i] = pa[a] + (pa[next] - pa[a]) * f
+            }
+            return GradientSamples(red, green, blue, alpha)
+        }
     }
 }
 

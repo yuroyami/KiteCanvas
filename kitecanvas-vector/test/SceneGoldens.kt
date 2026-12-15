@@ -17,6 +17,7 @@ internal object SceneGoldens {
         "radialGradientSpreads" to 5684555929378732567L,
         "drawPixelsNearest" to -6595606794038368599L,
         "drawPixelsSmooth" to 2936151920738836199L,
+        "colorTableGradient" to -1170514124211811952L,
         "halfPixelStrip" to 3223635374419792677L,
     )
     val pixels: Map<String, String> = mapOf(

@@ -122,6 +122,11 @@ internal object Scenes {
         },
         Scene("drawPixelsNearest") { drawPixels(pixels, KiteMatrix(40.0, 6.0, -8.0, -44.0, 14.0, 50.0), smooth = false) },
         Scene("drawPixelsSmooth") { drawPixels(pixels, KiteMatrix(40.0, 6.0, -8.0, -44.0, 14.0, 50.0), alpha = 0.8, smooth = true) },
+        Scene("colorTableGradient") {
+            val table = ColorTable(List(1024) { i -> Paint.Solid(i / 1023.0, (i * 7 % 1024) / 1023.0, 1 - i / 1023.0, 0.5 + i / 2046.0) })
+            fill(rect(0.0, 0.0, 64.0, 32.0), I, Paint.LinearGradient(3.0, 0.0, 61.0, 9.0, table))
+            fill(rect(0.0, 32.0, 64.0, 32.0), I, Paint.RadialGradient(32.0, 48.0, 3.0, 36.0, 46.0, 20.0, table, Spread.Pad, Spread.Reflect))
+        },
         // Half a pixel high: 128 with 16 sub-rows, 119 with 15, so the scene sees a change of the sub-row count.
         Scene("halfPixelStrip") { fill(rect(4.0, 10.0, 56.0, 0.5), I, Paint.Solid(0xFF000000.toInt())) },
     )

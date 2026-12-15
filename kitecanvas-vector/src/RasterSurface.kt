@@ -64,6 +64,9 @@ public class RasterSurface(
         /** Whether the layer started from the pixels under it, so [popLayer] mixes it in instead of compositing it. */
         var fromBackdrop = false
 
+        /** Whether [capture] opened the layer, so [popLayer] leaves it open. */
+        var isCapture = false
+
         /**
          * The pixels a knockout layer started from, or null for a layer whose paints composite
          * over each other: each paint of a knockout layer replaces, inside its shape, what the
@@ -194,10 +197,10 @@ public class RasterSurface(
     /**
      * Closes the last layer that [pushLayer] opened, drops the clips pushed inside it, and
      * composites it onto the layer under it, multiplied by [mask] when there is one. Does nothing
-     * when no layer is open.
+     * when no layer is open, or when the last one is the buffer of a [capture].
      */
     public fun popLayer(mask: AlphaMask? = null) {
-        if (layers.size < 2) return
+        if (layers.size < 2 || target.isCapture) return
         val layer = layers.removeAt(layers.size - 1)
         while (clips.size > layer.clipBase) clips.removeAt(clips.size - 1)
         // The layer already holds the pixels under it, so compositing it over them would count them
@@ -265,6 +268,50 @@ public class RasterSurface(
         for (y in y0.toInt() until y1.toInt()) for (x in x0.toInt() until x1.toInt()) {
             layer.pixels[layer.index(x, y)] = src.ints[src.offset + (y - top) * src.rowStride + (x - left)]
         }
+    }
+
+    /**
+     * Runs [content] with every paint going into a new buffer over a box of the surface, [width]
+     * by [height] pixels from ([left], [top]), and returns that buffer, premultiplied. Nothing
+     * reaches the layer under it.
+     *
+     * - The buffer starts as a copy of [initial], or clear when it is null.
+     * - The clips from before the call do not apply inside it. The content can clip, open layers
+     *   and draw pixels as usual, and a capture inside a capture works.
+     * - Layers that the content leaves open close as [popLayer] closes them, before the buffer returns.
+     * - When [content] throws, the capture and the layers it opened are dropped, and the exception
+     *   goes on. The surface stays usable.
+     *
+     * Throws [IllegalArgumentException] when the box is not inside the surface, or when [initial]
+     * has another size.
+     */
+    public fun capture(left: Int, top: Int, width: Int, height: Int, initial: PixelBuffer? = null, content: () -> Unit): PixelBuffer {
+        require(width >= 0 && height >= 0 && left >= 0 && top >= 0 && left.toLong() + width <= this.width && top.toLong() + height <= this.height) {
+            "a $width by $height box at ($left, $top) is outside a ${this.width} by ${this.height} surface"
+        }
+        require(initial == null || initial.width == width && initial.height == height) {
+            "the initial buffer is ${initial?.width} by ${initial?.height}, not $width by $height"
+        }
+        val pixels = IntArray(width * height)
+        if (initial != null) {
+            val src = premultipliedInts(initial)
+            for (y in 0 until height) src.ints.copyInto(pixels, y * width, src.offset + y * src.rowStride, src.offset + y * src.rowStride + width)
+        }
+        val base = layers.size
+        val capture = Layer(pixels, clips.size, left, top, width, height)
+        capture.isCapture = true
+        layers.add(capture)
+        try {
+            content()
+        } catch (t: Throwable) {
+            while (layers.size > base) layers.removeAt(layers.size - 1)
+            while (clips.size > capture.clipBase) clips.removeAt(clips.size - 1)
+            throw t
+        }
+        while (layers.size > base + 1) popLayer()
+        layers.removeAt(layers.size - 1)
+        while (clips.size > capture.clipBase) clips.removeAt(clips.size - 1)
+        return PixelBuffer.ofInts(pixels, width, height, AlphaKind.Premultiplied)
     }
 
     /** The pixels of the surface with straight alpha, as a new buffer. Open layers are not in it. */
@@ -419,8 +466,8 @@ public class RasterSurface(
         }
         is Paint.LinearGradient -> {
             val inverse = transform.concat(paint.transform).invert()
-            if (inverse == null || paint.stops.isEmpty()) null else {
-                val table = GradientTable(paint.stops)
+            val table = GradientSamples.of(paint.stops, paint.table)
+            if (inverse == null || table == null) null else {
                 val dx = paint.x1 - paint.x0
                 val dy = paint.y1 - paint.y0
                 val len2 = dx * dx + dy * dy
@@ -438,8 +485,8 @@ public class RasterSurface(
         }
         is Paint.RadialGradient -> {
             val inverse = transform.concat(paint.transform).invert()
-            if (inverse == null || paint.stops.isEmpty()) null else {
-                val table = GradientTable(paint.stops)
+            val table = GradientSamples.of(paint.stops, paint.table)
+            if (inverse == null || table == null) null else {
                 object : Source {
                     override fun at(x: Double, y: Double, out: DoubleArray): Boolean {
                         val raw = radialT(

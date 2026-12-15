@@ -17,6 +17,10 @@
 - `RasterSurface.paintBounds()` gives the box of device pixels that a paint can reach now. (#107)
 - `RasterSurface.writePixels` writes a buffer into the current layer pixel for pixel, as the HTML canvas
   `putImageData` does: no transform, clip, alpha or blend mode applies. (#109)
+- `RasterSurface.capture` paints its content into a separate buffer over a box and returns it, with the clips
+  from before the call left out. Nothing reaches the layer under it. (#106)
+- `LinearGradient` and `RadialGradient` take a `ColorTable` in place of stops: evenly spaced colours where a pixel
+  takes the nearest entry, with no blend between entries. (#108)
 - Below API 31, `GpuImage` now copies a new frame only after a draw took the last one, and posts no message per
   frame to the main thread. Before, a client that draws without pause kept the main thread busy all the time, so
   `ActivityScenario` and other code that waits for an idle main thread could wait for minutes. The client now draws no
