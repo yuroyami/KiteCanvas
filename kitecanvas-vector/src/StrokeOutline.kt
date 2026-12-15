@@ -3,7 +3,6 @@
 package io.github.yuroyami.kitecanvas.vector
 
 import kotlin.math.ceil
-import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.sqrt
 
@@ -58,8 +57,8 @@ private class Polyline(val xs: DoubleArray, val ys: DoubleArray, val size: Int, 
 
     fun length(): Double {
         var sum = 0.0
-        for (i in 1 until size) sum += hypot(xs[i] - xs[i - 1], ys[i] - ys[i - 1])
-        if (closed) sum += hypot(xs[0] - xs[size - 1], ys[0] - ys[size - 1])
+        for (i in 1 until size) sum += exactHypot(xs[i] - xs[i - 1], ys[i] - ys[i - 1])
+        if (closed) sum += exactHypot(xs[0] - xs[size - 1], ys[0] - ys[size - 1])
         return sum
     }
 }
@@ -123,8 +122,8 @@ private fun flatten(path: KitePath, tol: Double): List<Polyline> {
         is KitePath.Segment.CurveTo -> {
             begin()
             val dd = max(
-                hypot(x - 2 * s.x1 + s.x2, y - 2 * s.y1 + s.y2),
-                hypot(s.x1 - 2 * s.x2 + s.x3, s.y1 - 2 * s.y2 + s.y3),
+                exactHypot(x - 2 * s.x1 + s.x2, y - 2 * s.y1 + s.y2),
+                exactHypot(s.x1 - 2 * s.x2 + s.x3, s.y1 - 2 * s.y2 + s.y3),
             )
             // A cubic strays from its chords by at most 3/4 of dd over the square of the step count.
             val n = steps(sqrt(0.75 * dd / tol))
@@ -141,7 +140,7 @@ private fun flatten(path: KitePath, tol: Double): List<Polyline> {
         }
         is KitePath.Segment.QuadTo -> {
             begin()
-            val dd = hypot(x - 2 * s.x1 + s.x2, y - 2 * s.y1 + s.y2)
+            val dd = exactHypot(x - 2 * s.x1 + s.x2, y - 2 * s.y1 + s.y2)
             val n = steps(sqrt(dd / (4 * tol)))
             for (i in 1..n) {
                 val t = i.toDouble() / n
@@ -189,7 +188,7 @@ private fun dash(line: Polyline, pattern: List<Double>, phase: Double, out: Outl
         val ay = line.ys[i]
         val bx = line.xs[(i + 1) % line.size]
         val by = line.ys[(i + 1) % line.size]
-        val length = hypot(bx - ax, by - ay)
+        val length = exactHypot(bx - ax, by - ay)
         var along = 0.0
         while (length - along >= left) {
             along += left
@@ -262,7 +261,7 @@ private class OutlineBuilder(val hw: Double, val cap: Cap, val join: Join, val m
 
     /** The left normal of the line from (ax, ay) to (bx, by), half a pen long. */
     private fun normal(ax: Double, ay: Double, bx: Double, by: Double): Pair<Double, Double> {
-        val length = hypot(bx - ax, by - ay)
+        val length = exactHypot(bx - ax, by - ay)
         return -(by - ay) / length * hw to (bx - ax) / length * hw
     }
 
@@ -272,7 +271,7 @@ private class OutlineBuilder(val hw: Double, val cap: Cap, val join: Join, val m
             Cap.Butt -> Unit
             Cap.Round -> disc(x, y)
             Cap.Square -> {
-                val length = hypot(x - ix, y - iy)
+                val length = exactHypot(x - ix, y - iy)
                 val dx = (x - ix) / length * hw
                 val dy = (y - iy) / length * hw
                 polygon(x - dy, y + dx, x - dy + dx, y + dx + dy, x + dy + dx, y - dx + dy, x + dy, y - dx)
@@ -282,8 +281,8 @@ private class OutlineBuilder(val hw: Double, val cap: Cap, val join: Join, val m
 
     /** The join at (x, y) between the line from (px, py) and the line on to (qx, qy). */
     private fun joint(px: Double, py: Double, x: Double, y: Double, qx: Double, qy: Double) {
-        val l0 = hypot(x - px, y - py)
-        val l1 = hypot(qx - x, qy - y)
+        val l0 = exactHypot(x - px, y - py)
+        val l1 = exactHypot(qx - x, qy - y)
         val d0x = (x - px) / l0
         val d0y = (y - py) / l0
         val d1x = (qx - x) / l1
@@ -302,7 +301,7 @@ private class OutlineBuilder(val hw: Double, val cap: Cap, val join: Join, val m
             // The tip lies on the bisector of the two outer normals.
             val mx = (ax - x) + (bx - x)
             val my = (ay - y) + (by - y)
-            val m = hypot(mx, my)
+            val m = exactHypot(mx, my)
             if (m > 0.0) {
                 val reach = hw / cosHalf
                 return polygon(x, y, ax, ay, x + mx / m * reach, y + my / m * reach, bx, by)

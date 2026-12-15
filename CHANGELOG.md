@@ -10,6 +10,10 @@
   (isolated, non-isolated and knockout), every blend mode, an `AlphaMask` per layer and `drawPixels`. `Paint` is a
   solid colour, a `LinearGradient` or a `RadialGradient` between two circles, with a `Spread` for each end.
   `KiteMatrix.forPixels` gives the transform that draws a buffer upright at its own size. (#40)
+- `kitecanvas-vector` gives the same pixels on every target for drawings without arcs or round caps. Coverage
+  now sums in `Double` instead of `Float`, which Kotlin/JS rounded differently, and lengths no longer come from the
+  `hypot` of each platform. A set of scenes checks this on the JVM, JS, wasmJs, wasmWasi, macOS, Linux and
+  Windows. (#41)
 - Below API 31, `GpuImage` now copies a new frame only after a draw took the last one, and posts no message per
   frame to the main thread. Before, a client that draws without pause kept the main thread busy all the time, so
   `ActivityScenario` and other code that waits for an idle main thread could wait for minutes. The client now draws no

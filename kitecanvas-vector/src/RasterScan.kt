@@ -4,7 +4,6 @@ package io.github.yuroyami.kitecanvas.vector
 
 import kotlin.math.ceil
 import kotlin.math.floor
-import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sqrt
@@ -27,8 +26,10 @@ internal class RasterScan(private val width: Int, private val height: Int) {
     private var contourStart = 0
     private var broken = false
 
-    private val cover = FloatArray(width + 2)
-    private val runs = FloatArray(width + 2)
+    // Doubles, not floats: Kotlin/JS does not round a Float to 32 bits between steps, so float
+    // sums would differ from the JVM in the last bit.
+    private val cover = DoubleArray(width + 2)
+    private val runs = DoubleArray(width + 2)
     private var crossX = DoubleArray(16)
     private var crossDir = IntArray(16)
 
@@ -56,7 +57,7 @@ internal class RasterScan(private val width: Int, private val height: Int) {
             is KitePath.Segment.QuadTo -> {
                 val ax = ctm.transformX(s.x1, s.y1); val ay = ctm.transformY(s.x1, s.y1)
                 val bx = ctm.transformX(s.x2, s.y2); val by = ctm.transformY(s.x2, s.y2)
-                val n = steps(sqrt(hypot(cx - 2 * ax + bx, cy - 2 * ay + by) / (4 * tolerance)))
+                val n = steps(sqrt(exactHypot(cx - 2 * ax + bx, cy - 2 * ay + by) / (4 * tolerance)))
                 var px = cx; var py = cy
                 for (i in 1..n) {
                     val t = i.toDouble() / n; val u = 1 - t
@@ -70,7 +71,7 @@ internal class RasterScan(private val width: Int, private val height: Int) {
                 val ax = ctm.transformX(s.x1, s.y1); val ay = ctm.transformY(s.x1, s.y1)
                 val bx = ctm.transformX(s.x2, s.y2); val by = ctm.transformY(s.x2, s.y2)
                 val ex = ctm.transformX(s.x3, s.y3); val ey = ctm.transformY(s.x3, s.y3)
-                val dd = max(hypot(cx - 2 * ax + bx, cy - 2 * ay + by), hypot(ax - 2 * bx + ex, ay - 2 * by + ey))
+                val dd = max(exactHypot(cx - 2 * ax + bx, cy - 2 * ay + by), exactHypot(ax - 2 * bx + ex, ay - 2 * by + ey))
                 val n = steps(sqrt(0.75 * dd / tolerance))
                 var px = cx; var py = cy
                 for (i in 1..n) {
@@ -123,7 +124,7 @@ internal class RasterScan(private val width: Int, private val height: Int) {
      */
     fun fill(
         evenOdd: Boolean, left: Int, top: Int, right: Int, bottom: Int,
-        row: (y: Int, from: Int, to: Int, coverage: FloatArray) -> Unit,
+        row: (y: Int, from: Int, to: Int, coverage: DoubleArray) -> Unit,
     ) {
         val n = count
         count = 0
@@ -170,39 +171,39 @@ internal class RasterScan(private val width: Int, private val height: Int) {
                     val a = max(crossX[i], lo)
                     val b = min(crossX[i + 1], hi)
                     if (b <= a) continue
-                    span(a, b, 1f / SUBROWS)
+                    span(a, b, 1.0 / SUBROWS)
                     from = min(from, floor(a).toInt())
                     to = max(to, min(right - 1, floor(b).toInt()))
                 }
             }
             if (from > to) continue
-            var run = 0f
+            var run = 0.0
             for (x in from..to) {
                 run += runs[x]
                 val v = cover[x] + run
-                cover[x] = if (v > 1f) 1f else if (v < 0f) 0f else v
-                runs[x] = 0f
+                cover[x] = if (v > 1.0) 1.0 else if (v < 0.0) 0.0 else v
+                runs[x] = 0.0
             }
-            runs[to + 1] = 0f
+            runs[to + 1] = 0.0
             row(y, from, to, cover)
-            for (x in from..to) cover[x] = 0f
-            cover[to + 1] = 0f
+            for (x in from..to) cover[x] = 0.0
+            cover[to + 1] = 0.0
         }
     }
 
     /** Adds [w] times the part of each pixel that the span from [a] to [b] covers. */
-    private fun span(a: Double, b: Double, w: Float) {
+    private fun span(a: Double, b: Double, w: Double) {
         val ia = floor(a).toInt()
         val ib = floor(b).toInt()
         if (ia == ib) {
-            cover[ia] += ((b - a) * w).toFloat()
+            cover[ia] += (b - a) * w
             return
         }
-        cover[ia] += ((ia + 1 - a) * w).toFloat()
+        cover[ia] += (ia + 1 - a) * w
         // The whole pixels between go into a running sum, so a wide span costs two writes.
         runs[ia + 1] += w
         runs[ib] -= w
-        if (ib < width) cover[ib] += ((b - ib) * w).toFloat()
+        if (ib < width) cover[ib] += (b - ib) * w
     }
 
     private fun sortCrossings(c: Int) {

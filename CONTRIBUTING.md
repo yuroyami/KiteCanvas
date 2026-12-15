@@ -88,6 +88,14 @@ The vector module follows MuPDF where the PDF specification leaves a rule open, 
 python3 scripts/mupdf-fixtures/generate.py
 ```
 
+### Scenes
+
+`SceneTest` draws a fixed set of 64 by 64 scenes and compares them with `SceneGoldens.kt`. Scenes without trigonometry must give the same pixels on every target, so the test compares a hash. Scenes with arcs or round caps may differ by one step per premultiplied channel. When a change moves pixels on purpose, record the scenes again on the JVM, then run the tests on the other targets:
+
+```sh
+KITECANVAS_RECORD_SCENES=$PWD/kitecanvas-vector/test/SceneGoldens.kt ./kotlin test -p jvm -m kitecanvas-vector
+```
+
 ### Build files
 
 A change to a `module.yaml`, `project.yaml`, a template or `libs.versions.toml` can change what a user downloads. Publish the five modules to the local Maven repository, then check the files:

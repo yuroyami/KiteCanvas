@@ -8,7 +8,6 @@ import io.github.yuroyami.kitecanvas.pixels.PixelLayout
 import io.github.yuroyami.kitecanvas.pixels.converted
 import kotlin.math.ceil
 import kotlin.math.floor
-import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
 
@@ -144,7 +143,8 @@ public class RasterSurface(
         scan.add(path, transform)
         scan.fill(evenOdd, box[0], box[1], box[2], box[3]) { y, from, to, coverage ->
             for (x in from..to) {
-                val c = (coverage[x].toDouble() * (under?.at(x, y)?.toDouble() ?: 1.0)).toFloat()
+                // The float rounds once, at the store, on every target.
+                val c = (coverage[x] * (under?.at(x, y)?.toDouble() ?: 1.0)).toFloat()
                 if (c <= 0f) continue
                 mask[(y - box[1]) * stride + (x - box[0])] = c
                 left = min(left, x); right = max(right, x + 1); top = min(top, y); bottom = max(bottom, y + 1)
@@ -359,7 +359,7 @@ public class RasterSurface(
         val box = paintBox()
         scan.fill(evenOdd, box[0], box[1], box[2], box[3]) { y, from, to, coverage ->
             for (x in from..to) {
-                val k = coverage[x].toDouble() * (c?.at(x, y)?.toDouble() ?: 1.0)
+                val k = coverage[x] * (c?.at(x, y)?.toDouble() ?: 1.0)
                 if (k <= 0.0) continue
                 if (!source.at(x + 0.5, y + 0.5, color)) continue
                 lay(layer, layer.index(x, y), color[0], color[1], color[2], color[3], k, mode)
@@ -492,7 +492,7 @@ public class RasterSurface(
          * The largest factor by which the matrix stretches a length: the largest singular value
          * of its linear part, in the closed form for a 2 by 2 matrix, which cannot overflow.
          */
-        private fun KiteMatrix.largestStretch(): Double = (hypot(a + d, c - b) + hypot(a - d, c + b)) / 2
+        private fun KiteMatrix.largestStretch(): Double = (exactHypot(a + d, c - b) + exactHypot(a - d, c + b)) / 2
 
         private fun KitePath.transformed(m: KiteMatrix): KitePath {
             val b = KitePath.Builder()

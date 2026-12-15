@@ -126,7 +126,7 @@ jobs:
 
       - name: Test on Linux x64
         run: |
-          for m in kitecanvas-pixels kitecanvas-pixels-testkit kitecanvas-pixels-skia; do
+          for m in kitecanvas-pixels kitecanvas-pixels-testkit kitecanvas-pixels-skia kitecanvas-vector; do
             echo "::group::$m"
             ./kotlin test -p linuxX64 -m "$m"
             echo "::endgroup::"
@@ -135,14 +135,14 @@ jobs:
       # This x64 runner has no arm64 copies of the Skiko libraries, so linuxArm64 compiles the libraries only.
       - name: Compile Linux arm64
         run: |
-          for m in kitecanvas-pixels kitecanvas-pixels-testkit kitecanvas-pixels-skia; do
+          for m in kitecanvas-pixels kitecanvas-pixels-testkit kitecanvas-pixels-skia kitecanvas-vector; do
             ./kotlin task ":$m:compileLinuxArm64Debug"
           done
 
       # The Android native targets run only on a device, so the job compiles them only.
       - name: Compile Android native
         run: |
-          for m in kitecanvas-pixels kitecanvas-pixels-testkit; do
+          for m in kitecanvas-pixels kitecanvas-pixels-testkit kitecanvas-vector; do
             for p in AndroidNativeArm32 AndroidNativeArm64 AndroidNativeX64 AndroidNativeX86; do
               ./kotlin task ":$m:compile${p}Debug"
             done
@@ -176,6 +176,7 @@ jobs:
         run: |
           kotlin.bat test -p mingwX64 -m kitecanvas-pixels || exit /b 1
           kotlin.bat test -p mingwX64 -m kitecanvas-pixels-testkit || exit /b 1
+          kotlin.bat test -p mingwX64 -m kitecanvas-vector || exit /b 1
 
       # The runner has a desktop, so the overlay tests of KiteSurface click a real window.
       # The window handle tests load the Windows JNI library and fill a real window through its HWND.
@@ -206,7 +207,7 @@ jobs:
       - name: Test on macOS and the iOS simulator
         run: |
           for platform in macosArm64 iosSimulatorArm64; do
-            for m in kitecanvas-pixels kitecanvas-pixels-testkit kitecanvas-pixels-skia kitecanvas-pixels-compose; do
+            for m in kitecanvas-pixels kitecanvas-pixels-testkit kitecanvas-pixels-skia kitecanvas-pixels-compose kitecanvas-vector; do
               echo "::group::$m ($platform)"
               ./kotlin test -p "$platform" -m "$m"
               echo "::endgroup::"

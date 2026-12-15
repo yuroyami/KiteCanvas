@@ -17,8 +17,8 @@ class MupdfRulesTest {
 
     private fun path(block: KitePath.Builder.() -> Unit) = KitePath.Builder().apply(block).build()
 
-    private fun coverage(page: MupdfPage, path: KitePath): Array<FloatArray> {
-        val out = Array(page.height) { FloatArray(page.width) }
+    private fun coverage(page: MupdfPage, path: KitePath): Array<DoubleArray> {
+        val out = Array(page.height) { DoubleArray(page.width) }
         val scan = RasterScan(page.width, page.height)
         scan.add(path, KiteMatrix.IDENTITY)
         scan.fill(false, 0, 0, page.width, page.height) { y, from, to, cover ->
@@ -28,7 +28,7 @@ class MupdfRulesTest {
     }
 
     /** The gray level of black painted with [cover] over white. */
-    private fun gray(cover: Float): Int = (255 * (1 - cover)).roundToInt()
+    private fun gray(cover: Double): Int = (255 * (1 - cover)).roundToInt()
 
     /**
      * Asserts that [ours] is within [TOLERANCE] of MuPDF at every pixel where it differs from
