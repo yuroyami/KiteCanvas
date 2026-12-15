@@ -96,6 +96,16 @@ python3 scripts/mupdf-fixtures/generate.py
 KITECANVAS_RECORD_SCENES=$PWD/kitecanvas-vector/test/SceneGoldens.kt ./kotlin test -p jvm -m kitecanvas-vector
 ```
 
+### Benchmark
+
+`RasterBenchmarkTest` draws fixed scenes on `RasterSurface`, one of them at 1920 by 1080, and prints the time and the allocated bytes of each case. It fails when a case allocates more than its baseline in `BenchmarkBaseline.kt` plus 5 percent. It never checks the time, because machine load moves the time. Run it on its own:
+
+```sh
+./kotlin test -p jvm -m kitecanvas-vector --include-classes='*RasterBenchmarkTest'
+```
+
+When a change allocates more on purpose, or less, record the baseline again with the same command and `KITECANVAS_RECORD_BENCHMARK=$PWD/kitecanvas-vector/test@jvm/BenchmarkBaseline.kt` in front of it.
+
 ### Build files
 
 A change to a `module.yaml`, `project.yaml`, a template or `libs.versions.toml` can change what a user downloads. Publish the five modules to the local Maven repository, then check the files:

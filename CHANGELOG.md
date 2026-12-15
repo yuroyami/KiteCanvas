@@ -21,6 +21,7 @@
   from before the call left out. Nothing reaches the layer under it. (#106)
 - `LinearGradient` and `RadialGradient` take a `ColorTable` in place of stops: evenly spaced colours where a pixel
   takes the nearest entry, with no blend between entries. (#108)
+- A fill no longer boxes the index of each edge to sort the edges.
 - Below API 31, `GpuImage` now copies a new frame only after a draw took the last one, and posts no message per
   frame to the main thread. Before, a client that draws without pause kept the main thread busy all the time, so
   `ActivityScenario` and other code that waits for an idle main thread could wait for minutes. The client now draws no
