@@ -130,13 +130,13 @@ internal class RasterScan(private val width: Int, private val height: Int) {
         count = 0
         if (n == 0 || left >= right || top >= bottom) return
         // The edges in order of their top, so a row walks only the edges it crosses.
-        val order = (0 until n).sortedBy { y0[it] }.toIntArray()
+        val order = sortByTop(n)
         var minY = Double.MAX_VALUE; var maxY = -Double.MAX_VALUE
         for (i in 0 until n) { minY = min(minY, y0[i]); maxY = max(maxY, y1[i]) }
         val yStart = max(top, floor(minY).toInt())
         val yEnd = min(bottom, ceil(maxY).toInt())
         if (yStart >= yEnd) return
-        val active = IntArray(n)
+        if (active.size < n) active = IntArray(n)
         var activeCount = 0
         var next = 0
         val lo = left.toDouble()
@@ -204,6 +204,40 @@ internal class RasterScan(private val width: Int, private val height: Int) {
         runs[ia + 1] += w
         runs[ib] -= w
         if (ib < width) cover[ib] += (b - ib) * w
+    }
+
+    /** Edge indices and scratch space, kept between fills so a fill allocates nothing for them. */
+    private var order = IntArray(64)
+    private var scratch = IntArray(64)
+    private var active = IntArray(64)
+
+    /**
+     * The indices of the first [n] edges in order of their top, stable for equal tops: a merge sort
+     * on int arrays, so no index is boxed.
+     */
+    private fun sortByTop(n: Int): IntArray {
+        if (order.size < n) { order = IntArray(n); scratch = IntArray(n) }
+        var a = order
+        var b = scratch
+        for (i in 0 until n) a[i] = i
+        var width = 1
+        while (width < n) {
+            var start = 0
+            while (start < n) {
+                val mid = min(start + width, n)
+                val end = min(start + 2 * width, n)
+                var i = start; var j = mid; var k = start
+                while (i < mid && j < end) b[k++] = if (y0[a[j]] < y0[a[i]]) a[j++] else a[i++]
+                while (i < mid) b[k++] = a[i++]
+                while (j < end) b[k++] = a[j++]
+                start = end
+            }
+            val t = a; a = b; b = t
+            width *= 2
+        }
+        order = a
+        scratch = b
+        return a
     }
 
     private fun sortCrossings(c: Int) {
