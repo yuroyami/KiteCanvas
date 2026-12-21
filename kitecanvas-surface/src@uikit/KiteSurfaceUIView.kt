@@ -28,7 +28,11 @@ public class KiteSurfaceUIView(
     public val kind: LayerKind = LayerKind.Metal,
 ) : UIView(frame = CGRectZero.readValue()) {
 
-    private val surfaceLayer: CALayer = when (kind) {
+    /**
+     * The layer that the client gets, of the kind that [kind] picks. The view sizes it.
+     * Read it to set what the client does not set, for example the `contentsGravity`.
+     */
+    public val surfaceLayer: CALayer = when (kind) {
         LayerKind.Plain -> CALayer()
         LayerKind.Metal -> CAMetalLayer()
     }

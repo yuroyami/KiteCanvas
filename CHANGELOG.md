@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- `KiteSurfaceView` takes a `zOrder` (`SurfaceZOrder`), `isSurfaceOpaque`, `secure`, and a fixed buffer size with
+  `setBufferSize` and `clearBufferSize`. Its clip bounds also clip the `SurfaceView` inside it, which ignores the clip of
+  its parent. An Android overload of `KiteSurface` takes `zOrder` and `isOpaque`.
+- `KiteSurfaceUIView` and `KiteSurfaceNSView` show their layer as `surfaceLayer`, so a host can set what the client
+  does not set, for example the `contentsGravity`.
+- `KiteSurfaceCanvas` is open, so a player view can be the canvas itself.
 - `kitecanvas-vector` is published, for 21 targets. (#111)
 - `kitecanvas-vector` holds the 2D geometry that the vector layer draws with: `KiteMatrix`,
   `KitePath` with its `Builder`, `Bounds`, `KiteBlendMode`, `StrokeStyle` with `Cap` and `Join`,

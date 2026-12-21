@@ -39,7 +39,7 @@ public abstract interface class io/github/yuroyami/kitecanvas/surface/GlSurfaceC
 	public abstract fun onSurfaceResized (Lio/github/yuroyami/kitecanvas/surface/GlSurface;)V
 }
 
-public final class io/github/yuroyami/kitecanvas/surface/KiteSurfaceCanvas : java/awt/Canvas {
+public class io/github/yuroyami/kitecanvas/surface/KiteSurfaceCanvas : java/awt/Canvas {
 	public fun <init> ()V
 	public fun addNotify ()V
 	public final fun getClient ()Lio/github/yuroyami/kitecanvas/surface/SurfaceClient;

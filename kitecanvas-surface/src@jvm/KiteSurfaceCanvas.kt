@@ -20,8 +20,11 @@ import kotlin.math.roundToInt
  * The canvas is a heavyweight component: the native window system draws it above every
  * lightweight Swing component in the same window. A Swing popup, tooltip or overlay that
  * overlaps the canvas is hidden behind it.
+ *
+ * A subclass that overrides [paint], [update], [addNotify] or [removeNotify] calls the function
+ * of this class too.
  */
-public class KiteSurfaceCanvas : Canvas() {
+public open class KiteSurfaceCanvas : Canvas() {
 
     private var ready = false
     private var released = false

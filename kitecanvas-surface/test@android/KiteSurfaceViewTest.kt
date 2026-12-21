@@ -13,6 +13,12 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
+import android.graphics.PixelFormat
+import android.os.Looper
+import android.view.TextureView
+import android.view.View
+import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import org.robolectric.annotation.Config
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -88,6 +94,58 @@ class KiteSurfaceViewTest {
         view.client = Recording("a", events)
         view.client = Recording("b", events)
         assertEquals(emptyList(), events)
+    }
+
+    @Test
+    fun aSecureChangeWithASurfaceMakesANewSurface() {
+        val client = Recording("a")
+        view.client = client
+        create(40, 20)
+        val child = view.getChildAt(0)
+
+        view.secure = true
+        assertEquals(View.INVISIBLE, child.visibility)
+        destroy()
+        create(40, 20)
+        shadowOf(Looper.getMainLooper()).idle()
+
+        assertEquals(View.VISIBLE, child.visibility)
+        assertEquals(listOf("a ready 40x20", "a gone", "a ready 40x20"), client.events)
+    }
+
+    @Test
+    fun aSecureChangeWithNoSurfaceKeepsTheChildShown() {
+        view.secure = true
+        assertEquals(View.VISIBLE, view.getChildAt(0).visibility)
+    }
+
+    @Test
+    fun theClipReachesTheSurfaceView() {
+        view.clipBounds = Rect(2, 3, 30, 15)
+        assertEquals(Rect(2, 3, 30, 15), view.getChildAt(0).clipBounds)
+        view.clipBounds = null
+        assertEquals(null, view.getChildAt(0).clipBounds)
+    }
+
+    @Test
+    fun anEmptyBufferSizeIsRefused() {
+        // Robolectric's holder keeps no fixed size, so only the check of the arguments shows here.
+        assertFailsWith<IllegalArgumentException> { view.setBufferSize(0, 36) }
+        assertFailsWith<IllegalArgumentException> { view.setBufferSize(64, -1) }
+    }
+
+    @Test
+    fun aSeeThroughOverlayAsksForATranslucentFormat() {
+        assertEquals(PixelFormat.RGBX_8888, fake.requestedFormat)
+        view.isSurfaceOpaque = false
+        assertEquals(PixelFormat.TRANSLUCENT, fake.requestedFormat)
+    }
+
+    @Test
+    fun aSeeThroughTextureViewIsNotOpaque() {
+        val texture = KiteSurfaceView(RuntimeEnvironment.getApplication(), SurfaceKind.Texture)
+        texture.isSurfaceOpaque = false
+        assertFalse(assertIs<TextureView>(texture.getChildAt(0)).isOpaque)
     }
 
     private class Recording(

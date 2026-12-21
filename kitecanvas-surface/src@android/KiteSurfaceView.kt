@@ -4,7 +4,10 @@ package io.github.yuroyami.kitecanvas.surface
 
 import android.content.Context
 import android.graphics.PixelFormat
+import android.graphics.Rect
 import android.graphics.SurfaceTexture
+import android.os.Handler
+import android.os.Looper
 import android.view.Surface
 import android.view.SurfaceHolder
 import android.view.SurfaceView
@@ -30,6 +33,9 @@ public class KiteSurfaceView(
     private var surface: Surface? = null
     private var widthPx = 0
     private var heightPx = 0
+
+    /** True while the view hides the `SurfaceView` to make a new surface, see [secure]. */
+    private var recreating = false
 
     /** The child view that owns the surface: a `SurfaceView` or a `TextureView`. */
     private val child: View = when (kind) {
@@ -61,6 +67,78 @@ public class KiteSurfaceView(
 
     init {
         addView(child, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+    }
+
+    /**
+     * Where the surface sits, compared with the window. [SurfaceKind.Overlay] only.
+     * Set it before the view is attached to a window: Android reads it when the surface is made.
+     */
+    public var zOrder: SurfaceZOrder = SurfaceZOrder.Behind
+        set(value) {
+            field = value
+            val view = child as? SurfaceView ?: return
+            view.setZOrderOnTop(value == SurfaceZOrder.OnTop)
+            if (value == SurfaceZOrder.MediaOverlay) view.setZOrderMediaOverlay(true)
+        }
+
+    /**
+     * `false` lets the surface hold see-through pixels, so the views behind it show through.
+     * `true` by default, which costs the compositor no blend.
+     */
+    public var isSurfaceOpaque: Boolean = true
+        set(value) {
+            if (field == value) return
+            field = value
+            when (val view = child) {
+                is SurfaceView -> view.holder.setFormat(if (value) PixelFormat.RGBX_8888 else PixelFormat.TRANSLUCENT)
+                is TextureView -> view.isOpaque = value
+            }
+        }
+
+    /**
+     * Keeps the surface out of screenshots, screen recordings and displays that are not secure.
+     * `false` by default. [SurfaceKind.Overlay] only.
+     *
+     * Android reads the flag only when it makes a surface. A change while a surface exists gives
+     * [SurfaceClient.onSurfaceGone], then [SurfaceClient.onSurfaceReady] with a new surface.
+     */
+    public var secure: Boolean = false
+        set(value) {
+            if (field == value) return
+            field = value
+            val view = child as? SurfaceView ?: return
+            view.setSecure(value)
+            if (surface != null) {
+                // Hiding the SurfaceView destroys the surface. surfaceDestroyed shows it again.
+                recreating = true
+                view.visibility = INVISIBLE
+            }
+        }
+
+    /**
+     * Gives the surface buffers of [widthPx] by [heightPx] pixels, whatever the size of the view.
+     * The compositor scales the buffers to the view. [SurfaceKind.Overlay] only.
+     * [clearBufferSize] goes back to buffers of the view size.
+     */
+    public fun setBufferSize(widthPx: Int, heightPx: Int) {
+        require(widthPx > 0 && heightPx > 0) { "The buffer size must be positive, not ${widthPx}x$heightPx" }
+        (child as? SurfaceView)?.holder?.setFixedSize(widthPx, heightPx)
+    }
+
+    /** Gives the surface buffers of the view size again, after [setBufferSize]. */
+    public fun clearBufferSize() {
+        (child as? SurfaceView)?.holder?.setSizeFromLayout()
+    }
+
+    /**
+     * Clips the view and its surface to [clipBounds]. A `SurfaceView` ignores the clip of its
+     * parent, so the view passes the clip on to it.
+     */
+    override fun setClipBounds(clipBounds: Rect?) {
+        super.setClipBounds(clipBounds)
+        // Null while the FrameLayout constructor runs.
+        @Suppress("SENSELESS_COMPARISON", "UNNECESSARY_SAFE_CALL")
+        if (child != null) child.clipBounds = clipBounds
     }
 
     private fun ready(next: Surface, width: Int, height: Int) {
@@ -100,6 +178,12 @@ public class KiteSurfaceView(
         // Surface object a new native surface when it makes one again.
         override fun surfaceDestroyed(holder: SurfaceHolder) {
             gone()?.release()
+            if (recreating) {
+                recreating = false
+                // On the next turn of the main looper, so that this traversal has finished with the old surface.
+                // View.post would wait for a window when the view has none.
+                Handler(Looper.getMainLooper()).post { child.visibility = VISIBLE }
+            }
         }
     }
 

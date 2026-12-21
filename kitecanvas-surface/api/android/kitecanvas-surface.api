@@ -44,9 +44,18 @@ public abstract interface class io/github/yuroyami/kitecanvas/surface/GlSurfaceC
 public final class io/github/yuroyami/kitecanvas/surface/KiteSurfaceView : android/widget/FrameLayout {
 	public fun <init> (Landroid/content/Context;Lio/github/yuroyami/kitecanvas/surface/SurfaceKind;)V
 	public synthetic fun <init> (Landroid/content/Context;Lio/github/yuroyami/kitecanvas/surface/SurfaceKind;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun clearBufferSize ()V
 	public final fun getClient ()Lio/github/yuroyami/kitecanvas/surface/SurfaceClient;
 	public final fun getKind ()Lio/github/yuroyami/kitecanvas/surface/SurfaceKind;
+	public final fun getSecure ()Z
+	public final fun getZOrder ()Lio/github/yuroyami/kitecanvas/surface/SurfaceZOrder;
+	public final fun isSurfaceOpaque ()Z
+	public final fun setBufferSize (II)V
 	public final fun setClient (Lio/github/yuroyami/kitecanvas/surface/SurfaceClient;)V
+	public fun setClipBounds (Landroid/graphics/Rect;)V
+	public final fun setSecure (Z)V
+	public final fun setSurfaceOpaque (Z)V
+	public final fun setZOrder (Lio/github/yuroyami/kitecanvas/surface/SurfaceZOrder;)V
 }
 
 public final class io/github/yuroyami/kitecanvas/surface/SurfaceBinding {
@@ -73,5 +82,14 @@ public final class io/github/yuroyami/kitecanvas/surface/SurfaceKind : java/lang
 	public static fun getEntries ()Lkotlin/enums/EnumEntries;
 	public static fun valueOf (Ljava/lang/String;)Lio/github/yuroyami/kitecanvas/surface/SurfaceKind;
 	public static fun values ()[Lio/github/yuroyami/kitecanvas/surface/SurfaceKind;
+}
+
+public final class io/github/yuroyami/kitecanvas/surface/SurfaceZOrder : java/lang/Enum {
+	public static final field Behind Lio/github/yuroyami/kitecanvas/surface/SurfaceZOrder;
+	public static final field MediaOverlay Lio/github/yuroyami/kitecanvas/surface/SurfaceZOrder;
+	public static final field OnTop Lio/github/yuroyami/kitecanvas/surface/SurfaceZOrder;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/yuroyami/kitecanvas/surface/SurfaceZOrder;
+	public static fun values ()[Lio/github/yuroyami/kitecanvas/surface/SurfaceZOrder;
 }
 

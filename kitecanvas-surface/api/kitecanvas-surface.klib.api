@@ -105,6 +105,8 @@ final class io.github.yuroyami.kitecanvas.surface/KiteSurfaceUIView : platform.U
 
     final val kind // io.github.yuroyami.kitecanvas.surface/KiteSurfaceUIView.kind|{}kind[0]
         final fun <get-kind>(): io.github.yuroyami.kitecanvas.surface/LayerKind // io.github.yuroyami.kitecanvas.surface/KiteSurfaceUIView.kind.<get-kind>|<get-kind>(){}[0]
+    final val surfaceLayer // io.github.yuroyami.kitecanvas.surface/KiteSurfaceUIView.surfaceLayer|{}surfaceLayer[0]
+        final fun <get-surfaceLayer>(): platform.QuartzCore/CALayer // io.github.yuroyami.kitecanvas.surface/KiteSurfaceUIView.surfaceLayer.<get-surfaceLayer>|<get-surfaceLayer>(){}[0]
 
     final var client // io.github.yuroyami.kitecanvas.surface/KiteSurfaceUIView.client|{}client[0]
         final fun <get-client>(): io.github.yuroyami.kitecanvas.surface/SurfaceClient<platform.QuartzCore/CALayer>? // io.github.yuroyami.kitecanvas.surface/KiteSurfaceUIView.client.<get-client>|<get-client>(){}[0]
@@ -145,6 +147,8 @@ final class io.github.yuroyami.kitecanvas.surface/KiteSurfaceNSView : platform.A
 
     final val kind // io.github.yuroyami.kitecanvas.surface/KiteSurfaceNSView.kind|{}kind[0]
         final fun <get-kind>(): io.github.yuroyami.kitecanvas.surface/LayerKind // io.github.yuroyami.kitecanvas.surface/KiteSurfaceNSView.kind.<get-kind>|<get-kind>(){}[0]
+    final val surfaceLayer // io.github.yuroyami.kitecanvas.surface/KiteSurfaceNSView.surfaceLayer|{}surfaceLayer[0]
+        final fun <get-surfaceLayer>(): platform.QuartzCore/CALayer // io.github.yuroyami.kitecanvas.surface/KiteSurfaceNSView.surfaceLayer.<get-surfaceLayer>|<get-surfaceLayer>(){}[0]
 
     final var client // io.github.yuroyami.kitecanvas.surface/KiteSurfaceNSView.client|{}client[0]
         final fun <get-client>(): io.github.yuroyami.kitecanvas.surface/SurfaceClient<platform.QuartzCore/CALayer>? // io.github.yuroyami.kitecanvas.surface/KiteSurfaceNSView.client.<get-client>|<get-client>(){}[0]
