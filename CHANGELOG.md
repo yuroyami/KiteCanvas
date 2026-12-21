@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.0 - 2026-12-21
 
 - `KiteSurfaceView` takes a `zOrder` (`SurfaceZOrder`), `isSurfaceOpaque`, `secure`, and a fixed buffer size with
   `setBufferSize` and `clearBufferSize`. Its clip bounds also clip the `SurfaceView` inside it, which ignores the clip of

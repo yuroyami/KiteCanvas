@@ -12,6 +12,7 @@ of that source set.
 | `kitecanvas-pixels-skia` | 11: `jvm`, `js`, `wasmJs`, `iosArm64`, `iosSimulatorArm64`, `iosX64`, `macosArm64`, `tvosArm64`, `tvosSimulatorArm64`, `linuxX64`, `linuxArm64` |
 | `kitecanvas-pixels-compose` | 7: `jvm`, `android`, `js`, `wasmJs`, `iosArm64`, `iosSimulatorArm64`, `macosArm64` |
 | `kitecanvas-pixels-browser` | 2: `js`, `wasmJs` |
+| `kitecanvas-vector` | The same 21 as `kitecanvas-pixels` |
 
 On the targets with no platform image type, such as Linux, Windows, Android native and wasmWasi, `kitecanvas-pixels` gives the
 buffer and its conversions only.
