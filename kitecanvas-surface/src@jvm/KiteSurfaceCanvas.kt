@@ -22,7 +22,8 @@ import kotlin.math.roundToInt
  * overlaps the canvas is hidden behind it.
  *
  * A subclass that overrides [paint], [update], [addNotify] or [removeNotify] calls the function
- * of this class too.
+ * of this class too. A subclass can give [release] its own meaning, for example to drop what it
+ * draws and keep the canvas for later use.
  */
 public open class KiteSurfaceCanvas : Canvas() {
 
@@ -86,7 +87,7 @@ public open class KiteSurfaceCanvas : Canvas() {
      * Reports a gone surface and stops all reports for good.
      * Call it before you drop the canvas while it is still displayable.
      */
-    public fun release() {
+    public open fun release() {
         gone()
         released = true
     }

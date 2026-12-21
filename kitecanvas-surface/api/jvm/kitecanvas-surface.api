@@ -44,7 +44,7 @@ public class io/github/yuroyami/kitecanvas/surface/KiteSurfaceCanvas : java/awt/
 	public fun addNotify ()V
 	public final fun getClient ()Lio/github/yuroyami/kitecanvas/surface/SurfaceClient;
 	public fun paint (Ljava/awt/Graphics;)V
-	public final fun release ()V
+	public fun release ()V
 	public fun removeNotify ()V
 	public final fun setClient (Lio/github/yuroyami/kitecanvas/surface/SurfaceClient;)V
 	public fun update (Ljava/awt/Graphics;)V
