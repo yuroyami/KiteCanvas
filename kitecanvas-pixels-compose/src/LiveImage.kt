@@ -27,6 +27,9 @@ import kotlin.math.roundToInt
  * A draw and a [close] never run at the same time, so [close] can come from any thread, also during a [write].
  * On the JVM, a test shows that a draw never shows parts of two frames.
  * A thread that waits for the frame lock blocks. It does not spin.
+ *
+ * In a browser, Skiko copies each frame one byte at a time while it draws, so keep frames at 640 x 360 or less there.
+ * For larger frames, use `PixelSurfaceClient` of `kitecanvas-surface-pixels`.
  */
 @ExperimentalKiteCanvasApi
 public class LiveImage(

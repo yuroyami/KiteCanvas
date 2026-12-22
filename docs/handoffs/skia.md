@@ -47,3 +47,8 @@ while it reads. The alpha kind follows the alpha type of the bitmap:
 - `toSkiaBitmap` and `toSkiaImage` throw `IllegalArgumentException` for a width or a height of 0, or when the pixels
   do not fit in one `ByteArray`. They throw `IllegalStateException` when Skia refuses the pixels.
 - `toPixelBuffer` throws `IllegalArgumentException` for any other alpha type, or when Skia cannot read the pixels.
+
+## Large images in a browser
+
+On JS and wasmJs, Skiko copies the pixels one byte at a time. A 1920 x 1080 image takes about 72 ms on JS and 148 ms on
+wasmJs. See [Large frames in a browser](../live-image.md#large-frames-in-a-browser).

@@ -46,3 +46,8 @@ Call `converted` on the result when you need one fixed layout and alpha kind on 
 - `toImageBitmap` throws `IllegalArgumentException` for a width or a height of 0.
 - `toPixelBuffer` throws `IllegalArgumentException` for an image that does not come from this platform's Compose
   or holds no bitmap, and for an image that the platform hand-off cannot read.
+
+## Large images in a browser
+
+On JS and wasmJs, Skiko copies the pixels one byte at a time. A 1920 x 1080 image takes about 72 ms on JS and 148 ms on
+wasmJs. See [Large frames in a browser](../live-image.md#large-frames-in-a-browser).

@@ -83,6 +83,24 @@ has no transparency.
 
 - A test on the JVM shows that a draw never shows parts of two frames. No test proves this on the other platforms yet.
 
+## Large frames in a browser
+
+On JS and wasmJs, each new frame costs time in proportion to its pixels. Skiko copies a frame into the memory of Skia
+one byte at a time there, on the thread that draws, and it has no faster way. These are the times of one copy, measured
+in Chrome on a MacBook Air M2 with Skiko 0.156.1:
+
+| Frame | JS | wasmJs |
+|---|---|---|
+| 320 x 180 | 2 ms | 4 ms |
+| 640 x 360 | 7 ms | 15 ms |
+| 1280 x 720 | 32 ms | 61 ms |
+| 1920 x 1080 | 72 ms | 148 ms |
+
+- One refresh of a 60 Hz display is 16 ms, so keep the frames of a `LiveImage` at 640 x 360 or less there.
+- For larger frames, use [`PixelSurfaceClient`](surface.md) with `KiteSurface`. It hands each frame to a canvas of the
+  browser, which copies the whole frame at once.
+- `toImageBitmap`, `toSkiaBitmap` and `toSkiaImage` copy in the same way, once for each call.
+
 ## The experimental marker
 
 `@ExperimentalKiteCanvasApi` marks an API that can change in any release, with no notice in the API difference.

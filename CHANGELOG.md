@@ -63,6 +63,8 @@
   its tag. `withFrame` does the same for a shader input. (#149)
 - The test kit has `TestPattern.formats`, `TestPattern.createShapes`, a `createPadded` that takes the offset and the padding,
   and `largestDifference`. (#150)
+- The guide gives the time of one frame in a browser, where Skiko copies each byte on its own, and names `PixelSurfaceClient`
+  as the fast way for frames larger than 640 x 360. (#145)
 - `SurfaceClient` has no type parameter any more. Its functions take a `PlatformSurface` and a `SurfaceSize`, which holds the
   size in pixels and the scale of the display. A change of the scale alone is a resize. (#160)
 - `SurfaceClient.onSurfaceRedrawNeeded` tells a client that the system cleared its surface. OpenGL and pixel clients draw
