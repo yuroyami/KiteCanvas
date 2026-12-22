@@ -68,6 +68,6 @@ class KitePathTest {
         b.reset()
         assertTrue(b.isEmpty())
         b.curveToV(1.0, 1.0, 2.0, 2.0)
-        assertEquals(Segment.CurveTo(0.0, 0.0, 1.0, 1.0, 2.0, 2.0), b.build().segments.single())
+        assertEquals(listOf(Segment.MoveTo(0.0, 0.0), Segment.CurveTo(0.0, 0.0, 1.0, 1.0, 2.0, 2.0)), b.build().segments)
     }
 }

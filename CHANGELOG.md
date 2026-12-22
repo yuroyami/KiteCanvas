@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.4.0 - Unreleased
+
+- A layer inside a knockout layer replaces the earlier paints by its shape. Its alpha and its mask now change the
+  colour only, as ISO 32000-1, 11.4.6 asks. (#114)
+- A stroked closed curve has no spike at its start any more. Points that differ by rounding count as one, and a full
+  circle from `KitePath.Builder.arc` ends on its exact start. (#115)
+- `RasterSurface.stroke` draws the dashes of a path of any length. It skips the dashes outside the surface, so the
+  limit of 100,000 dashes is gone. A pattern shorter than half a pixel draws solid. (#116)
+- A path with coordinates near the largest `Double` no longer throws, and an exception in a fill no longer marks the
+  next paint. (#117)
+- `KiteMatrix.invert` compares the determinant with the terms of the matrix, so a very small scale has an inverse.
+  Gradients and elliptical strokes now draw at any scale. (#118)
+- `pushClip` keeps the finite contours of a path that also has an infinite point. An infinite side of the `bounds`
+  of a layer sets no limit there. (#119)
+- `KitePath.Builder` starts a path with `MoveTo(0, 0)` when the first segment is not a move. A path without a first
+  move starts at its own origin under every transform. (#120)
+- `RasterSurface.clear` clears the current layer. Inside `capture` it used to clear the page. (#121)
+
 ## 0.3.0 - 2026-12-21
 
 - `KiteSurfaceView` takes a `zOrder` (`SurfaceZOrder`), `isSurfaceOpaque`, `secure`, and a fixed buffer size with

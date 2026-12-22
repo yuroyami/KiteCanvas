@@ -37,9 +37,10 @@ internal class RasterScan(private val width: Int, private val height: Int) {
      * Adds the edges of [path] under [ctm], with curves cut into lines within [tolerance] pixels.
      * A contour with a point that is not finite adds nothing: dropping only its broken edges would
      * leave it open, and its other edges would pair with other contours and fill the wrong area.
+     * A path with no first move starts at its own origin.
      */
     fun add(path: KitePath, ctm: KiteMatrix, tolerance: Double = 0.05) {
-        var sx = 0.0; var sy = 0.0; var cx = 0.0; var cy = 0.0
+        var sx = ctm.e; var sy = ctm.f; var cx = sx; var cy = sy
         var open = false
         contourStart = count
         broken = false
@@ -120,9 +121,22 @@ internal class RasterScan(private val width: Int, private val height: Int) {
     /**
      * Calls [row] for each pixel row the edges cover inside the box from ([left], [top]) to
      * ([right], [bottom]), with the coverage of pixels [from] to [to] of that row in [coverage],
-     * from 0 to 1. Then forgets the edges.
+     * from 0 to 1. Then forgets the edges. When [row] throws, the next fill still starts clean.
      */
     fun fill(
+        evenOdd: Boolean, left: Int, top: Int, right: Int, bottom: Int,
+        row: (y: Int, from: Int, to: Int, coverage: DoubleArray) -> Unit,
+    ) {
+        var done = false
+        try {
+            sweep(evenOdd, left, top, right, bottom, row)
+            done = true
+        } finally {
+            if (!done) { cover.fill(0.0); runs.fill(0.0) }
+        }
+    }
+
+    private fun sweep(
         evenOdd: Boolean, left: Int, top: Int, right: Int, bottom: Int,
         row: (y: Int, from: Int, to: Int, coverage: DoubleArray) -> Unit,
     ) {
@@ -157,7 +171,9 @@ internal class RasterScan(private val width: Int, private val height: Int) {
                     val e = active[i]
                     if (sy < y0[e] || sy >= y1[e]) continue
                     if (c == crossX.size) { crossX = crossX.copyOf(c * 2); crossDir = crossDir.copyOf(c * 2) }
-                    crossX[c] = x0[e] + (sy - y0[e]) * (x1[e] - x0[e]) / (y1[e] - y0[e])
+                    val dy = y1[e] - y0[e]
+                    val x = x0[e] + (sy - y0[e]) * (x1[e] - x0[e]) / dy
+                    crossX[c] = if (x.isFinite() && dy.isFinite()) x else hugeCrossing(e, sy)
                     crossDir[c] = dir[e]
                     c++
                 }
@@ -189,6 +205,12 @@ internal class RasterScan(private val width: Int, private val height: Int) {
             for (x in from..to) cover[x] = 0.0
             cover[to + 1] = 0.0
         }
+    }
+
+    /** Where edge [e] crosses [sy], for an edge so long that the direct sum overflows. */
+    private fun hugeCrossing(e: Int, sy: Double): Double {
+        val t = (sy / 2 - y0[e] / 2) / (y1[e] / 2 - y0[e] / 2)
+        return x0[e] * (1 - t) + x1[e] * t
     }
 
     /** Adds [w] times the part of each pixel that the span from [a] to [b] covers. */

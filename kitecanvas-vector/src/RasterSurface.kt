@@ -74,10 +74,30 @@ public class RasterSurface(
          */
         var knockoutBase: IntArray? = null
 
+        /**
+         * How much of each pixel the paints of this layer cover, or null when nothing asks for it.
+         * A layer inside a knockout layer keeps it, because it knocks out by its shape and not by
+         * its opacity.
+         */
+        var shape: FloatArray? = null
+
         val right: Int get() = left + w
         val bottom: Int get() = top + h
         fun index(x: Int, y: Int): Int = (y - top) * w + (x - left)
         fun at(x: Int, y: Int): Int = if (x < left || x >= right || y < top || y >= bottom) 0 else pixels[index(x, y)]
+
+        /** Adds a paint that covers [k] of pixel [i] to the shape. */
+        fun cover(i: Int, k: Double) {
+            val s = shape ?: return
+            val old = s[i].toDouble()
+            s[i] = (old + k - old * k).toFloat()
+        }
+
+        /** Sets pixel [i] to [p] as it is. A clear pixel counts as one that nothing painted. */
+        fun set(i: Int, p: Int) {
+            pixels[i] = p
+            shape?.set(i, if (p == 0) 0f else 1f)
+        }
     }
 
     /**
@@ -126,11 +146,13 @@ public class RasterSurface(
         )
         val strokeMatrix = pen.strokeMatrix
         if (strokeMatrix == null) {
-            scan.add(path.transformed(pen.pathMatrix).strokeOutline(penStyle, tolerance = 0.05), KiteMatrix.IDENTITY)
+            val box = paintBounds()
+            scan.add(path.transformed(pen.pathMatrix).strokeOutline(penStyle, tolerance = 0.05, DashLimits(box, pxPerUnit = 1.0)), KiteMatrix.IDENTITY)
         } else {
             // The largest stretch, not the area scale, so a curve stays within 0.05 pixels along every axis.
             val stretch = strokeMatrix.largestStretch()
-            scan.add(path.strokeOutline(penStyle, tolerance = 0.05 / max(stretch, 1e-9)), strokeMatrix)
+            val box = strokeMatrix.invert()?.let { paintBounds().under(it) } ?: Bounds(0.0, 0.0, 0.0, 0.0)
+            scan.add(path.strokeOutline(penStyle, tolerance = 0.05 / stretch, DashLimits(box, stretch)), strokeMatrix)
         }
         paint(false, sourceOf(paint, transform), blendMode)
     }
@@ -139,7 +161,9 @@ public class RasterSurface(
     public fun pushClip(path: KitePath, transform: KiteMatrix, evenOdd: Boolean = false) {
         val under = clip
         // The mask covers the clip path's device box, cut to the clip under it, not the surface.
-        val box = intersect(deviceBox(path, transform), under?.let { intArrayOf(it.left, it.top, it.right, it.bottom) } ?: intArrayOf(0, 0, width, height))
+        // The bounds leave out points that are not finite. A contour that has one draws nothing.
+        val device = path.bounds(transform)?.let { boxOf(it.minX, it.minY, it.maxX, it.maxY) } ?: intArrayOf(0, 0, 0, 0)
+        val box = intersect(device, under?.let { intArrayOf(it.left, it.top, it.right, it.bottom) } ?: intArrayOf(0, 0, width, height))
         val stride = box[2] - box[0]
         val mask = FloatArray(stride * (box[3] - box[1]))
         var left = width; var top = height; var right = 0; var bottom = 0
@@ -166,12 +190,14 @@ public class RasterSurface(
      * composites it with [alpha] and [blendMode].
      *
      * - [bounds] is the device box of the layer, or null for the whole surface. The layer is cut
-     *   to the box where it can composite, so a small layer costs its own area.
+     *   to the box where it can composite, so a small layer costs its own area. An infinite side
+     *   sets no limit there, and a box with a NaN side is empty.
      * - An [isolated] layer starts clear. A layer that is not isolated, in [KiteBlendMode.Normal],
      *   starts from the pixels under it, so its paints blend with them; [popLayer] then counts
      *   those pixels once. One with a blend mode of its own starts clear (ISO 32000-1, 11.4.5).
      * - In a [knockout] layer each paint replaces the earlier paints of the layer inside its shape
-     *   (ISO 32000-1, 11.4.6).
+     *   (ISO 32000-1, 11.4.6). A layer inside it does the same with the shape of its paints, and
+     *   when it is not isolated it starts from the pixels that the knockout layer started from.
      */
     public fun pushLayer(
         alpha: Double = 1.0,
@@ -188,9 +214,12 @@ public class RasterSurface(
         layer.fromBackdrop = !isolated && blendMode == KiteBlendMode.Normal
         if (layer.fromBackdrop) {
             val under = target
-            for (y in layer.top until layer.bottom) for (x in layer.left until layer.right) layer.pixels[layer.index(x, y)] = under.at(x, y)
+            val from = under.knockoutBase ?: under.pixels
+            // The layer's box is inside the box of the layer under it.
+            for (y in layer.top until layer.bottom) from.copyInto(layer.pixels, (y - layer.top) * layer.w, under.index(layer.left, y), under.index(layer.left, y) + layer.w)
         }
         if (knockout) layer.knockoutBase = layer.pixels.copyOf()
+        if (target.knockoutBase != null || target.shape != null) layer.shape = FloatArray(layer.pixels.size)
         layers.add(layer)
     }
 
@@ -266,7 +295,7 @@ public class RasterSurface(
         if (x0 >= x1 || y0 >= y1) return
         val src = premultipliedInts(pixels)
         for (y in y0.toInt() until y1.toInt()) for (x in x0.toInt() until x1.toInt()) {
-            layer.pixels[layer.index(x, y)] = src.ints[src.offset + (y - top) * src.rowStride + (x - left)]
+            layer.set(layer.index(x, y), src.ints[src.offset + (y - top) * src.rowStride + (x - left)])
         }
     }
 
@@ -314,19 +343,28 @@ public class RasterSurface(
         return PixelBuffer.ofInts(pixels, width, height, AlphaKind.Premultiplied)
     }
 
-    /** The pixels of the surface with straight alpha, as a new buffer. Open layers are not in it. */
+    /**
+     * The pixels of the surface with straight alpha, as a new buffer. It reads the first layer, so
+     * open layers are not in it. [snapshot] reads the current layer.
+     */
     public fun toPixelBuffer(): PixelBuffer {
         val src = layers.first().pixels
         return PixelBuffer.ofInts(IntArray(src.size) { RasterBlend.unpremultiply(src[it]) }, width, height, AlphaKind.Straight)
     }
 
-    /** Sets every pixel of the surface to one colour, with channels from 0 to 1 and straight alpha. Open layers keep their pixels. */
+    /**
+     * Sets every pixel of the current layer to one colour, with channels from 0 to 1 and straight
+     * alpha. No clip applies. With no open layer, that is every pixel of the surface.
+     */
     public fun clear(red: Double = 0.0, green: Double = 0.0, blue: Double = 0.0, alpha: Double = 0.0) {
         val a = unit(alpha)
-        layers.first().pixels.fill(RasterBlend.pack(unit(red) * a, unit(green) * a, unit(blue) * a, a))
+        val p = RasterBlend.pack(unit(red) * a, unit(green) * a, unit(blue) * a, a)
+        val layer = target
+        layer.pixels.fill(p)
+        layer.shape?.fill(if (p == 0) 0f else 1f)
     }
 
-    /** Sets every pixel of the surface to the straight colour [argb], read as 0xAARRGGBB. */
+    /** Sets every pixel of the current layer to the straight colour [argb], read as 0xAARRGGBB. */
     public fun clear(argb: Int) {
         clear((argb ushr 16 and 255) / 255.0, (argb ushr 8 and 255) / 255.0, (argb and 255) / 255.0, (argb ushr 24) / 255.0)
     }
@@ -336,26 +374,9 @@ public class RasterSurface(
         if (pixels.layout == PixelLayout.ArgbInt && pixels.alphaKind == AlphaKind.Premultiplied) pixels
         else pixels.converted(PixelLayout.ArgbInt, AlphaKind.Premultiplied)
 
-    /** The device pixels that the control points of [path] under [m] cover, as left, top, right and bottom, inside the surface. */
-    private fun deviceBox(path: KitePath, m: KiteMatrix): IntArray {
-        var l = Double.POSITIVE_INFINITY; var t = Double.POSITIVE_INFINITY; var r = Double.NEGATIVE_INFINITY; var b = Double.NEGATIVE_INFINITY
-        fun add(x: Double, y: Double) {
-            val dx = m.transformX(x, y); val dy = m.transformY(x, y)
-            if (dx < l) l = dx; if (dx > r) r = dx; if (dy < t) t = dy; if (dy > b) b = dy
-        }
-        for (seg in path.segments) when (seg) {
-            is KitePath.Segment.MoveTo -> add(seg.x, seg.y)
-            is KitePath.Segment.LineTo -> add(seg.x, seg.y)
-            is KitePath.Segment.CurveTo -> { add(seg.x1, seg.y1); add(seg.x2, seg.y2); add(seg.x3, seg.y3) }
-            is KitePath.Segment.QuadTo -> { add(seg.x1, seg.y1); add(seg.x2, seg.y2) }
-            KitePath.Segment.Close -> {}
-        }
-        return boxOf(l, t, r, b)
-    }
-
-    /** [l], [t], [r] and [b] rounded out to whole pixels inside the surface; empty when not finite. */
+    /** [l], [t], [r] and [b] rounded out to whole pixels inside the surface. An infinite side goes to the edge of the surface; a NaN side gives an empty box. */
     private fun boxOf(l: Double, t: Double, r: Double, b: Double): IntArray {
-        if (!(l.isFinite() && t.isFinite() && r.isFinite() && b.isFinite()) || r < l || b < t) return intArrayOf(0, 0, 0, 0)
+        if (!(l <= r && t <= b)) return intArrayOf(0, 0, 0, 0)
         return intArrayOf(
             floor(l).coerceIn(0.0, width.toDouble()).toInt(), floor(t).coerceIn(0.0, height.toDouble()).toInt(),
             ceil(r).coerceIn(0.0, width.toDouble()).toInt(), ceil(b).coerceIn(0.0, height.toDouble()).toInt(),
@@ -384,6 +405,7 @@ public class RasterSurface(
     private fun lay(layer: Layer, i: Int, r: Double, g: Double, b: Double, a: Double, k: Double, mode: KiteBlendMode) {
         val dst = layer.pixels
         val base = layer.knockoutBase
+        layer.cover(i, k)
         if (base == null) {
             dst[i] = blend.over(dst[i], r * k, g * k, b * k, a * k, mode)
             return
@@ -400,12 +422,25 @@ public class RasterSurface(
         val c = clip
         val layer = target
         val dst = layer.pixels
+        val base = layer.knockoutBase
         val box = intersect(paintBox(), intArrayOf(content.left, content.top, content.right, content.bottom))
         for (y in box[1] until box[3]) for (x in box[0] until box[2]) {
-            val k = alpha * (mask?.at(x, y) ?: 1.0) * (c?.at(x, y)?.toDouble() ?: 1.0)
-            if (k <= 0.0) continue
+            val inClip = c?.at(x, y)?.toDouble() ?: 1.0
+            val opacity = alpha * (mask?.at(x, y) ?: 1.0)
             val i = layer.index(x, y)
-            dst[i] = mix(dst[i], content.pixels[content.index(x, y)], k)
+            val j = content.index(x, y)
+            val shape = content.shape?.get(j)?.toDouble() ?: 0.0
+            if (base != null) {
+                if (shape > 0.0 && inClip > 0.0) {
+                    dst[i] = knock(dst[i], base[i], content.pixels[j], shape, opacity, inClip)
+                    layer.cover(i, shape * inClip)
+                }
+                continue
+            }
+            val k = opacity * inClip
+            if (k <= 0.0) continue
+            dst[i] = mix(dst[i], content.pixels[j], k)
+            layer.cover(i, shape * inClip)
         }
     }
 
@@ -414,11 +449,25 @@ public class RasterSurface(
         val c = clip
         val layer = target
         val box = intersect(paintBox(), intArrayOf(src.left, src.top, src.right, src.bottom))
+        val shapes = src.shape
         for (y in box[1] until box[3]) {
             for (x in box[0] until box[2]) {
-                val p = src.pixels[src.index(x, y)]
+                val j = src.index(x, y)
+                val p = src.pixels[j]
+                val inClip = c?.at(x, y)?.toDouble() ?: 1.0
+                if (shapes != null) {
+                    // Alpha and mask change the colour. Only the shape and the clip replace what is there.
+                    val shape = shapes[j].toDouble()
+                    if (shape <= 0.0 || inClip <= 0.0) continue
+                    val q = alpha * (mask?.at(x, y) ?: 1.0) / shape / 255.0
+                    lay(
+                        layer, layer.index(x, y), min(1.0, (p ushr 16 and 255) * q), min(1.0, (p ushr 8 and 255) * q),
+                        min(1.0, (p and 255) * q), min(1.0, (p ushr 24) * q), shape * inClip, mode,
+                    )
+                    continue
+                }
                 if (p == 0) continue
-                val k = alpha * (mask?.at(x, y) ?: 1.0) * (c?.at(x, y)?.toDouble() ?: 1.0)
+                val k = alpha * (mask?.at(x, y) ?: 1.0) * inClip
                 if (k <= 0.0) continue
                 lay(layer, layer.index(x, y), (p ushr 16 and 255) / 255.0, (p ushr 8 and 255) / 255.0, (p and 255) / 255.0, (p ushr 24) / 255.0, k, mode)
             }
@@ -553,6 +602,25 @@ public class RasterSurface(
 
         private val UNIT_SQUARE = KitePath.Builder().apply { rectangle(0.0, 0.0, 1.0, 1.0) }.build()
 
+        /**
+         * A pixel [dst] of a knockout layer after a layer that is not isolated: the layer started
+         * from [base], ended as [content], and covers [shape] of the pixel. Inside the shape it
+         * replaces [dst] by [base] moved toward the content by [opacity].
+         */
+        private fun knock(dst: Int, base: Int, content: Int, shape: Double, opacity: Double, clip: Double): Int {
+            var out = 0
+            var shift = 24
+            while (shift >= 0) {
+                val d = dst ushr shift and 0xFF
+                val b = base ushr shift and 0xFF
+                // The content is the base moved by the shape already, so the shape is not applied to it again.
+                val to = shape * (b - d) + opacity * ((content ushr shift and 0xFF) - b)
+                out = out or ((d + clip * to + 0.5).toInt().coerceIn(0, 255) shl shift)
+                shift -= 8
+            }
+            return out
+        }
+
         /** [from] towards [to] by [t], channel by channel, both premultiplied ARGB. */
         private fun mix(from: Int, to: Int, t: Double): Int {
             var out = 0
@@ -574,6 +642,8 @@ public class RasterSurface(
 
         private fun KitePath.transformed(m: KiteMatrix): KitePath {
             val b = KitePath.Builder()
+            // A path with no first move starts at its own origin, which is not the origin of the device.
+            if (segments.isNotEmpty() && segments[0] !is KitePath.Segment.MoveTo) b.moveTo(m.e, m.f)
             for (s in segments) when (s) {
                 is KitePath.Segment.MoveTo -> b.moveTo(m.transformX(s.x, s.y), m.transformY(s.x, s.y))
                 is KitePath.Segment.LineTo -> b.lineTo(m.transformX(s.x, s.y), m.transformY(s.x, s.y))

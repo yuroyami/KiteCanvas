@@ -273,8 +273,9 @@ internal fun radialT(
     val a = cdx * cdx + cdy * cdy - dr * dr
     val b = px * cdx + py * cdy + r0 * dr
     val cc = px * px + py * py - r0 * r0
-    fun ok(t: Double): Boolean = r0 + t * dr >= 0 && (t in 0.0..1.0 || (t < 0 && start != Spread.None) || (t > 1 && end != Spread.None))
-    if (abs(a) < 1e-12) {
+    fun ok(t: Double): Boolean = t.isFinite() && r0 + t * dr >= 0 && (t in 0.0..1.0 || (t < 0 && start != Spread.None) || (t > 1 && end != Spread.None))
+    // Next to its own terms, an a this small is the rounding error of circles that touch.
+    if (abs(a) <= (cdx * cdx + cdy * cdy + dr * dr) * 1e-12) {
         if (b == 0.0) return Double.NaN
         val t = cc / (2 * b)
         return if (ok(t)) t else Double.NaN

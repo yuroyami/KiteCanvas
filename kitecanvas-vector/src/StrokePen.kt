@@ -46,12 +46,9 @@ public fun strokePen(transform: KiteMatrix, lineWidth: Double, zeroWidthPx: Doub
     val floorPx = if (lineWidth <= 0.0) zeroWidthPx else minWidthPx
     val width = max(lineWidth, 0.0)
     val expansion = sqrt(abs(transform.a * transform.d - transform.b * transform.c))
-    if (!transform.keepsCircles() && expansion >= MIN_EXPANSION && expansion.isFinite()) {
+    if (!transform.keepsCircles() && transform.invert() != null) {
         return KiteStrokePen(KiteMatrix.IDENTITY, transform, max(width, floorPx / expansion), 1.0)
     }
     val scale = (transform.scaleX() + transform.scaleY()) * 0.5
     return KiteStrokePen(transform, null, max(width * scale, floorPx), scale)
 }
-
-/** Below this, a matrix is singular, as [KiteMatrix.invert] decides. */
-private const val MIN_EXPANSION = 1e-6

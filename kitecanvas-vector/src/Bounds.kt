@@ -14,4 +14,8 @@ public data class Bounds(
 
     /** The size of the box on y. */
     public val height: Double get() = maxY - minY
+
+    /** The box around this box under [matrix]. */
+    internal fun under(matrix: KiteMatrix): Bounds? =
+        KitePath.Builder().apply { rectangle(minX, minY, width, height) }.build().bounds(matrix)
 }

@@ -95,8 +95,14 @@ public data class KitePath(public val segments: List<Segment>) {
             startX = x; startY = y
         }
 
-        /** A straight line from the current point to ([x], [y]). */
+        /** Every path starts with a move, so a first segment that is not one starts at (0, 0). */
+        private fun begin() {
+            if (segments.isEmpty()) segments.add(Segment.MoveTo(lastX, lastY))
+        }
+
+        /** A straight line from the current point to ([x], [y]). The first segment of a path starts at (0, 0). */
         public fun lineTo(x: Double, y: Double) {
+            begin()
             segments.add(Segment.LineTo(x, y))
             lastX = x; lastY = y
         }
@@ -107,6 +113,7 @@ public data class KitePath(public val segments: List<Segment>) {
             x2: Double, y2: Double,
             x3: Double, y3: Double,
         ) {
+            begin()
             segments.add(Segment.CurveTo(x1, y1, x2, y2, x3, y3))
             lastX = x3; lastY = y3
         }
@@ -121,6 +128,7 @@ public data class KitePath(public val segments: List<Segment>) {
 
         /** A quadratic Bézier curve from the current point to ([x2], [y2]), with the control point ([x1], [y1]). */
         public fun quadTo(x1: Double, y1: Double, x2: Double, y2: Double) {
+            begin()
             segments.add(Segment.QuadTo(x1, y1, x2, y2))
             lastX = x2; lastY = y2
         }
@@ -174,8 +182,10 @@ public data class KitePath(public val segments: List<Segment>) {
             var py = y0
             for (i in 1..count) {
                 val next = start + step * i
-                val qx = cx + radius * cos(next)
-                val qy = cy + radius * sin(next)
+                // A full circle ends on its exact start, not a rounding error away from it.
+                val full = i == count && abs(sweep) == 360.0
+                val qx = if (full) x0 else cx + radius * cos(next)
+                val qy = if (full) y0 else cy + radius * sin(next)
                 curveTo(px - k * sin(angle), py + k * cos(angle), qx + k * sin(next), qy - k * cos(next), qx, qy)
                 angle = next; px = qx; py = qy
             }

@@ -65,18 +65,25 @@ public data class KiteMatrix(
     /** This transform, then a scale by ([sx], [sy]). */
     public fun scale(sx: Double, sy: Double): KiteMatrix = scaling(sx, sy).concat(this)
 
-    /** The inverse transform, or null when the matrix is singular (its determinant is near 0). */
+    /**
+     * The inverse transform, or null when the matrix has none: its determinant is 0, or no larger
+     * than the rounding of its own terms, or the inverse is not finite. A small scale has an inverse.
+     */
     public fun invert(): KiteMatrix? {
         val det = a * d - b * c
-        if (abs(det) < 1e-12) return null
+        if (!(abs(det) > (abs(a * d) + abs(b * c)) * SINGULAR)) return null
         val ia = d / det
         val ib = -b / det
         val ic = -c / det
         val id = a / det
-        return KiteMatrix(ia, ib, ic, id, -(e * ia + f * ic), -(e * ib + f * id))
+        val inverse = KiteMatrix(ia, ib, ic, id, -(e * ia + f * ic), -(e * ib + f * id))
+        return inverse.takeIf { det.isFinite() && (ia + ib + ic + id + inverse.e + inverse.f).isFinite() }
     }
 
     public companion object {
+        /** A determinant this small next to its terms is the rounding error of a singular matrix. */
+        private const val SINGULAR = 1e-15
+
         /** The transform that changes nothing. */
         public val IDENTITY: KiteMatrix = KiteMatrix(1.0, 0.0, 0.0, 1.0, 0.0, 0.0)
 

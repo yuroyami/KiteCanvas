@@ -2,8 +2,11 @@
 
 package io.github.yuroyami.kitecanvas.vector
 
+import kotlin.math.abs
 import kotlin.math.ceil
+import kotlin.math.floor
 import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.sqrt
 
 /**
@@ -14,13 +17,23 @@ import kotlin.math.sqrt
  * - A [StrokeStyle.width] that is not positive gives an empty path. This function works in path
  *   units, so it ignores [StrokeStyle.zeroWidthPx] and [StrokeStyle.minWidthPx].
  * - A miter longer than [StrokeStyle.miterLimit] times the width becomes a bevel.
- * - Each subpath starts the dash pattern again, and each dash gets its own caps.
+ * - Each subpath starts the dash pattern again, and each dash gets its own caps. A pattern that
+ *   splits the path into 100,000 dashes and gaps or more draws solid. [RasterSurface.stroke] has
+ *   no such limit, because it skips the dashes outside the surface.
  * - Curves become lines that stay within [tolerance] path units of the curve.
  *
  * A subpath whose points all coincide paints a dot with round caps and nothing otherwise,
  * because its direction is unknown.
  */
-public fun KitePath.strokeOutline(style: StrokeStyle, tolerance: Double = 0.1): KitePath {
+public fun KitePath.strokeOutline(style: StrokeStyle, tolerance: Double = 0.1): KitePath = strokeOutline(style, tolerance, null)
+
+/**
+ * What a surface knows about its dashes: only those that reach [visible], in the units of the
+ * stroke, can show, and one unit is at most [pxPerUnit] pixels long.
+ */
+internal class DashLimits(val visible: Bounds, val pxPerUnit: Double)
+
+internal fun KitePath.strokeOutline(style: StrokeStyle, tolerance: Double, limits: DashLimits?): KitePath {
     val lineWidth = style.width
     if (!(lineWidth > 0.0) || !lineWidth.isFinite()) return KitePath(emptyList())
     val tol = if (tolerance > 0.0 && tolerance.isFinite()) tolerance else 0.1
@@ -30,21 +43,37 @@ public fun KitePath.strokeOutline(style: StrokeStyle, tolerance: Double = 0.1): 
     val pattern = style.dashes?.toList()
         ?.takeIf { d -> d.all { it >= 0.0 && it.isFinite() } && d.sum().let { it > 0.0 && it.isFinite() } }
         ?.let { if (it.size % 2 == 1) it + it else it }
-        // A pattern so fine that it splits the path into more dashes than any drawing needs draws solid.
-        ?.takeIf { d -> lines.sumOf { it.length() } / d.sum() * d.size < MAX_DASHES }
+        ?.takeIf { d ->
+            val total = d.sum()
+            if (limits == null) lines.sumOf { it.length() } / total * d.size < MAX_DASHES
+            // MuPDF also draws a pattern under half a pixel solid. On a longer line a dash has no exact place.
+            else total * limits.pxPerUnit >= MIN_PATTERN_PX && lines.all { it.length() / total < MAX_CYCLES }
+        }
+    // A dash reaches past its line by its joins and caps.
+    val reach = lineWidth / 2 * max(2.0, if (style.join == Join.Miter && style.miterLimit.isFinite()) style.miterLimit else 0.0)
+    val visible = limits?.visible?.let { Bounds(it.minX - reach, it.minY - reach, it.maxX + reach, it.maxY + reach) }
     val phase = if (style.dashPhase.isFinite()) style.dashPhase else 0.0
     for (line in lines) {
         if (line.size == 1) {
             if (style.cap == Cap.Round) out.disc(line.xs[0], line.ys[0])
             continue
         }
-        if (pattern == null) out.polyline(line) else dash(line, pattern, phase, out)
+        if (pattern == null) out.polyline(line) else dash(line, pattern, phase, visible, out)
     }
     return out.build()
 }
 
-/** More dashes than this in one path draw a solid line instead. */
+/** This many dashes and gaps in one path draw a solid line instead, when no surface limits them. */
 private const val MAX_DASHES = 100_000
+
+/** A shorter dash pattern draws solid on a surface. */
+private const val MIN_PATTERN_PX = 0.5
+
+/** A line of more dash patterns than this draws solid: the place of a dash would be lost in rounding. */
+private const val MAX_CYCLES = 1e9
+
+/** Points closer than this part of the tolerance count as one. */
+private const val NEAR = 1e-3
 
 /** Most lines that one curve becomes. */
 private const val MAX_CURVE_STEPS = 1024
@@ -63,14 +92,17 @@ private class Polyline(val xs: DoubleArray, val ys: DoubleArray, val size: Int, 
     }
 }
 
-/** Collects points, drops repeats, and ends each subpath as a [Polyline]. */
-private class PointList {
+/**
+ * Collects points, drops repeats, and ends each subpath as a [Polyline]. Points within [near] of
+ * each other count as one: they differ by rounding, and a line between them has a random direction.
+ */
+private class PointList(private val near: Double) {
     var xs = DoubleArray(16)
     var ys = DoubleArray(16)
     var size = 0
 
     fun add(x: Double, y: Double) {
-        if (size > 0 && xs[size - 1] == x && ys[size - 1] == y) return
+        if (size > 0 && abs(xs[size - 1] - x) <= near && abs(ys[size - 1] - y) <= near) return
         if (size == xs.size) {
             xs = xs.copyOf(size * 2)
             ys = ys.copyOf(size * 2)
@@ -82,7 +114,7 @@ private class PointList {
 
     fun take(closed: Boolean): Polyline {
         // A closed subpath that already ends on its start needs no closing line.
-        if (closed && size > 1 && xs[size - 1] == xs[0] && ys[size - 1] == ys[0]) size--
+        if (closed && size > 1 && abs(xs[size - 1] - xs[0]) <= near && abs(ys[size - 1] - ys[0]) <= near) size--
         val line = Polyline(xs.copyOf(size), ys.copyOf(size), size, closed && size > 1)
         size = 0
         return line
@@ -92,7 +124,7 @@ private class PointList {
 /** Splits [path] into subpaths of straight lines. A lone move is not a subpath. */
 private fun flatten(path: KitePath, tol: Double): List<Polyline> {
     val out = ArrayList<Polyline>()
-    val points = PointList()
+    val points = PointList(tol * NEAR)
     var drawn = false
     var x = 0.0
     var y = 0.0
@@ -164,9 +196,10 @@ private fun steps(estimate: Double): Int =
 
 /**
  * Walks [line] through [pattern] and strokes each dash as an open line. The pattern
- * has an even number of entries, so even entries are dashes and odd ones gaps.
+ * has an even number of entries, so even entries are dashes and odd ones gaps. Whole patterns
+ * outside [visible] are skipped.
  */
-private fun dash(line: Polyline, pattern: List<Double>, phase: Double, out: OutlineBuilder) {
+private fun dash(line: Polyline, pattern: List<Double>, phase: Double, visible: Bounds?, out: OutlineBuilder) {
     val total = pattern.sum()
     var offset = phase % total
     if (offset < 0) offset += total
@@ -180,7 +213,7 @@ private fun dash(line: Polyline, pattern: List<Double>, phase: Double, out: Outl
         skipped++
     }
     var left = max(pattern[index] - offset, 0.0)
-    val piece = PointList()
+    val piece = PointList(0.0)
     if (index % 2 == 0) piece.add(line.xs[0], line.ys[0])
     val count = if (line.closed) line.size else line.size - 1
     for (i in 0 until count) {
@@ -190,6 +223,8 @@ private fun dash(line: Polyline, pattern: List<Double>, phase: Double, out: Outl
         val by = line.ys[(i + 1) % line.size]
         val length = exactHypot(bx - ax, by - ay)
         var along = 0.0
+        // The part of the line that can show, and an empty part past the end when none of it can.
+        val shown = if (visible == null || length < total * 2) null else visibleSpan(ax, ay, bx, by, length, visible)
         while (length - along >= left) {
             along += left
             val px = ax + (bx - ax) * along / length
@@ -205,12 +240,41 @@ private fun dash(line: Polyline, pattern: List<Double>, phase: Double, out: Outl
             }
             index = (index + 1) % pattern.size
             left = pattern[index]
+            if (shown == null) continue
+            val hiddenEnd = if (along < shown.first) min(shown.first, length) else if (along > shown.second) length else along
+            val cycles = floor((hiddenEnd - along) / total) - 1
+            if (cycles < 1) continue
+            along += cycles * total
+            // Only a dash that starts here has a point yet, and it moves along.
+            if (index % 2 == 0) {
+                piece.size = 0
+                piece.add(ax + (bx - ax) * along / length, ay + (by - ay) * along / length)
+            }
         }
         left -= length - along
         if (index % 2 == 0) piece.add(bx, by)
     }
     // A dash that starts exactly at the end of the line has nothing to draw.
     if (index % 2 == 0 && piece.size > 1) out.dashPiece(piece.take(closed = false))
+}
+
+/** From where to where the line from (ax, ay) to (bx, by), [length] long, runs through [box]. Past its end when it never does. */
+private fun visibleSpan(ax: Double, ay: Double, bx: Double, by: Double, length: Double, box: Bounds): Pair<Double, Double> {
+    var from = 0.0
+    var to = 1.0
+    fun cut(a: Double, b: Double, low: Double, high: Double) {
+        if (a == b) {
+            if (a < low || a > high) from = 2.0
+            return
+        }
+        val t0 = (low - a) / (b - a)
+        val t1 = (high - a) / (b - a)
+        from = max(from, min(t0, t1))
+        to = min(to, max(t0, t1))
+    }
+    cut(ax, bx, box.minX, box.maxX)
+    cut(ay, by, box.minY, box.maxY)
+    return if (from > to) length * 2 to length * 2 else from * length to to * length
 }
 
 /** Emits every piece of the outline counter-clockwise, so the nonzero rule fills their union. */
