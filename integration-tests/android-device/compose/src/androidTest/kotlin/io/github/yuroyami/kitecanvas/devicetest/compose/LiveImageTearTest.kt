@@ -49,7 +49,7 @@ class LiveImageTearTest {
 
     @Test
     fun noDrawnFrameMixesTwoWrites() {
-        val live = LiveImage(size, size, opaque = true)
+        val live = LiveImage(opaque = true)
         val frames = colours.map { colour -> PixelBuffer.ofInts(IntArray(size * size) { colour }, size, size, AlphaKind.Opaque) }
         val scenario = ActivityScenario.launch(ComponentActivity::class.java)
         var content: View? = null

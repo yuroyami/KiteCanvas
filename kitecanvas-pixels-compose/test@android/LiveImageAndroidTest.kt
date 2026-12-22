@@ -4,6 +4,7 @@
 
 package io.github.yuroyami.kitecanvas.pixels.compose
 
+import android.graphics.Bitmap
 import androidx.compose.ui.graphics.asAndroidBitmap
 import io.github.yuroyami.kitecanvas.pixels.AlphaKind
 import io.github.yuroyami.kitecanvas.pixels.ExperimentalKiteCanvasApi
@@ -15,7 +16,8 @@ import io.github.yuroyami.kitecanvas.pixels.testkit.TestPattern
 import io.github.yuroyami.kitecanvas.pixels.testkit.assertSamePixels
 import io.github.yuroyami.kitecanvas.pixels.testkit.largestDifference
 import kotlin.test.assertEquals
-import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -29,6 +31,11 @@ import org.robolectric.annotation.GraphicsMode
 @Config(sdk = [26, 29, 35])
 class LiveImageAndroidTest {
 
+    /** The newest frame, as the platform image holds it. */
+    private fun LiveImage.shown(): PixelBuffer = withFrame { image, _ -> image.toPixelBuffer() }!!
+
+    private fun LiveImage.bitmap(): Bitmap = withFrame { image, _ -> image.asAndroidBitmap() }!!
+
     private fun imageKind(alphaKind: AlphaKind) = if (alphaKind == AlphaKind.Opaque) AlphaKind.Opaque else AlphaKind.Premultiplied
 
     /** The test pattern with each colour channel inverted, so every pixel differs from the pattern. */
@@ -41,67 +48,46 @@ class LiveImageAndroidTest {
     fun everyWriteShowsForEveryLayoutAndAlphaKind() {
         var largest = 0
         for ((layout, alphaKind) in TestPattern.formats) {
-            val live = LiveImage(TestPattern.WIDTH, TestPattern.HEIGHT, opaque = alphaKind == AlphaKind.Opaque)
+            val live = LiveImage(opaque = alphaKind == AlphaKind.Opaque)
             for (frame in listOf(TestPattern.create(layout, alphaKind), secondFrame(layout, alphaKind))) {
                 live.write(frame)
                 val kind = imageKind(alphaKind)
                 // The read gives straight ARGB ints, so both sides are compared in the stored form of the bitmap.
                 val expected = frame.converted(PixelLayout.ArgbInt, kind)
-                val actual = live.bitmap.toPixelBuffer().converted(PixelLayout.ArgbInt, kind)
+                val actual = live.shown().converted(PixelLayout.ArgbInt, kind)
                 largest = maxOf(largest, largestDifference(expected, actual))
                 assertSamePixels(expected, actual, tolerance = 0)
             }
-            assertEquals(alphaKind != AlphaKind.Opaque, live.bitmap.asAndroidBitmap().hasAlpha(), "$layout $alphaKind")
+            assertEquals(alphaKind != AlphaKind.Opaque, live.bitmap().hasAlpha(), "$layout $alphaKind")
         }
         println("Android LiveImage: largest difference $largest")
     }
 
     @Test
-    fun versionCountsWrites() {
-        for (alphaKind in AlphaKind.entries) {
-            val live = LiveImage(4, 3, opaque = alphaKind == AlphaKind.Opaque)
-            val first = live.bitmap
-            assertEquals(0, live.version)
-            assertEquals(alphaKind != AlphaKind.Opaque, first.asAndroidBitmap().hasAlpha(), "$alphaKind")
-            val before = first.toPixelBuffer()
-            val empty = if (alphaKind == AlphaKind.Opaque) 0xFF000000.toInt() else 0
-            for (y in 0..<3) for (x in 0..<4) assertEquals(empty, before.argbAt(x, y), "$alphaKind ($x, $y)")
-            for (n in 1..3) {
-                live.write(PixelBuffer.ofInts(IntArray(12) { 0x80FF0000.toInt() }, 4, 3, AlphaKind.Straight))
-                assertEquals(n, live.version)
-            }
-        }
-    }
-
-    @Test
-    fun aFrameOfAnotherSizeThrows() {
-        val live = LiveImage(4, 3)
-        assertFailsWith<IllegalArgumentException> { live.write(PixelBuffer.ofInts(IntArray(12), 3, 4, AlphaKind.Straight)) }
-        assertFailsWith<IllegalArgumentException> { live.write(PixelBuffer.ofInts(IntArray(15), 5, 3, AlphaKind.Straight)) }
-        assertEquals(0, live.version)
-    }
-
-    @Test
-    fun closeRecyclesTheBitmapAndAWriteAfterCloseThrows() {
-        val live = LiveImage(4, 3)
-        val frame = PixelBuffer.ofInts(IntArray(12) { 0xFFFF0000.toInt() }, 4, 3, AlphaKind.Straight)
-        live.write(frame)
-        val android = live.bitmap.asAndroidBitmap()
+    fun aNewSizeAndCloseRecycleTheBitmap() {
+        val live = LiveImage()
+        live.write(PixelBuffer.ofInts(IntArray(12) { -1 }, 4, 3, AlphaKind.Straight))
+        val first = live.bitmap()
+        live.write(PixelBuffer.ofInts(IntArray(12) { -1 }, 3, 4, AlphaKind.Straight), tag = 5)
+        val second = live.bitmap()
+        assertEquals(listOf(3, 4), listOf(second.width, second.height))
+        assertEquals(5L, live.withFrame { _, tag -> tag })
+        assertTrue(first.isRecycled, "The bitmap of the old size is not recycled")
         live.close()
-        assertTrue(android.isRecycled, "The bitmap is not recycled after close")
-        assertFailsWith<IllegalStateException> { live.write(frame) }
-        assertFailsWith<IllegalStateException> { live.bitmap }
+        assertTrue(second.isRecycled, "The bitmap is not recycled after close")
+        assertFalse(live.write(PixelBuffer.ofInts(IntArray(12), 4, 3, AlphaKind.Straight)))
+        assertNull(live.withFrame { _, _ -> })
         live.close()
-        assertEquals(1, live.version)
+        assertEquals(2, live.version)
     }
 
     @Test
     fun aFrameWrittenInPlaceShowsForEachAlphaKind() {
         for (opaque in listOf(false, true)) {
-            val live = LiveImage(TestPattern.WIDTH, TestPattern.HEIGHT, opaque)
+            val live = LiveImage(opaque)
             val kind = if (opaque) AlphaKind.Opaque else AlphaKind.Premultiplied
             val frame = TestPattern.create(PixelLayout.ArgbInt, AlphaKind.Straight)
-            live.write { target ->
+            live.write(TestPattern.WIDTH, TestPattern.HEIGHT) { target ->
                 assertEquals(PixelLayout.RgbaBytes, target.layout)
                 assertEquals(kind, target.alphaKind)
                 frame.convertInto(target)
@@ -109,9 +95,9 @@ class LiveImageAndroidTest {
                 if (opaque) for (i in 3..<target.bytes.size step 4) target.bytes[i] = 0
             }
             val expected = frame.converted(PixelLayout.ArgbInt, kind)
-            val actual = live.bitmap.toPixelBuffer().converted(PixelLayout.ArgbInt, kind)
+            val actual = live.shown().converted(PixelLayout.ArgbInt, kind)
             assertSamePixels(expected, actual, tolerance = 0)
-            assertEquals(!opaque, live.bitmap.asAndroidBitmap().hasAlpha())
+            assertEquals(!opaque, live.bitmap().hasAlpha())
         }
     }
 }

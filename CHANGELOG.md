@@ -58,6 +58,9 @@
 - The conversions run one tight loop per format, for every platform. On the JVM, a Full HD frame from straight to
   premultiplied ints takes less than half the time. (#144)
 - On Android, `toAndroidBitmap` hands premultiplied ints over with no conversion. (#147)
+- `LiveImage` has no fixed size: `LiveImage(opaque)` takes a frame of any size on each `write`. `write` can run on any
+  thread, returns `false` after `close`, and gives each frame a tag. `draw` replaces `bitmap`, and hands out the frame with
+  its tag. (#149)
 - The test kit has `TestPattern.formats`, `TestPattern.createShapes`, a `createPadded` that takes the offset and the padding,
   and `largestDifference`. (#150)
 

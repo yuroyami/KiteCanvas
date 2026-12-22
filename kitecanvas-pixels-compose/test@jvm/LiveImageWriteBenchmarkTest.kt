@@ -31,18 +31,18 @@ class LiveImageWriteBenchmarkTest {
     fun aFrameWrittenInPlaceSavesTheCopy() {
         assumeTrue(System.getenv("KITECANVAS_BENCH") == "1", "Set KITECANVAS_BENCH=1 to run the benchmark")
         val layout = if (ColorType.N32 == ColorType.BGRA_8888) PixelLayout.BgraBytes else PixelLayout.RgbaBytes
-        val live = LiveImage(width, height, opaque = true)
+        val live = LiveImage(opaque = true)
         val own = ByteArray(width * height * 4)
         val ownBuffer = PixelBuffer.ofBytes(own, width, height, layout, AlphaKind.Opaque)
         var frame = 0
         val copied = {
             render(own, frame++)
             live.write(ownBuffer)
-            live.bitmap
+            live.withFrame { _, _ -> }
         }
         val inPlace = {
-            live.write { target -> render(target.bytes, frame++) }
-            live.bitmap
+            live.write(width, height) { target -> render(target.bytes, frame++) }
+            live.withFrame { _, _ -> }
         }
         repeat(20) { copied(); inPlace() }
         val copiedTimes = LongArray(40)

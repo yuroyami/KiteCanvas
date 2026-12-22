@@ -114,8 +114,9 @@ Every read gives 8-bit sRGB pixels in a new array. The read picks the layout, so
 ### Show video frames in Compose
 
 ```kotlin
-val live = remember { LiveImage(width = 640, height = 360) }
-// On each frame, from any one thread:
+val live = remember { LiveImage() }
+DisposableEffect(live) { onDispose { live.close() } }
+// On each frame, of any size and from any thread:
 live.write(frame)
 // In the UI:
 Image(painter = live.painter, contentDescription = null)
