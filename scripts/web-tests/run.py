@@ -24,6 +24,8 @@ import re
 import shutil
 import subprocess
 import sys
+import time
+import urllib.error
 import urllib.request
 import zipfile
 
@@ -94,6 +96,22 @@ def skiko_version():
     return found.group(1)
 
 
+def download(url, tries=6):
+    """The bytes at [url]. Maven Central refuses a busy CI runner for a while, so a refusal or a server error waits and tries again."""
+    for turn in range(1, tries + 1):
+        try:
+            with urllib.request.urlopen(url, timeout=60) as response:
+                return response.read()
+        except (urllib.error.URLError, TimeoutError, ConnectionError) as error:
+            code = getattr(error, "code", None)
+            if turn == tries or (code is not None and code != 429 and code < 500):
+                raise
+            after = error.headers.get("Retry-After", "") if code is not None else ""
+            wait = min(int(after), 120) if after.isdigit() else 10 * 2 ** (turn - 1)
+            print(f"{error}. Try {turn + 1} of {tries} in {wait} s", flush=True)
+            time.sleep(wait)
+
+
 def skiko_runtime_jar():
     """The Skiko runtime jar for JS, checked against the SHA-256 in Skiko's Gradle module file."""
     version = skiko_version()
@@ -111,8 +129,7 @@ def skiko_runtime_jar():
             return jar
     jar = candidates[0]
     print(f"Downloading {CENTRAL}/{path}/{runtime['url']}", flush=True)
-    with urllib.request.urlopen(f"{CENTRAL}/{path}/{runtime['url']}") as response:
-        data = response.read()
+    data = download(f"{CENTRAL}/{path}/{runtime['url']}")
     if hashlib.sha256(data).hexdigest() != runtime["sha256"]:
         raise RuntimeError(f"The downloaded {runtime['url']} does not match the SHA-256 of Skiko's module file")
     jar.write_bytes(data)
