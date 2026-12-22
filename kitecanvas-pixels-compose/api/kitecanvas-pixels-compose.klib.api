@@ -6,29 +6,26 @@
 // - Show declarations: true
 
 // Library unique name: <io.github.yuroyami:kitecanvas-pixels-compose>
-final class io.github.yuroyami.kitecanvas.pixels.compose/LiveImage { // io.github.yuroyami.kitecanvas.pixels.compose/LiveImage|null[0]
-    constructor <init>(kotlin/Int, kotlin/Int, kotlin/Boolean = ...) // io.github.yuroyami.kitecanvas.pixels.compose/LiveImage.<init>|<init>(kotlin.Int;kotlin.Int;kotlin.Boolean){}[0]
+final class io.github.yuroyami.kitecanvas.pixels.compose/LiveImage : kotlin/AutoCloseable { // io.github.yuroyami.kitecanvas.pixels.compose/LiveImage|null[0]
+    constructor <init>(kotlin/Boolean = ...) // io.github.yuroyami.kitecanvas.pixels.compose/LiveImage.<init>|<init>(kotlin.Boolean){}[0]
 
-    final val bitmap // io.github.yuroyami.kitecanvas.pixels.compose/LiveImage.bitmap|{}bitmap[0]
-        final fun <get-bitmap>(): androidx.compose.ui.graphics/ImageBitmap // io.github.yuroyami.kitecanvas.pixels.compose/LiveImage.bitmap.<get-bitmap>|<get-bitmap>(){}[0]
-    final val height // io.github.yuroyami.kitecanvas.pixels.compose/LiveImage.height|{}height[0]
-        final fun <get-height>(): kotlin/Int // io.github.yuroyami.kitecanvas.pixels.compose/LiveImage.height.<get-height>|<get-height>(){}[0]
     final val opaque // io.github.yuroyami.kitecanvas.pixels.compose/LiveImage.opaque|{}opaque[0]
         final fun <get-opaque>(): kotlin/Boolean // io.github.yuroyami.kitecanvas.pixels.compose/LiveImage.opaque.<get-opaque>|<get-opaque>(){}[0]
     final val painter // io.github.yuroyami.kitecanvas.pixels.compose/LiveImage.painter|{}painter[0]
         final fun <get-painter>(): androidx.compose.ui.graphics.painter/Painter // io.github.yuroyami.kitecanvas.pixels.compose/LiveImage.painter.<get-painter>|<get-painter>(){}[0]
     final val version // io.github.yuroyami.kitecanvas.pixels.compose/LiveImage.version|{}version[0]
         final fun <get-version>(): kotlin/Int // io.github.yuroyami.kitecanvas.pixels.compose/LiveImage.version.<get-version>|<get-version>(){}[0]
-    final val width // io.github.yuroyami.kitecanvas.pixels.compose/LiveImage.width|{}width[0]
-        final fun <get-width>(): kotlin/Int // io.github.yuroyami.kitecanvas.pixels.compose/LiveImage.width.<get-width>|<get-width>(){}[0]
 
+    final fun <#A1: kotlin/Any> withFrame(kotlin/Function2<androidx.compose.ui.graphics/ImageBitmap, kotlin/Long, #A1>): #A1? // io.github.yuroyami.kitecanvas.pixels.compose/LiveImage.withFrame|withFrame(kotlin.Function2<androidx.compose.ui.graphics.ImageBitmap,kotlin.Long,0:0>){0§<kotlin.Any>}[0]
     final fun close() // io.github.yuroyami.kitecanvas.pixels.compose/LiveImage.close|close(){}[0]
-    final fun write(io.github.yuroyami.kitecanvas.pixels/PixelBuffer) // io.github.yuroyami.kitecanvas.pixels.compose/LiveImage.write|write(io.github.yuroyami.kitecanvas.pixels.PixelBuffer){}[0]
-    final fun write(kotlin/Function1<io.github.yuroyami.kitecanvas.pixels/PixelBuffer, kotlin/Unit>) // io.github.yuroyami.kitecanvas.pixels.compose/LiveImage.write|write(kotlin.Function1<io.github.yuroyami.kitecanvas.pixels.PixelBuffer,kotlin.Unit>){}[0]
+    final fun draw(androidx.compose.ui.graphics.drawscope/DrawScope, kotlin/Function3<androidx.compose.ui.graphics.drawscope/DrawScope, androidx.compose.ui.graphics/ImageBitmap, kotlin/Long, kotlin/Unit>): kotlin/Boolean // io.github.yuroyami.kitecanvas.pixels.compose/LiveImage.draw|draw(androidx.compose.ui.graphics.drawscope.DrawScope;kotlin.Function3<androidx.compose.ui.graphics.drawscope.DrawScope,androidx.compose.ui.graphics.ImageBitmap,kotlin.Long,kotlin.Unit>){}[0]
+    final fun write(io.github.yuroyami.kitecanvas.pixels/PixelBuffer, kotlin/Long = ...): kotlin/Boolean // io.github.yuroyami.kitecanvas.pixels.compose/LiveImage.write|write(io.github.yuroyami.kitecanvas.pixels.PixelBuffer;kotlin.Long){}[0]
+    final fun write(kotlin/Int, kotlin/Int, kotlin/Long = ..., kotlin/Function1<io.github.yuroyami.kitecanvas.pixels/PixelBuffer, kotlin/Unit>): kotlin/Boolean // io.github.yuroyami.kitecanvas.pixels.compose/LiveImage.write|write(kotlin.Int;kotlin.Int;kotlin.Long;kotlin.Function1<io.github.yuroyami.kitecanvas.pixels.PixelBuffer,kotlin.Unit>){}[0]
 }
 
 final val io.github.yuroyami.kitecanvas.pixels.compose/io_github_yuroyami_kitecanvas_pixels_compose_LiveImage$stableprop // io.github.yuroyami.kitecanvas.pixels.compose/io_github_yuroyami_kitecanvas_pixels_compose_LiveImage$stableprop|#static{}io_github_yuroyami_kitecanvas_pixels_compose_LiveImage$stableprop[0]
 
+final fun (androidx.compose.ui.graphics/ImageBitmap).io.github.yuroyami.kitecanvas.pixels.compose/readInto(io.github.yuroyami.kitecanvas.pixels/PixelBuffer) // io.github.yuroyami.kitecanvas.pixels.compose/readInto|readInto@androidx.compose.ui.graphics.ImageBitmap(io.github.yuroyami.kitecanvas.pixels.PixelBuffer){}[0]
 final fun (androidx.compose.ui.graphics/ImageBitmap).io.github.yuroyami.kitecanvas.pixels.compose/toPixelBuffer(): io.github.yuroyami.kitecanvas.pixels/PixelBuffer // io.github.yuroyami.kitecanvas.pixels.compose/toPixelBuffer|toPixelBuffer@androidx.compose.ui.graphics.ImageBitmap(){}[0]
 final fun (io.github.yuroyami.kitecanvas.pixels/PixelBuffer).io.github.yuroyami.kitecanvas.pixels.compose/toImageBitmap(): androidx.compose.ui.graphics/ImageBitmap // io.github.yuroyami.kitecanvas.pixels.compose/toImageBitmap|toImageBitmap@io.github.yuroyami.kitecanvas.pixels.PixelBuffer(){}[0]
 final fun io.github.yuroyami.kitecanvas.pixels.compose/io_github_yuroyami_kitecanvas_pixels_compose_LiveImage$stableprop_getter(): kotlin/Int // io.github.yuroyami.kitecanvas.pixels.compose/io_github_yuroyami_kitecanvas_pixels_compose_LiveImage$stableprop_getter|io_github_yuroyami_kitecanvas_pixels_compose_LiveImage$stableprop_getter(){}[0]

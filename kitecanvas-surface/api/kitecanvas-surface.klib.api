@@ -9,6 +9,10 @@
 // - Show declarations: true
 
 // Library unique name: <io.github.yuroyami:kitecanvas-surface>
+open annotation class io.github.yuroyami.kitecanvas.surface/ExperimentalSurfaceApi : kotlin/Annotation { // io.github.yuroyami.kitecanvas.surface/ExperimentalSurfaceApi|null[0]
+    constructor <init>() // io.github.yuroyami.kitecanvas.surface/ExperimentalSurfaceApi.<init>|<init>(){}[0]
+}
+
 final enum class io.github.yuroyami.kitecanvas.surface/GlApi : kotlin/Enum<io.github.yuroyami.kitecanvas.surface/GlApi> { // io.github.yuroyami.kitecanvas.surface/GlApi|null[0]
     enum entry OpenGl // io.github.yuroyami.kitecanvas.surface/GlApi.OpenGl|null[0]
     enum entry OpenGlEs // io.github.yuroyami.kitecanvas.surface/GlApi.OpenGlEs|null[0]
@@ -20,26 +24,11 @@ final enum class io.github.yuroyami.kitecanvas.surface/GlApi : kotlin/Enum<io.gi
     final fun values(): kotlin/Array<io.github.yuroyami.kitecanvas.surface/GlApi> // io.github.yuroyami.kitecanvas.surface/GlApi.values|values#static(){}[0]
 }
 
-final enum class io.github.yuroyami.kitecanvas.surface/SurfaceKind : kotlin/Enum<io.github.yuroyami.kitecanvas.surface/SurfaceKind> { // io.github.yuroyami.kitecanvas.surface/SurfaceKind|null[0]
-    enum entry Overlay // io.github.yuroyami.kitecanvas.surface/SurfaceKind.Overlay|null[0]
-    enum entry Texture // io.github.yuroyami.kitecanvas.surface/SurfaceKind.Texture|null[0]
-
-    final val entries // io.github.yuroyami.kitecanvas.surface/SurfaceKind.entries|#static{}entries[0]
-        final fun <get-entries>(): kotlin.enums/EnumEntries<io.github.yuroyami.kitecanvas.surface/SurfaceKind> // io.github.yuroyami.kitecanvas.surface/SurfaceKind.entries.<get-entries>|<get-entries>#static(){}[0]
-
-    final fun valueOf(kotlin/String): io.github.yuroyami.kitecanvas.surface/SurfaceKind // io.github.yuroyami.kitecanvas.surface/SurfaceKind.valueOf|valueOf#static(kotlin.String){}[0]
-    final fun values(): kotlin/Array<io.github.yuroyami.kitecanvas.surface/SurfaceKind> // io.github.yuroyami.kitecanvas.surface/SurfaceKind.values|values#static(){}[0]
-}
-
-abstract interface <#A: kotlin/Any?> io.github.yuroyami.kitecanvas.surface/SurfaceClient { // io.github.yuroyami.kitecanvas.surface/SurfaceClient|null[0]
-    abstract fun onSurfaceGone(#A) // io.github.yuroyami.kitecanvas.surface/SurfaceClient.onSurfaceGone|onSurfaceGone(1:0){}[0]
-    abstract fun onSurfaceReady(#A, kotlin/Int, kotlin/Int) // io.github.yuroyami.kitecanvas.surface/SurfaceClient.onSurfaceReady|onSurfaceReady(1:0;kotlin.Int;kotlin.Int){}[0]
-    abstract fun onSurfaceResized(#A, kotlin/Int, kotlin/Int) // io.github.yuroyami.kitecanvas.surface/SurfaceClient.onSurfaceResized|onSurfaceResized(1:0;kotlin.Int;kotlin.Int){}[0]
-}
-
 abstract interface io.github.yuroyami.kitecanvas.surface/GlSurface { // io.github.yuroyami.kitecanvas.surface/GlSurface|null[0]
     abstract val api // io.github.yuroyami.kitecanvas.surface/GlSurface.api|{}api[0]
         abstract fun <get-api>(): io.github.yuroyami.kitecanvas.surface/GlApi // io.github.yuroyami.kitecanvas.surface/GlSurface.api.<get-api>|<get-api>(){}[0]
+    abstract val depthBits // io.github.yuroyami.kitecanvas.surface/GlSurface.depthBits|{}depthBits[0]
+        abstract fun <get-depthBits>(): kotlin/Int // io.github.yuroyami.kitecanvas.surface/GlSurface.depthBits.<get-depthBits>|<get-depthBits>(){}[0]
     abstract val framebuffer // io.github.yuroyami.kitecanvas.surface/GlSurface.framebuffer|{}framebuffer[0]
         abstract fun <get-framebuffer>(): kotlin/Int // io.github.yuroyami.kitecanvas.surface/GlSurface.framebuffer.<get-framebuffer>|<get-framebuffer>(){}[0]
     abstract val heightPx // io.github.yuroyami.kitecanvas.surface/GlSurface.heightPx|{}heightPx[0]
@@ -48,6 +37,10 @@ abstract interface io.github.yuroyami.kitecanvas.surface/GlSurface { // io.githu
         abstract fun <get-majorVersion>(): kotlin/Int // io.github.yuroyami.kitecanvas.surface/GlSurface.majorVersion.<get-majorVersion>|<get-majorVersion>(){}[0]
     abstract val minorVersion // io.github.yuroyami.kitecanvas.surface/GlSurface.minorVersion|{}minorVersion[0]
         abstract fun <get-minorVersion>(): kotlin/Int // io.github.yuroyami.kitecanvas.surface/GlSurface.minorVersion.<get-minorVersion>|<get-minorVersion>(){}[0]
+    abstract val scale // io.github.yuroyami.kitecanvas.surface/GlSurface.scale|{}scale[0]
+        abstract fun <get-scale>(): kotlin/Float // io.github.yuroyami.kitecanvas.surface/GlSurface.scale.<get-scale>|<get-scale>(){}[0]
+    abstract val stencilBits // io.github.yuroyami.kitecanvas.surface/GlSurface.stencilBits|{}stencilBits[0]
+        abstract fun <get-stencilBits>(): kotlin/Int // io.github.yuroyami.kitecanvas.surface/GlSurface.stencilBits.<get-stencilBits>|<get-stencilBits>(){}[0]
     abstract val widthPx // io.github.yuroyami.kitecanvas.surface/GlSurface.widthPx|{}widthPx[0]
         abstract fun <get-widthPx>(): kotlin/Int // io.github.yuroyami.kitecanvas.surface/GlSurface.widthPx.<get-widthPx>|<get-widthPx>(){}[0]
 
@@ -55,24 +48,68 @@ abstract interface io.github.yuroyami.kitecanvas.surface/GlSurface { // io.githu
 }
 
 abstract interface io.github.yuroyami.kitecanvas.surface/GlSurfaceClient { // io.github.yuroyami.kitecanvas.surface/GlSurfaceClient|null[0]
-    abstract fun onContextLost() // io.github.yuroyami.kitecanvas.surface/GlSurfaceClient.onContextLost|onContextLost(){}[0]
+    abstract fun onContextGone(io.github.yuroyami.kitecanvas.surface/GlSurface, kotlin/Boolean) // io.github.yuroyami.kitecanvas.surface/GlSurfaceClient.onContextGone|onContextGone(io.github.yuroyami.kitecanvas.surface.GlSurface;kotlin.Boolean){}[0]
     abstract fun onContextReady(io.github.yuroyami.kitecanvas.surface/GlSurface) // io.github.yuroyami.kitecanvas.surface/GlSurfaceClient.onContextReady|onContextReady(io.github.yuroyami.kitecanvas.surface.GlSurface){}[0]
     abstract fun onDrawFrame(io.github.yuroyami.kitecanvas.surface/GlSurface): kotlin/Boolean // io.github.yuroyami.kitecanvas.surface/GlSurfaceClient.onDrawFrame|onDrawFrame(io.github.yuroyami.kitecanvas.surface.GlSurface){}[0]
     abstract fun onSurfaceResized(io.github.yuroyami.kitecanvas.surface/GlSurface) // io.github.yuroyami.kitecanvas.surface/GlSurfaceClient.onSurfaceResized|onSurfaceResized(io.github.yuroyami.kitecanvas.surface.GlSurface){}[0]
+    open fun onContextFailed(kotlin/Throwable) // io.github.yuroyami.kitecanvas.surface/GlSurfaceClient.onContextFailed|onContextFailed(kotlin.Throwable){}[0]
 }
 
-final class <#A: kotlin/Any, #B: kotlin/Any> io.github.yuroyami.kitecanvas.surface/SurfaceBinding { // io.github.yuroyami.kitecanvas.surface/SurfaceBinding|null[0]
-    constructor <init>(kotlin/Function0<#B?>, kotlin/Function2<#A, #B, kotlin/Unit>, kotlin/Function2<#A, #B, kotlin/Unit>, kotlin/Function1<#B, kotlin/Unit>, kotlin/Boolean = ..., kotlin/Function1<kotlin/Throwable, kotlin/Boolean> = ...) // io.github.yuroyami.kitecanvas.surface/SurfaceBinding.<init>|<init>(kotlin.Function0<1:1?>;kotlin.Function2<1:0,1:1,kotlin.Unit>;kotlin.Function2<1:0,1:1,kotlin.Unit>;kotlin.Function1<1:1,kotlin.Unit>;kotlin.Boolean;kotlin.Function1<kotlin.Throwable,kotlin.Boolean>){}[0]
+abstract interface io.github.yuroyami.kitecanvas.surface/SurfaceClient { // io.github.yuroyami.kitecanvas.surface/SurfaceClient|null[0]
+    open val drawsWithCanvas // io.github.yuroyami.kitecanvas.surface/SurfaceClient.drawsWithCanvas|{}drawsWithCanvas[0]
+        open fun <get-drawsWithCanvas>(): kotlin/Boolean // io.github.yuroyami.kitecanvas.surface/SurfaceClient.drawsWithCanvas.<get-drawsWithCanvas>|<get-drawsWithCanvas>(){}[0]
 
-    final val activeSession // io.github.yuroyami.kitecanvas.surface/SurfaceBinding.activeSession|{}activeSession[0]
-        final fun <get-activeSession>(): #B? // io.github.yuroyami.kitecanvas.surface/SurfaceBinding.activeSession.<get-activeSession>|<get-activeSession>(){}[0]
+    // Targets: [apple]
+    abstract fun onSurfaceGone(platform.QuartzCore/CALayer) // io.github.yuroyami.kitecanvas.surface/SurfaceClient.onSurfaceGone|onSurfaceGone(platform.QuartzCore.CALayer){}[0]
 
-    final fun configurationChanged() // io.github.yuroyami.kitecanvas.surface/SurfaceBinding.configurationChanged|configurationChanged(){}[0]
-    final fun setOwner(#A?) // io.github.yuroyami.kitecanvas.surface/SurfaceBinding.setOwner|setOwner(1:0?){}[0]
-    final fun surfaceGone() // io.github.yuroyami.kitecanvas.surface/SurfaceBinding.surfaceGone|surfaceGone(){}[0]
-    final fun surfaceGone(kotlin/Any) // io.github.yuroyami.kitecanvas.surface/SurfaceBinding.surfaceGone|surfaceGone(kotlin.Any){}[0]
-    final fun surfaceReady() // io.github.yuroyami.kitecanvas.surface/SurfaceBinding.surfaceReady|surfaceReady(){}[0]
-    final fun surfaceReady(kotlin/Any) // io.github.yuroyami.kitecanvas.surface/SurfaceBinding.surfaceReady|surfaceReady(kotlin.Any){}[0]
+    // Targets: [apple]
+    abstract fun onSurfaceReady(platform.QuartzCore/CALayer, io.github.yuroyami.kitecanvas.surface/SurfaceSize) // io.github.yuroyami.kitecanvas.surface/SurfaceClient.onSurfaceReady|onSurfaceReady(platform.QuartzCore.CALayer;io.github.yuroyami.kitecanvas.surface.SurfaceSize){}[0]
+
+    // Targets: [apple]
+    abstract fun onSurfaceResized(platform.QuartzCore/CALayer, io.github.yuroyami.kitecanvas.surface/SurfaceSize) // io.github.yuroyami.kitecanvas.surface/SurfaceClient.onSurfaceResized|onSurfaceResized(platform.QuartzCore.CALayer;io.github.yuroyami.kitecanvas.surface.SurfaceSize){}[0]
+
+    // Targets: [apple]
+    open fun onSurfaceRedrawNeeded(platform.QuartzCore/CALayer) // io.github.yuroyami.kitecanvas.surface/SurfaceClient.onSurfaceRedrawNeeded|onSurfaceRedrawNeeded(platform.QuartzCore.CALayer){}[0]
+
+    // Targets: [js, wasmJs]
+    abstract fun onSurfaceGone(io.github.yuroyami.kitecanvas.surface/PlatformSurface) // io.github.yuroyami.kitecanvas.surface/SurfaceClient.onSurfaceGone|onSurfaceGone(io.github.yuroyami.kitecanvas.surface.PlatformSurface){}[0]
+
+    // Targets: [js, wasmJs]
+    abstract fun onSurfaceReady(io.github.yuroyami.kitecanvas.surface/PlatformSurface, io.github.yuroyami.kitecanvas.surface/SurfaceSize) // io.github.yuroyami.kitecanvas.surface/SurfaceClient.onSurfaceReady|onSurfaceReady(io.github.yuroyami.kitecanvas.surface.PlatformSurface;io.github.yuroyami.kitecanvas.surface.SurfaceSize){}[0]
+
+    // Targets: [js, wasmJs]
+    abstract fun onSurfaceResized(io.github.yuroyami.kitecanvas.surface/PlatformSurface, io.github.yuroyami.kitecanvas.surface/SurfaceSize) // io.github.yuroyami.kitecanvas.surface/SurfaceClient.onSurfaceResized|onSurfaceResized(io.github.yuroyami.kitecanvas.surface.PlatformSurface;io.github.yuroyami.kitecanvas.surface.SurfaceSize){}[0]
+
+    // Targets: [js, wasmJs]
+    open fun onSurfaceRedrawNeeded(io.github.yuroyami.kitecanvas.surface/PlatformSurface) // io.github.yuroyami.kitecanvas.surface/SurfaceClient.onSurfaceRedrawNeeded|onSurfaceRedrawNeeded(io.github.yuroyami.kitecanvas.surface.PlatformSurface){}[0]
+}
+
+final class io.github.yuroyami.kitecanvas.surface/GlOptions { // io.github.yuroyami.kitecanvas.surface/GlOptions|null[0]
+    constructor <init>(kotlin/Int = ..., kotlin/Int = ...) // io.github.yuroyami.kitecanvas.surface/GlOptions.<init>|<init>(kotlin.Int;kotlin.Int){}[0]
+
+    final val depthBits // io.github.yuroyami.kitecanvas.surface/GlOptions.depthBits|{}depthBits[0]
+        final fun <get-depthBits>(): kotlin/Int // io.github.yuroyami.kitecanvas.surface/GlOptions.depthBits.<get-depthBits>|<get-depthBits>(){}[0]
+    final val stencilBits // io.github.yuroyami.kitecanvas.surface/GlOptions.stencilBits|{}stencilBits[0]
+        final fun <get-stencilBits>(): kotlin/Int // io.github.yuroyami.kitecanvas.surface/GlOptions.stencilBits.<get-stencilBits>|<get-stencilBits>(){}[0]
+
+    final fun equals(kotlin/Any?): kotlin/Boolean // io.github.yuroyami.kitecanvas.surface/GlOptions.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // io.github.yuroyami.kitecanvas.surface/GlOptions.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // io.github.yuroyami.kitecanvas.surface/GlOptions.toString|toString(){}[0]
+}
+
+final class io.github.yuroyami.kitecanvas.surface/SurfaceSize { // io.github.yuroyami.kitecanvas.surface/SurfaceSize|null[0]
+    constructor <init>(kotlin/Int, kotlin/Int, kotlin/Float = ...) // io.github.yuroyami.kitecanvas.surface/SurfaceSize.<init>|<init>(kotlin.Int;kotlin.Int;kotlin.Float){}[0]
+
+    final val heightPx // io.github.yuroyami.kitecanvas.surface/SurfaceSize.heightPx|{}heightPx[0]
+        final fun <get-heightPx>(): kotlin/Int // io.github.yuroyami.kitecanvas.surface/SurfaceSize.heightPx.<get-heightPx>|<get-heightPx>(){}[0]
+    final val scale // io.github.yuroyami.kitecanvas.surface/SurfaceSize.scale|{}scale[0]
+        final fun <get-scale>(): kotlin/Float // io.github.yuroyami.kitecanvas.surface/SurfaceSize.scale.<get-scale>|<get-scale>(){}[0]
+    final val widthPx // io.github.yuroyami.kitecanvas.surface/SurfaceSize.widthPx|{}widthPx[0]
+        final fun <get-widthPx>(): kotlin/Int // io.github.yuroyami.kitecanvas.surface/SurfaceSize.widthPx.<get-widthPx>|<get-widthPx>(){}[0]
+
+    final fun equals(kotlin/Any?): kotlin/Boolean // io.github.yuroyami.kitecanvas.surface/SurfaceSize.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // io.github.yuroyami.kitecanvas.surface/SurfaceSize.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // io.github.yuroyami.kitecanvas.surface/SurfaceSize.toString|toString(){}[0]
 }
 
 // Targets: [apple]
@@ -89,7 +126,10 @@ final enum class io.github.yuroyami.kitecanvas.surface/LayerKind : kotlin/Enum<i
 
 // Targets: [ios, tvos]
 final class io.github.yuroyami.kitecanvas.surface/KiteGlUIView : platform.UIKit/UIView { // io.github.yuroyami.kitecanvas.surface/KiteGlUIView|null[0]
-    constructor <init>() // io.github.yuroyami.kitecanvas.surface/KiteGlUIView.<init>|<init>(){}[0]
+    constructor <init>(io.github.yuroyami.kitecanvas.surface/GlOptions = ...) // io.github.yuroyami.kitecanvas.surface/KiteGlUIView.<init>|<init>(options:io.github.yuroyami.kitecanvas.surface.GlOptions){}[0]
+
+    final val options // io.github.yuroyami.kitecanvas.surface/KiteGlUIView.options|{}options[0]
+        final fun <get-options>(): io.github.yuroyami.kitecanvas.surface/GlOptions // io.github.yuroyami.kitecanvas.surface/KiteGlUIView.options.<get-options>|<get-options>(){}[0]
 
     final var client // io.github.yuroyami.kitecanvas.surface/KiteGlUIView.client|{}client[0]
         final fun <get-client>(): io.github.yuroyami.kitecanvas.surface/GlSurfaceClient? // io.github.yuroyami.kitecanvas.surface/KiteGlUIView.client.<get-client>|<get-client>(){}[0]
@@ -109,8 +149,8 @@ final class io.github.yuroyami.kitecanvas.surface/KiteSurfaceUIView : platform.U
         final fun <get-surfaceLayer>(): platform.QuartzCore/CALayer // io.github.yuroyami.kitecanvas.surface/KiteSurfaceUIView.surfaceLayer.<get-surfaceLayer>|<get-surfaceLayer>(){}[0]
 
     final var client // io.github.yuroyami.kitecanvas.surface/KiteSurfaceUIView.client|{}client[0]
-        final fun <get-client>(): io.github.yuroyami.kitecanvas.surface/SurfaceClient<platform.QuartzCore/CALayer>? // io.github.yuroyami.kitecanvas.surface/KiteSurfaceUIView.client.<get-client>|<get-client>(){}[0]
-        final fun <set-client>(io.github.yuroyami.kitecanvas.surface/SurfaceClient<platform.QuartzCore/CALayer>?) // io.github.yuroyami.kitecanvas.surface/KiteSurfaceUIView.client.<set-client>|<set-client>(value:io.github.yuroyami.kitecanvas.surface.SurfaceClient<platform.QuartzCore.CALayer>?){}[0]
+        final fun <get-client>(): io.github.yuroyami.kitecanvas.surface/SurfaceClient? // io.github.yuroyami.kitecanvas.surface/KiteSurfaceUIView.client.<get-client>|<get-client>(){}[0]
+        final fun <set-client>(io.github.yuroyami.kitecanvas.surface/SurfaceClient?) // io.github.yuroyami.kitecanvas.surface/KiteSurfaceUIView.client.<set-client>|<set-client>(value:io.github.yuroyami.kitecanvas.surface.SurfaceClient?){}[0]
 
     final fun didMoveToWindow() // io.github.yuroyami.kitecanvas.surface/KiteSurfaceUIView.didMoveToWindow|objc:didMoveToWindow[0]
     final fun layoutSubviews() // io.github.yuroyami.kitecanvas.surface/KiteSurfaceUIView.layoutSubviews|objc:layoutSubviews[0]
@@ -124,15 +164,26 @@ final class io.github.yuroyami.kitecanvas.surface/KiteSurfaceElement { // io.git
         final fun <get-parent>(): org.w3c.dom/HTMLElement // io.github.yuroyami.kitecanvas.surface/KiteSurfaceElement.parent.<get-parent>|<get-parent>(){}[0]
 
     final var client // io.github.yuroyami.kitecanvas.surface/KiteSurfaceElement.client|{}client[0]
-        final fun <get-client>(): io.github.yuroyami.kitecanvas.surface/SurfaceClient<org.w3c.dom/HTMLCanvasElement>? // io.github.yuroyami.kitecanvas.surface/KiteSurfaceElement.client.<get-client>|<get-client>(){}[0]
-        final fun <set-client>(io.github.yuroyami.kitecanvas.surface/SurfaceClient<org.w3c.dom/HTMLCanvasElement>?) // io.github.yuroyami.kitecanvas.surface/KiteSurfaceElement.client.<set-client>|<set-client>(io.github.yuroyami.kitecanvas.surface.SurfaceClient<org.w3c.dom.HTMLCanvasElement>?){}[0]
+        final fun <get-client>(): io.github.yuroyami.kitecanvas.surface/SurfaceClient? // io.github.yuroyami.kitecanvas.surface/KiteSurfaceElement.client.<get-client>|<get-client>(){}[0]
+        final fun <set-client>(io.github.yuroyami.kitecanvas.surface/SurfaceClient?) // io.github.yuroyami.kitecanvas.surface/KiteSurfaceElement.client.<set-client>|<set-client>(io.github.yuroyami.kitecanvas.surface.SurfaceClient?){}[0]
 
     final fun dispose() // io.github.yuroyami.kitecanvas.surface/KiteSurfaceElement.dispose|dispose(){}[0]
 }
 
+// Targets: [js, wasmJs]
+final class io.github.yuroyami.kitecanvas.surface/PlatformSurface { // io.github.yuroyami.kitecanvas.surface/PlatformSurface|null[0]
+    constructor <init>(org.w3c.dom/HTMLCanvasElement) // io.github.yuroyami.kitecanvas.surface/PlatformSurface.<init>|<init>(org.w3c.dom.HTMLCanvasElement){}[0]
+
+    final val canvas // io.github.yuroyami.kitecanvas.surface/PlatformSurface.canvas|{}canvas[0]
+        final fun <get-canvas>(): org.w3c.dom/HTMLCanvasElement // io.github.yuroyami.kitecanvas.surface/PlatformSurface.canvas.<get-canvas>|<get-canvas>(){}[0]
+}
+
 // Targets: [macosArm64]
 final class io.github.yuroyami.kitecanvas.surface/KiteGlNSView : platform.AppKit/NSView { // io.github.yuroyami.kitecanvas.surface/KiteGlNSView|null[0]
-    constructor <init>() // io.github.yuroyami.kitecanvas.surface/KiteGlNSView.<init>|<init>(){}[0]
+    constructor <init>(io.github.yuroyami.kitecanvas.surface/GlOptions = ...) // io.github.yuroyami.kitecanvas.surface/KiteGlNSView.<init>|<init>(options:io.github.yuroyami.kitecanvas.surface.GlOptions){}[0]
+
+    final val options // io.github.yuroyami.kitecanvas.surface/KiteGlNSView.options|{}options[0]
+        final fun <get-options>(): io.github.yuroyami.kitecanvas.surface/GlOptions // io.github.yuroyami.kitecanvas.surface/KiteGlNSView.options.<get-options>|<get-options>(){}[0]
 
     final var client // io.github.yuroyami.kitecanvas.surface/KiteGlNSView.client|{}client[0]
         final fun <get-client>(): io.github.yuroyami.kitecanvas.surface/GlSurfaceClient? // io.github.yuroyami.kitecanvas.surface/KiteGlNSView.client.<get-client>|<get-client>(){}[0]
@@ -151,8 +202,8 @@ final class io.github.yuroyami.kitecanvas.surface/KiteSurfaceNSView : platform.A
         final fun <get-surfaceLayer>(): platform.QuartzCore/CALayer // io.github.yuroyami.kitecanvas.surface/KiteSurfaceNSView.surfaceLayer.<get-surfaceLayer>|<get-surfaceLayer>(){}[0]
 
     final var client // io.github.yuroyami.kitecanvas.surface/KiteSurfaceNSView.client|{}client[0]
-        final fun <get-client>(): io.github.yuroyami.kitecanvas.surface/SurfaceClient<platform.QuartzCore/CALayer>? // io.github.yuroyami.kitecanvas.surface/KiteSurfaceNSView.client.<get-client>|<get-client>(){}[0]
-        final fun <set-client>(io.github.yuroyami.kitecanvas.surface/SurfaceClient<platform.QuartzCore/CALayer>?) // io.github.yuroyami.kitecanvas.surface/KiteSurfaceNSView.client.<set-client>|<set-client>(value:io.github.yuroyami.kitecanvas.surface.SurfaceClient<platform.QuartzCore.CALayer>?){}[0]
+        final fun <get-client>(): io.github.yuroyami.kitecanvas.surface/SurfaceClient? // io.github.yuroyami.kitecanvas.surface/KiteSurfaceNSView.client.<get-client>|<get-client>(){}[0]
+        final fun <set-client>(io.github.yuroyami.kitecanvas.surface/SurfaceClient?) // io.github.yuroyami.kitecanvas.surface/KiteSurfaceNSView.client.<set-client>|<set-client>(<set-?>:io.github.yuroyami.kitecanvas.surface.SurfaceClient?){}[0]
 
     final fun setFrameSize(kotlinx.cinterop/CValue<platform.CoreGraphics/CGSize>) // io.github.yuroyami.kitecanvas.surface/KiteSurfaceNSView.setFrameSize|objc:setFrameSize:[0]
     final fun viewDidChangeBackingProperties() // io.github.yuroyami.kitecanvas.surface/KiteSurfaceNSView.viewDidChangeBackingProperties|objc:viewDidChangeBackingProperties[0]
