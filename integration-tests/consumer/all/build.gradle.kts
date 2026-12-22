@@ -1,4 +1,4 @@
-// Uses one function of each of the six modules, on the JVM, Android, iOS and wasmJs.
+// Uses each published module except the JNI libraries, on the JVM, Android, iOS and wasmJs.
 @file:OptIn(org.jetbrains.kotlin.gradle.ExperimentalWasmDsl::class)
 
 plugins {
@@ -33,6 +33,8 @@ kotlin {
         commonMain.dependencies {
             implementation("io.github.yuroyami:kitecanvas-pixels-compose:$kitecanvasVersion")
             implementation("io.github.yuroyami:kitecanvas-pixels-testkit:$kitecanvasVersion")
+            implementation("io.github.yuroyami:kitecanvas-surface-compose:$kitecanvasVersion")
+            implementation("io.github.yuroyami:kitecanvas-surface-pixels:$kitecanvasVersion")
             implementation("io.github.yuroyami:kitecanvas-vector:$kitecanvasVersion")
         }
         getByName("skikoMain").dependencies {
