@@ -47,10 +47,10 @@ fun Gradient() {
 
 ```kotlin
 commonMain.dependencies {
-    implementation("io.github.yuroyami:kitecanvas-pixels-compose:0.3.0")
+    implementation("io.github.yuroyami:kitecanvas-pixels-compose:0.4.0")
 }
 commonTest.dependencies {
-    implementation("io.github.yuroyami:kitecanvas-pixels-testkit:0.3.0")
+    implementation("io.github.yuroyami:kitecanvas-pixels-testkit:0.4.0")
 }
 ```
 
@@ -58,15 +58,15 @@ A project on the Kotlin Toolchain lists the same coordinates in its `module.yaml
 
 ```yaml
 dependencies:
-  - io.github.yuroyami:kitecanvas-pixels-compose:0.3.0
+  - io.github.yuroyami:kitecanvas-pixels-compose:0.4.0
 ```
 
 The surface and vector layers are modules of their own. Add them in the same way:
 
 ```kotlin
 commonMain.dependencies {
-    implementation("io.github.yuroyami:kitecanvas-surface-compose:0.3.0")
-    implementation("io.github.yuroyami:kitecanvas-vector:0.3.0")
+    implementation("io.github.yuroyami:kitecanvas-surface-compose:0.4.0")
+    implementation("io.github.yuroyami:kitecanvas-vector:0.4.0")
 }
 ```
 

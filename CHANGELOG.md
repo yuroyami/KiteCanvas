@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.4.0 - Unreleased
+## 0.4.0 - 2026-12-22
 
 - A layer inside a knockout layer replaces the earlier paints by its shape. Its alpha and its mask now change the
   colour only, as ISO 32000-1, 11.4.6 asks. (#114)
@@ -82,8 +82,8 @@
   in place too. (#151)
 - The desktop GL code no longer replaces the X11 error handler of AWT, and it no longer leaves a dangling layer in
   the JDK. (#170)
-- The native library goes to a cache folder and is unpacked once. It loads in a JDK that has not loaded `jawt` yet, and it
-  must have the version of the Kotlin code. (#171)
+- The native library goes to a cache folder and is unpacked once. It loads in a JDK that has not loaded `jawt` yet, and a
+  library from another release gives an error that says so. (#171)
 - `SurfaceCanvas` is an AWT canvas for a view that draws by itself. `KiteSurfaceCanvas` is final again and has no
   `release()`: set `client` to `null`. (#173)
 - At a scale such as 150 percent, the size of a desktop surface follows the rule of AWT. It could be one pixel too
