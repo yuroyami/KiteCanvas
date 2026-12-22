@@ -329,4 +329,37 @@ class EdgeCaseTest {
         assertTrue(part.ints.all { it == -1 })
         assertTrue(s.toPixelBuffer().ints.all { it == 0xFFFF0000.toInt() })
     }
+
+    // The join inside a curve (#123).
+
+    /**
+     * Each curve turns back on itself within a pen width and has no corner. The spike needs a line that ends right at
+     * the turn, which depends on the length of the curve, so the test takes many lengths.
+     */
+    @Test
+    fun aTightCurveHasNoSpikeWithAnyJoin() {
+        for (control in 100..180) for (join in Join.entries) for (dashes in listOf(null, doubleArrayOf(500.0, 10.0))) {
+            val c = control.toDouble()
+            val curve = KitePath.Builder().apply { moveTo(0.0, 0.0); curveTo(c, 0.0, c, 1.0, 0.0, 1.0) }.build()
+            val right = curve.strokeOutline(StrokeStyle(10.0, join = join, dashes = dashes)).bounds()!!.maxX
+            // The turn is at 3/4 of the control point, and the pen reaches 5 past it.
+            assertTrue(right - c * 0.75 in 4.5..5.5, "control $c, $join, dashed ${dashes != null}: the stroke ends at $right")
+        }
+    }
+
+    @Test
+    fun theJoinOfTheCallerStaysWhereTwoCurvesMeet() {
+        // Two straight curves that meet at a right angle in (10, 0).
+        val corner = KitePath.Builder().apply {
+            moveTo(0.0, 0.0); curveTo(3.0, 0.0, 7.0, 0.0, 10.0, 0.0); curveTo(10.0, 3.0, 10.0, 7.0, 10.0, 10.0)
+        }.build()
+        fun paints(join: Join, x: Double, y: Double): Boolean {
+            val s = RasterSurface(160, 160)
+            s.fill(corner.strokeOutline(StrokeStyle(4.0, join = join)), KiteMatrix(10.0, 0.0, 0.0, 10.0, 20.0, 40.0), red)
+            return s.toPixelBuffer().pixel((x * 10 + 20).toInt(), (y * 10 + 40).toInt()) != 0
+        }
+        assertTrue(paints(Join.Miter, 11.8, -1.8))
+        assertTrue(!paints(Join.Round, 11.8, -1.8) && paints(Join.Round, 11.3, -1.3))
+        assertTrue(!paints(Join.Bevel, 11.3, -1.3) && paints(Join.Bevel, 10.8, -0.8))
+    }
 }

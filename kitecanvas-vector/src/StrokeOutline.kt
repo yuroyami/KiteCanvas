@@ -20,7 +20,8 @@ import kotlin.math.sqrt
  * - Each subpath starts the dash pattern again, and each dash gets its own caps. A pattern that
  *   splits the path into 100,000 dashes and gaps or more draws solid. [RasterSurface.stroke] has
  *   no such limit, because it skips the dashes outside the surface.
- * - Curves become lines that stay within [tolerance] path units of the curve.
+ * - Curves become lines that stay within [tolerance] path units of the curve. [StrokeStyle.join] applies where two
+ *   segments meet. A turn inside one curve is round.
  *
  * A subpath whose points all coincide paints a dot with round caps and nothing otherwise,
  * because its direction is unknown.
@@ -75,11 +76,14 @@ private const val MAX_CYCLES = 1e9
 /** Points closer than this part of the tolerance count as one. */
 private const val NEAR = 1e-3
 
+/** The cosine of half a turn, above which the tip of a miter passes a round join by at most a ninth of half the width. */
+private const val SMALL_TURN = 0.9
+
 /** Most lines that one curve becomes. */
 private const val MAX_CURVE_STEPS = 1024
 
-/** One flattened subpath: its points without repeats, and whether it closes. */
-private class Polyline(val xs: DoubleArray, val ys: DoubleArray, val size: Int, val closed: Boolean) {
+/** One flattened subpath: its points without repeats, which of them lie [inside] a curve, and whether it closes. */
+private class Polyline(val xs: DoubleArray, val ys: DoubleArray, val inside: BooleanArray, val size: Int, val closed: Boolean) {
     /** Unit direction of a lone point, for the square caps of a zero-length dash. */
     var dirX = 1.0
     var dirY = 0.0
@@ -99,23 +103,31 @@ private class Polyline(val xs: DoubleArray, val ys: DoubleArray, val size: Int, 
 private class PointList(private val near: Double) {
     var xs = DoubleArray(16)
     var ys = DoubleArray(16)
+    private var inside = BooleanArray(16)
     var size = 0
 
-    fun add(x: Double, y: Double) {
-        if (size > 0 && abs(xs[size - 1] - x) <= near && abs(ys[size - 1] - y) <= near) return
+    /** Adds a point. [insideCurve] is false for a point where a segment of the path starts or ends. */
+    fun add(x: Double, y: Double, insideCurve: Boolean = false) {
+        if (size > 0 && abs(xs[size - 1] - x) <= near && abs(ys[size - 1] - y) <= near) {
+            // The end of a segment keeps its join when it merges with a point of a curve.
+            if (!insideCurve) inside[size - 1] = false
+            return
+        }
         if (size == xs.size) {
             xs = xs.copyOf(size * 2)
             ys = ys.copyOf(size * 2)
+            inside = inside.copyOf(size * 2)
         }
         xs[size] = x
         ys[size] = y
+        inside[size] = insideCurve
         size++
     }
 
     fun take(closed: Boolean): Polyline {
         // A closed subpath that already ends on its start needs no closing line.
         if (closed && size > 1 && abs(xs[size - 1] - xs[0]) <= near && abs(ys[size - 1] - ys[0]) <= near) size--
-        val line = Polyline(xs.copyOf(size), ys.copyOf(size), size, closed && size > 1)
+        val line = Polyline(xs.copyOf(size), ys.copyOf(size), inside.copyOf(size), size, closed && size > 1)
         size = 0
         return line
     }
@@ -166,7 +178,7 @@ private fun flatten(path: KitePath, tol: Double): List<Polyline> {
                 val b = 3 * u * u * t
                 val c = 3 * u * t * t
                 val d = t * t * t
-                points.add(a * x + b * s.x1 + c * s.x2 + d * s.x3, a * y + b * s.y1 + c * s.y2 + d * s.y3)
+                points.add(a * x + b * s.x1 + c * s.x2 + d * s.x3, a * y + b * s.y1 + c * s.y2 + d * s.y3, insideCurve = i < n)
             }
             x = s.x3; y = s.y3
         }
@@ -177,7 +189,7 @@ private fun flatten(path: KitePath, tol: Double): List<Polyline> {
             for (i in 1..n) {
                 val t = i.toDouble() / n
                 val u = 1 - t
-                points.add(u * u * x + 2 * u * t * s.x1 + t * t * s.x2, u * u * y + 2 * u * t * s.y1 + t * t * s.y2)
+                points.add(u * u * x + 2 * u * t * s.x1 + t * t * s.x2, u * u * y + 2 * u * t * s.y1 + t * t * s.y2, insideCurve = i < n)
             }
             x = s.x2; y = s.y2
         }
@@ -252,7 +264,7 @@ private fun dash(line: Polyline, pattern: List<Double>, phase: Double, visible: 
             }
         }
         left -= length - along
-        if (index % 2 == 0) piece.add(bx, by)
+        if (index % 2 == 0) piece.add(bx, by, line.inside[(i + 1) % line.size])
     }
     // A dash that starts exactly at the end of the line has nothing to draw.
     if (index % 2 == 0 && piece.size > 1) out.dashPiece(piece.take(closed = false))
@@ -315,7 +327,7 @@ private class OutlineBuilder(val hw: Double, val cap: Cap, val join: Join, val m
         for (i in first..last) {
             val p = (i + n - 1) % n
             val q = (i + 1) % n
-            joint(line.xs[p], line.ys[p], line.xs[i], line.ys[i], line.xs[q], line.ys[q])
+            joint(line.xs[p], line.ys[p], line.xs[i], line.ys[i], line.xs[q], line.ys[q], line.inside[i])
         }
         if (!line.closed) {
             capAt(line.xs[0], line.ys[0], line.xs[1], line.ys[1])
@@ -343,8 +355,8 @@ private class OutlineBuilder(val hw: Double, val cap: Cap, val join: Join, val m
         }
     }
 
-    /** The join at (x, y) between the line from (px, py) and the line on to (qx, qy). */
-    private fun joint(px: Double, py: Double, x: Double, y: Double, qx: Double, qy: Double) {
+    /** The join at (x, y) between the line from (px, py) and the line on to (qx, qy). [inside] a curve, it is round. */
+    private fun joint(px: Double, py: Double, x: Double, y: Double, qx: Double, qy: Double, inside: Boolean) {
         val l0 = exactHypot(x - px, y - py)
         val l1 = exactHypot(qx - x, qy - y)
         val d0x = (x - px) / l0
@@ -361,7 +373,10 @@ private class OutlineBuilder(val hw: Double, val cap: Cap, val join: Join, val m
         val bx = x - d1y * hw * side
         val by = y + d1x * hw * side
         val cosHalf = sqrt(max(0.0, (1 + dot) / 2))
-        if (join == Join.Miter && cosHalf > 0.0 && 1 / cosHalf <= miterLimit) {
+        // On a small turn the tip of a miter and a round join look the same, and the tip needs no arcs.
+        val smooth = inside && join != Join.Round
+        if (smooth && cosHalf < SMALL_TURN) return disc(x, y)
+        if (smooth || join == Join.Miter && cosHalf > 0.0 && 1 / cosHalf <= miterLimit) {
             // The tip lies on the bisector of the two outer normals.
             val mx = (ax - x) + (bx - x)
             val my = (ay - y) + (by - y)

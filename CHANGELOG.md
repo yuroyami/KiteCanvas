@@ -21,6 +21,8 @@
   outermost stop when two stops share an end. A paint prepares its colours once for all its fills. (#124)
 - A layer that is not isolated keeps the pixels under it as its backdrop in every blend mode. `popLayer` takes them out
   again before the blend, as ISO 32000-1, 11.4.8 asks. Only `KiteBlendMode.Normal` did so before. (#122)
+- A stroke of a tight curve has no spike in the middle of the curve any more. The `join` applies where two segments
+  meet, and a turn inside one curve is round. (#123)
 
 ## 0.3.0 - 2026-12-21
 
