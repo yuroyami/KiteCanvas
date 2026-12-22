@@ -19,6 +19,8 @@
 - `RasterSurface.clear` clears the current layer. Inside `capture` it used to clear the page. (#121)
 - A gradient with stops gives each pixel its exact colour, so hard stops sit at their offset. `Spread.Pad` takes the
   outermost stop when two stops share an end. A paint prepares its colours once for all its fills. (#124)
+- A layer that is not isolated keeps the pixels under it as its backdrop in every blend mode. `popLayer` takes them out
+  again before the blend, as ISO 32000-1, 11.4.8 asks. Only `KiteBlendMode.Normal` did so before. (#122)
 
 ## 0.3.0 - 2026-12-21
 

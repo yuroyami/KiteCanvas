@@ -86,17 +86,39 @@ public class RasterSurface(
         fun index(x: Int, y: Int): Int = (y - top) * w + (x - left)
         fun at(x: Int, y: Int): Int = if (x < left || x >= right || y < top || y >= bottom) 0 else pixels[index(x, y)]
 
-        /** Adds a paint that covers [k] of pixel [i] to the shape. */
-        fun cover(i: Int, k: Double) {
-            val s = shape ?: return
-            val old = s[i].toDouble()
-            s[i] = (old + k - old * k).toFloat()
+        /**
+         * The alpha of the paints of this layer alone, without the pixels it started from, or null
+         * when nothing asks for it. A layer that is not isolated and has a blend mode needs it to
+         * take those pixels out again (ISO 32000-1, 11.4.8).
+         */
+        var paintAlpha: FloatArray? = null
+
+        /** Counts a paint that covers [k] of pixel [i] with alpha [a] in the planes of the layer. */
+        fun count(i: Int, k: Double, a: Double) {
+            shape?.let { s ->
+                val old = s[i].toDouble()
+                s[i] = (old + k - old * k).toFloat()
+            }
+            paintAlpha?.let { s ->
+                val old = s[i].toDouble()
+                s[i] = (if (knockoutBase == null) old + a * k - old * a * k else old + (a - old) * k).toFloat()
+            }
         }
 
-        /** Sets pixel [i] to [p] as it is. A clear pixel counts as one that nothing painted. */
-        fun set(i: Int, p: Int) {
+        /** Counts a layer that covers [shape] of pixel [i] and adds [a] of alpha to it. */
+        fun countBoth(i: Int, shape: Double, a: Double) {
+            this.shape?.let { s -> val old = s[i].toDouble(); s[i] = (old + shape - old * shape).toFloat() }
+            paintAlpha?.let { s -> val old = s[i].toDouble(); s[i] = (old + a - old * a).toFloat() }
+        }
+
+        /** Sets pixel [i], which started as [start], to [p] as it is. One that keeps its start counts as not painted. */
+        fun set(i: Int, p: Int, start: Int) {
             pixels[i] = p
-            shape?.set(i, if (p == 0) 0f else 1f)
+            shape?.set(i, if (p == start) 0f else 1f)
+            paintAlpha?.set(i, if (p == start) 0f else {
+                val a0 = start ushr 24
+                if (a0 == 255) 1f else (((p ushr 24) - a0) / (255.0 - a0)).coerceIn(0.0, 1.0).toFloat()
+            })
         }
     }
 
@@ -117,6 +139,9 @@ public class RasterSurface(
     private val clips = ArrayList<Clip>()
     private val scan = RasterScan(width, height)
     private val blend = RasterBlend()
+
+    /** The colour of the pixel being painted, premultiplied red, green, blue and alpha. */
+    private val color = DoubleArray(4)
 
     private val target: Layer get() = layers.last()
 
@@ -192,9 +217,9 @@ public class RasterSurface(
      * - [bounds] is the device box of the layer, or null for the whole surface. The layer is cut
      *   to the box where it can composite, so a small layer costs its own area. An infinite side
      *   sets no limit there, and a box with a NaN side is empty.
-     * - An [isolated] layer starts clear. A layer that is not isolated, in [KiteBlendMode.Normal],
-     *   starts from the pixels under it, so its paints blend with them; [popLayer] then counts
-     *   those pixels once. One with a blend mode of its own starts clear (ISO 32000-1, 11.4.5).
+     * - An [isolated] layer starts clear. A layer that is not isolated starts from the pixels
+     *   under it, so its paints blend with them. [popLayer] takes those pixels out again, so they
+     *   count once (ISO 32000-1, 11.4.8).
      * - In a [knockout] layer each paint replaces the earlier paints of the layer inside its shape
      *   (ISO 32000-1, 11.4.6). A layer inside it does the same with the shape of its paints, and
      *   when it is not isolated it starts from the pixels that the knockout layer started from.
@@ -211,7 +236,7 @@ public class RasterSurface(
         val layer = Layer(IntArray((box[2] - box[0]) * (box[3] - box[1])), clips.size, box[0], box[1], box[2] - box[0], box[3] - box[1])
         layer.alpha = unit(alpha)
         layer.blendMode = blendMode
-        layer.fromBackdrop = !isolated && blendMode == KiteBlendMode.Normal
+        layer.fromBackdrop = !isolated
         if (layer.fromBackdrop) {
             val under = target
             val from = under.knockoutBase ?: under.pixels
@@ -220,6 +245,7 @@ public class RasterSurface(
         }
         if (knockout) layer.knockoutBase = layer.pixels.copyOf()
         if (target.knockoutBase != null || target.shape != null) layer.shape = FloatArray(layer.pixels.size)
+        if (!isolated && (blendMode != KiteBlendMode.Normal || target.paintAlpha != null)) layer.paintAlpha = FloatArray(layer.pixels.size)
         layers.add(layer)
     }
 
@@ -232,9 +258,10 @@ public class RasterSurface(
         if (layers.size < 2 || target.isCapture) return
         val layer = layers.removeAt(layers.size - 1)
         while (clips.size > layer.clipBase) clips.removeAt(clips.size - 1)
-        // The layer already holds the pixels under it, so compositing it over them would count them
-        // twice where they are not opaque. Mixing takes them out (ISO 32000-1, 11.4.8).
-        if (layer.fromBackdrop) mixIn(layer, mask, layer.alpha) else composite(layer, mask, layer.alpha, layer.blendMode)
+        // A layer that is not isolated already holds the pixels under it, so compositing it over them would
+        // count them twice. In Normal, mixing gives the same result as taking them out, with less rounding.
+        if (layer.fromBackdrop && layer.blendMode == KiteBlendMode.Normal) mixIn(layer, mask, layer.alpha)
+        else composite(layer, mask, layer.alpha, layer.blendMode)
     }
 
     /**
@@ -295,7 +322,7 @@ public class RasterSurface(
         if (x0 >= x1 || y0 >= y1) return
         val src = premultipliedInts(pixels)
         for (y in y0.toInt() until y1.toInt()) for (x in x0.toInt() until x1.toInt()) {
-            layer.set(layer.index(x, y), src.ints[src.offset + (y - top) * src.rowStride + (x - left)])
+            layer.set(layer.index(x, y), src.ints[src.offset + (y - top) * src.rowStride + (x - left)], startOf(layer, x, y))
         }
     }
 
@@ -360,13 +387,21 @@ public class RasterSurface(
         val a = unit(alpha)
         val p = RasterBlend.pack(unit(red) * a, unit(green) * a, unit(blue) * a, a)
         val layer = target
-        layer.pixels.fill(p)
-        layer.shape?.fill(if (p == 0) 0f else 1f)
+        if (layer.shape == null && layer.paintAlpha == null) return layer.pixels.fill(p)
+        for (y in layer.top until layer.bottom) for (x in layer.left until layer.right) layer.set(layer.index(x, y), p, startOf(layer, x, y))
     }
 
     /** Sets every pixel of the current layer to the straight colour [argb], read as 0xAARRGGBB. */
     public fun clear(argb: Int) {
         clear((argb ushr 16 and 255) / 255.0, (argb ushr 8 and 255) / 255.0, (argb and 255) / 255.0, (argb ushr 24) / 255.0)
+    }
+
+    /** The pixel that [layer], the current layer or the one just closed, started from at ([x], [y]). */
+    private fun startOf(layer: Layer, x: Int, y: Int): Int {
+        if (!layer.fromBackdrop) return 0
+        // The layer under it does not change while [layer] is open.
+        val under = if (layer === target) layers[layers.size - 2] else target
+        return (under.knockoutBase ?: under.pixels)[under.index(x, y)]
     }
 
     /** [pixels] as premultiplied `ArgbInt`: the buffer itself when it already is, else a copy. */
@@ -405,7 +440,7 @@ public class RasterSurface(
     private fun lay(layer: Layer, i: Int, r: Double, g: Double, b: Double, a: Double, k: Double, mode: KiteBlendMode) {
         val dst = layer.pixels
         val base = layer.knockoutBase
-        layer.cover(i, k)
+        layer.count(i, k, a)
         if (base == null) {
             dst[i] = blend.over(dst[i], r * k, g * k, b * k, a * k, mode)
             return
@@ -430,46 +465,51 @@ public class RasterSurface(
             val i = layer.index(x, y)
             val j = content.index(x, y)
             val shape = content.shape?.get(j)?.toDouble() ?: 0.0
+            val paintAlpha = content.paintAlpha?.get(j)?.toDouble() ?: 0.0
             if (base != null) {
                 if (shape > 0.0 && inClip > 0.0) {
                     dst[i] = knock(dst[i], base[i], content.pixels[j], shape, opacity, inClip)
-                    layer.cover(i, shape * inClip)
+                    layer.count(i, shape * inClip, min(1.0, paintAlpha * opacity / shape))
                 }
                 continue
             }
             val k = opacity * inClip
             if (k <= 0.0) continue
             dst[i] = mix(dst[i], content.pixels[j], k)
-            layer.cover(i, shape * inClip)
+            layer.countBoth(i, shape * inClip, paintAlpha * k)
         }
     }
 
-    /** Draws the premultiplied pixels of [src], multiplied by [mask], onto the current layer through its clip, over [src]'s box only. */
+    /**
+     * Draws the paints of the layer [src], multiplied by [alpha] and [mask], onto the current layer
+     * through its clip. A layer that is not isolated first loses the pixels it started from.
+     */
     private fun composite(src: Layer, mask: AlphaMask?, alpha: Double, mode: KiteBlendMode) {
         val c = clip
         val layer = target
         val box = intersect(paintBox(), intArrayOf(src.left, src.top, src.right, src.bottom))
         val shapes = src.shape
+        val paintAlpha = src.paintAlpha
         for (y in box[1] until box[3]) {
             for (x in box[0] until box[2]) {
                 val j = src.index(x, y)
                 val p = src.pixels[j]
+                if (p == 0 && shapes == null) continue
                 val inClip = c?.at(x, y)?.toDouble() ?: 1.0
-                if (shapes != null) {
-                    // Alpha and mask change the colour. Only the shape and the clip replace what is there.
-                    val shape = shapes[j].toDouble()
-                    if (shape <= 0.0 || inClip <= 0.0) continue
-                    val q = alpha * (mask?.at(x, y) ?: 1.0) / shape / 255.0
-                    lay(
-                        layer, layer.index(x, y), min(1.0, (p ushr 16 and 255) * q), min(1.0, (p ushr 8 and 255) * q),
-                        min(1.0, (p and 255) * q), min(1.0, (p ushr 24) * q), shape * inClip, mode,
-                    )
-                    continue
-                }
-                if (p == 0) continue
-                val k = alpha * (mask?.at(x, y) ?: 1.0) * inClip
+                // In a knockout layer, alpha and mask change the colour. Only the shape and the clip replace what is there.
+                val shape = shapes?.get(j)?.toDouble() ?: 1.0
+                val opacity = alpha * (mask?.at(x, y) ?: 1.0)
+                val k = if (shapes == null) opacity * inClip else shape * inClip
                 if (k <= 0.0) continue
-                lay(layer, layer.index(x, y), (p ushr 16 and 255) / 255.0, (p ushr 8 and 255) / 255.0, (p and 255) / 255.0, (p ushr 24) / 255.0, k, mode)
+                if (paintAlpha == null) {
+                    for (ch in 0..3) color[ch] = (p ushr SHIFTS[ch] and 255) / 255.0
+                } else {
+                    val a = paintAlpha[j].toDouble()
+                    if (a <= 0.0 && shapes == null) continue
+                    withoutStart(p, startOf(src, x, y), a, color)
+                }
+                if (shapes != null) for (ch in 0..3) color[ch] = min(1.0, color[ch] * opacity / shape)
+                lay(layer, layer.index(x, y), color[0], color[1], color[2], color[3], k, mode)
             }
         }
     }
@@ -482,7 +522,6 @@ public class RasterSurface(
         }
         val c = clip
         val layer = target
-        val color = DoubleArray(4)
         val box = paintBox()
         scan.fill(evenOdd, box[0], box[1], box[2], box[3]) { y, from, to, coverage ->
             for (x in from..to) {
@@ -601,6 +640,24 @@ public class RasterSurface(
         private const val MAX_SIDE = 1 shl 16
 
         private val UNIT_SQUARE = KitePath.Builder().apply { rectangle(0.0, 0.0, 1.0, 1.0) }.build()
+
+        /** Where red, green, blue and alpha sit in a pixel. */
+        private val SHIFTS = intArrayOf(16, 8, 0, 24)
+
+        /**
+         * The premultiplied paints of a pixel [p] of a layer that started from [start], where the
+         * paints alone have alpha [a]: C = Cn + (Cn - C0) * (a0 / a - a0), of ISO 32000-1, 11.4.8.
+         */
+        private fun withoutStart(p: Int, start: Int, a: Double, out: DoubleArray) {
+            val an = (p ushr 24) / 255.0
+            val a0 = (start ushr 24) / 255.0
+            for (ch in 0..2) {
+                val cn = if (an == 0.0) 0.0 else (p ushr SHIFTS[ch] and 255) / 255.0 / an
+                val c0 = if (a0 == 0.0) 0.0 else (start ushr SHIFTS[ch] and 255) / 255.0 / a0
+                out[ch] = (cn * a + (cn - c0) * a0 * (1 - a)).coerceIn(0.0, a)
+            }
+            out[3] = a
+        }
 
         /**
          * A pixel [dst] of a knockout layer after a layer that is not isolated: the layer started

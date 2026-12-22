@@ -2,6 +2,7 @@
 
 package io.github.yuroyami.kitecanvas.vector
 
+import io.github.yuroyami.kitecanvas.pixels.AlphaKind
 import io.github.yuroyami.kitecanvas.pixels.PixelBuffer
 import kotlin.math.abs
 import kotlin.test.Test
@@ -84,6 +85,52 @@ class EdgeCaseTest {
             assertNear(0xFF800080.toInt(), p.pixel(1, 1), at)
             assertNear(0xFFFF0000.toInt(), p.pixel(2, 1), at)
         }
+    }
+
+    // A layer that is not isolated and has a blend mode (#122).
+
+    @Test
+    fun aLayerWithABlendModeBlendsItsPaintsWithThePage() {
+        val s = RasterSurface(2, 2).apply { clear(0xFF808080.toInt()) }
+        s.pushLayer(blendMode = KiteBlendMode.Multiply, isolated = false)
+        s.fill(rect(0.0, 0.0, 1.0, 2.0), id, Paint.Solid(0xFF808080.toInt()), blendMode = KiteBlendMode.Screen)
+        s.popLayer()
+        val p = s.toPixelBuffer()
+        // Screen gives 0.752 over the page, and Multiply takes that times the page. Isolated, it is 0.252.
+        assertNear(0xFF606060.toInt(), p.pixel(0, 0), "painted")
+        assertEquals(0xFF808080.toInt(), p.pixel(1, 0), "not painted")
+    }
+
+    @Test
+    fun aLayerOfNormalPaintsIsTheSameIsolatedOrNot() {
+        for (page in listOf(0xFFC08040.toInt(), 0x80C08040.toInt(), 0)) for (mode in listOf(KiteBlendMode.Multiply, KiteBlendMode.Difference)) {
+            for (inKnockout in listOf(false, true)) {
+                val (a, b) = listOf(true, false).map { isolated ->
+                    val s = RasterSurface(4, 1).apply { clear(page) }
+                    if (inKnockout) s.pushLayer(knockout = true, isolated = false)
+                    s.pushLayer(alpha = 0.75, blendMode = mode, isolated = isolated)
+                    s.fill(rect(0.0, 0.0, 2.5, 1.0), id, Paint.Solid(0x99FF2040.toInt()))
+                    s.pushLayer(alpha = 0.5, isolated = isolated)
+                    s.fill(rect(1.0, 0.0, 3.0, 1.0), id, Paint.Solid(0xCC2040FF.toInt()))
+                    s.popLayer()
+                    s.popLayer()
+                    if (inKnockout) s.popLayer()
+                    s.snapshot()
+                }
+                for (x in 0 until 4) assertNear(a.pixel(x, 0), b.pixel(x, 0), "page ${page.toUInt().toString(16)}, $mode, knockout $inKnockout, pixel $x")
+            }
+        }
+    }
+
+    @Test
+    fun writtenPixelsThatChangeNothingDoNotCountAsPainted() {
+        val s = RasterSurface(2, 1).apply { clear(0xFF808080.toInt()) }
+        s.pushLayer(blendMode = KiteBlendMode.Multiply, isolated = false)
+        s.writePixels(PixelBuffer.ofInts(intArrayOf(0xFF808080.toInt(), 0xFF404040.toInt()), 2, 1, AlphaKind.Premultiplied), 0, 0)
+        s.popLayer()
+        val p = s.toPixelBuffer()
+        assertEquals(0xFF808080.toInt(), p.pixel(0, 0))
+        assertNear(0xFF202020.toInt(), p.pixel(1, 0), "changed")
     }
 
     // Points that differ by rounding only (#115).
