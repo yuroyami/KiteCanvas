@@ -70,4 +70,39 @@ class KitePathTest {
         b.curveToV(1.0, 1.0, 2.0, 2.0)
         assertEquals(listOf(Segment.MoveTo(0.0, 0.0), Segment.CurveTo(0.0, 0.0, 1.0, 1.0, 2.0, 2.0)), b.build().segments)
     }
+
+    @Test
+    fun aTransformedPathHasTheBoundsAndTheKindsOfTheMappedPath() {
+        val p = path { moveTo(1.0, 2.0); lineTo(4.0, 2.0); quadTo(5.0, 3.0, 4.0, 4.0); curveTo(3.0, 5.0, 2.0, 5.0, 1.0, 4.0); close() }
+        val m = KiteMatrix(2.0, 0.5, -1.0, 3.0, 10.0, 20.0)
+        val mapped = p.transformed(m)
+        assertEquals(p.bounds(m), mapped.bounds())
+        assertEquals(p.segments.map { it::class }, mapped.segments.map { it::class })
+        assertEquals(p, p.transformed(KiteMatrix.IDENTITY))
+    }
+
+    @Test
+    fun aPathWithNoFirstMoveStartsAtTheMappedOrigin() {
+        val open = KitePath(listOf(Segment.Close, Segment.LineTo(1.0, 0.0)))
+        assertEquals(
+            listOf(Segment.MoveTo(10.0, 20.0), Segment.LineTo(12.0, 20.0)),
+            open.transformed(KiteMatrix(2.0, 0.0, 0.0, 2.0, 10.0, 20.0)).segments,
+        )
+    }
+
+    @Test
+    fun addPathLeavesTheCurrentPointAtTheEndOfTheAddedPath() {
+        val p = path {
+            moveTo(9.0, 9.0); lineTo(8.0, 8.0)
+            addPath(path { moveTo(0.0, 0.0); lineTo(1.0, 0.0) }, KiteMatrix.translation(5.0, 5.0))
+            curveToV(7.0, 7.0, 8.0, 8.0)
+        }
+        assertEquals(
+            listOf(
+                Segment.MoveTo(9.0, 9.0), Segment.LineTo(8.0, 8.0), Segment.MoveTo(5.0, 5.0), Segment.LineTo(6.0, 5.0),
+                Segment.CurveTo(6.0, 5.0, 7.0, 7.0, 8.0, 8.0),
+            ),
+            p.segments,
+        )
+    }
 }

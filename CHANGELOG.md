@@ -28,6 +28,24 @@
   (#125, #126, #127)
 - `pushClip` keeps no mask for a rectangle on whole pixels, and only the different rows for any other upright rectangle.
   `stroke` allocates no object for each segment. (#128, #129)
+- `DepthScene` holds triangles, lines and points that hide each other by depth, and `RasterSurface.drawScene` draws them with
+  smooth edges. (#112)
+- `KitePath.transformed` and `KitePath.Builder.addPath` place a path under a matrix. `KitePath` copies its list, and it has no
+  `copy` and no destructuring any more. (#130)
+- `KiteColor` is the one colour type of the vector layer. A gradient takes a `GradientColors`, which is `Stops` or `Table` in
+  place of `ColorTable`. `fill` and `stroke` take an `alpha`. Paints and colours have `equals`. (#131)
+- The order is `fill(path, paint, transform, rule)`, `stroke(path, paint, style, transform)` and `pushClip(path, transform, rule)`,
+  and `FillRule` replaces `evenOdd`. `StrokeStyle` has `copy` and `equals`. `StrokeFloor` holds the two limits in pixels. (#132)
+- `PixelRect` is a box of whole pixels. `paintBounds` returns it, and `snapshot`, `capture` and `AlphaMask` take it. (#133)
+- `RasterSurface(target)` draws into your own buffer. `asPixelBuffer` shares the pixels of a surface, and `toPixelBuffer` takes
+  the alpha kind. (#134)
+- `drawPixels` takes a transform from the pixels of the buffer, with row 0 at the top. A second `drawPixels` places a buffer at a
+  pixel, with an alpha and a mask. `KiteMatrix.forUnitSquare` replaces `forPixels`. (#135)
+- `RasterSurface.mark` and `restore` go back to earlier clips and layers. `popClip` and `popLayer` throw when nothing is
+  open. (#136)
+- `KiteBlendMode.Plus` adds colours. (#137)
+- `KiteMatrix.translate` and `scale` are gone, because they ran in the other order than `concat`. (#138)
+- Tests compare every blend mode with its formula, and joins, caps and curves with MuPDF. (#139)
 - `PixelBuffer.allocate` makes a new clear buffer, and `PixelBuffer.asAlphaKind` reads the same array with another alpha
   kind. Every platform image has `readInto(target)`, which reads into a buffer of any layout and alpha kind. (#148)
 - `BufferedImage` pixels in a colour space other than sRGB are converted. They were taken as sRGB. `asPixelBuffer` throws

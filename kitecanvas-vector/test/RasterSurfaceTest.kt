@@ -20,9 +20,9 @@ class RasterSurfaceTest {
 
     private fun rect(x: Double, y: Double, w: Double, h: Double) = KitePath.Builder().apply { rectangle(x, y, w, h) }.build()
 
-    private val red = Paint.Solid(0xFFFF0000.toInt())
-    private val blue = Paint.Solid(0xFF0000FF.toInt())
-    private val black = Paint.Solid(0xFF000000.toInt())
+    private val red = Paint.Solid(KiteColor.argb(0xFFFF0000.toInt()))
+    private val blue = Paint.Solid(KiteColor.argb(0xFF0000FF.toInt()))
+    private val black = Paint.Solid(KiteColor.argb(0xFF000000.toInt()))
     private val I = KiteMatrix.IDENTITY
 
     private fun PixelBuffer.argb(x: Int, y: Int) = argbAt(x, y)
@@ -33,7 +33,7 @@ class RasterSurfaceTest {
     @Test
     fun aThousandSquaresOnWholePixelsCoverExactlyTheirOwnPixels() {
         val s = RasterSurface(2000, 3)
-        for (i in 0 until 1000) s.fill(rect(2.0 * i, 0.0, 1.0, 3.0), I, black)
+        for (i in 0 until 1000) s.fill(rect(2.0 * i, 0.0, 1.0, 3.0), black)
         val p = s.toPixelBuffer()
         for (y in 0 until 3) for (x in 0 until 2000) {
             assertEquals(if (x % 2 == 0) 0xFF000000.toInt() else 0, p.argb(x, y), "pixel ($x, $y)")
@@ -45,7 +45,7 @@ class RasterSurfaceTest {
         for (size in intArrayOf(24, 48, 96)) {
             val s = RasterSurface(size, size)
             val dot = KitePath.Builder().apply { arc(0.5, 0.5, 0.4, 0.0, 360.0); close() }.build()
-            s.fill(dot, KiteMatrix.scaling(size.toDouble(), size.toDouble()), red)
+            s.fill(dot, red, KiteMatrix.scaling(size.toDouble(), size.toDouble()))
             val p = s.toPixelBuffer()
             val r = 0.4 * size
             val c = 0.5 * size
@@ -71,15 +71,15 @@ class RasterSurfaceTest {
     @Test
     fun poppingAClipRestoresTheClipFromBeforeIt() {
         val s = RasterSurface(10, 10)
-        s.pushClip(rect(0.0, 0.0, 5.0, 10.0), I)
-        s.pushClip(rect(0.0, 0.0, 10.0, 5.0), I)
+        s.pushClip(rect(0.0, 0.0, 5.0, 10.0))
+        s.pushClip(rect(0.0, 0.0, 10.0, 5.0))
         s.popClip()
-        s.fill(rect(0.0, 0.0, 10.0, 10.0), I, red)
+        s.fill(rect(0.0, 0.0, 10.0, 10.0), red)
         s.popClip()
         val p = s.toPixelBuffer()
         assertEquals(0xFFFF0000.toInt(), p.argb(2, 8), "the left half is painted below the popped clip too")
         assertEquals(0, p.argb(7, 2), "the right half stays outside the first clip")
-        s.fill(rect(0.0, 0.0, 10.0, 10.0), I, blue)
+        s.fill(rect(0.0, 0.0, 10.0, 10.0), blue)
         assertEquals(0xFF0000FF.toInt(), s.toPixelBuffer().argb(7, 2), "with no clip left, every pixel paints")
     }
 
@@ -87,10 +87,10 @@ class RasterSurfaceTest {
     fun nestedClipsMatchMupdf() {
         val page = MupdfFixtures.nestedClips
         val s = RasterSurface(page.width, page.height)
-        s.clear(0xFFFFFFFF.toInt())
-        s.pushClip(KitePath.Builder().apply { moveTo(2.0, 2.0); lineTo(10.3, 2.0); lineTo(10.3, 10.4); lineTo(2.0, 10.4); lineTo(1.0, 6.0); close() }.build(), I)
-        s.pushClip(KitePath.Builder().apply { moveTo(3.0, 3.0); lineTo(10.6, 3.0); lineTo(10.6, 10.7); lineTo(3.0, 10.7); lineTo(2.5, 7.0); close() }.build(), I)
-        s.fill(rect(0.0, 0.0, 20.0, 20.0), I, black)
+        s.clear(KiteColor.argb(0xFFFFFFFF.toInt()))
+        s.pushClip(KitePath.Builder().apply { moveTo(2.0, 2.0); lineTo(10.3, 2.0); lineTo(10.3, 10.4); lineTo(2.0, 10.4); lineTo(1.0, 6.0); close() }.build())
+        s.pushClip(KitePath.Builder().apply { moveTo(3.0, 3.0); lineTo(10.6, 3.0); lineTo(10.6, 10.7); lineTo(3.0, 10.7); lineTo(2.5, 7.0); close() }.build())
+        s.fill(rect(0.0, 0.0, 20.0, 20.0), black)
         val p = s.toPixelBuffer()
         for (y in 0 until page.height) for (x in 0 until page.width) {
             assertTrue(abs(p.red(x, y) - page.gray(x, y)) <= 8, "pixel ($x, $y): MuPDF ${page.gray(x, y)}, surface ${p.red(x, y)}")
@@ -102,17 +102,17 @@ class RasterSurfaceTest {
         val all = rect(0.0, 0.0, 10.0, 10.0)
         // ISO 32000-1, 11.4.5: blue multiplied onto red inside a non-isolated layer is black.
         val nonIsolated = RasterSurface(10, 10)
-        nonIsolated.fill(all, I, red)
+        nonIsolated.fill(all, red)
         nonIsolated.pushLayer(isolated = false)
-        nonIsolated.fill(all, I, blue, blendMode = KiteBlendMode.Multiply)
+        nonIsolated.fill(all, blue, blendMode = KiteBlendMode.Multiply)
         nonIsolated.popLayer()
         assertEquals(0xFF000000.toInt(), nonIsolated.toPixelBuffer().argb(5, 5))
         // 11.4.6: in a knockout layer a half blue over red shows half blue over the white surface, not over the red.
         val knockout = RasterSurface(10, 10)
-        knockout.clear(0xFFFFFFFF.toInt())
+        knockout.clear(KiteColor.argb(0xFFFFFFFF.toInt()))
         knockout.pushLayer(knockout = true)
-        knockout.fill(all, I, red)
-        knockout.fill(all, I, Paint.Solid(0.0, 0.0, 1.0, 0.5))
+        knockout.fill(all, red)
+        knockout.fill(all, Paint.Solid(KiteColor(0.0, 0.0, 1.0, 0.5)))
         knockout.popLayer()
         val p = knockout.toPixelBuffer().argb(5, 5)
         assertTrue((p ushr 16 and 0xFF) in 125..130 && (p ushr 8 and 0xFF) in 125..130 && (p and 0xFF) == 255, "half blue over white: ${p.toString(16)}")
@@ -121,7 +121,7 @@ class RasterSurfaceTest {
     @Test
     fun anEmptyNonIsolatedLayerLeavesASeeThroughPixelAsItWas() {
         val s = RasterSurface(1, 1)
-        s.fill(rect(0.0, 0.0, 1.0, 1.0), I, Paint.Solid(1.0, 0.0, 0.0, 128 / 255.0))
+        s.fill(rect(0.0, 0.0, 1.0, 1.0), Paint.Solid(KiteColor(1.0, 0.0, 0.0, 128 / 255.0)))
         val before = s.snapshot().raw(0, 0)
         assertEquals(128, before ushr 24)
         s.pushLayer(isolated = false)
@@ -133,10 +133,10 @@ class RasterSurfaceTest {
     fun aLayerCoversItsBoundsOnlyAndDropsTheClipsPushedInsideIt() {
         val s = RasterSurface(10, 10)
         s.pushLayer(bounds = Bounds(0.0, 0.0, 5.0, 10.0))
-        s.pushClip(rect(0.0, 0.0, 1.0, 1.0), I)
-        s.fill(rect(0.0, 0.0, 10.0, 10.0), I, red)
+        s.pushClip(rect(0.0, 0.0, 1.0, 1.0))
+        s.fill(rect(0.0, 0.0, 10.0, 10.0), red)
         s.popLayer()
-        s.fill(rect(0.0, 9.0, 10.0, 1.0), I, blue)
+        s.fill(rect(0.0, 9.0, 10.0, 1.0), blue)
         val p = s.toPixelBuffer()
         assertEquals(0xFFFF0000.toInt(), p.argb(0, 0), "inside the inner clip")
         assertEquals(0, p.argb(3, 3), "outside the inner clip")
@@ -147,8 +147,8 @@ class RasterSurfaceTest {
     fun popLayerMultipliesTheLayerByTheMask() {
         val s = RasterSurface(4, 1)
         s.pushLayer()
-        s.fill(rect(0.0, 0.0, 4.0, 1.0), I, red)
-        s.popLayer(AlphaMask(1, 0, 2, 1, floatArrayOf(1f, 0.5f)))
+        s.fill(rect(0.0, 0.0, 4.0, 1.0), red)
+        s.popLayer(AlphaMask(PixelRect.ofSize(1, 0, 2, 1), floatArrayOf(1f, 0.5f)))
         val p = s.toPixelBuffer()
         assertEquals(0, p.alpha(0, 0), "outside the mask box")
         assertEquals(255, p.alpha(1, 0))
@@ -159,36 +159,36 @@ class RasterSurfaceTest {
     @Test
     fun aSnapshotDrawnOntoAClearSurfaceGivesTheSamePixels() {
         val s = RasterSurface(9, 7)
-        s.fill(KitePath.Builder().apply { arc(4.5, 3.5, 3.0, 0.0, 360.0); close() }.build(), I, Paint.Solid(0.2, 0.6, 0.9, 0.7))
-        s.stroke(rect(1.3, 1.1, 6.0, 4.0), I, Paint.Solid(0x80FF8000.toInt()), StrokeStyle(1.5))
+        s.fill(KitePath.Builder().apply { arc(4.5, 3.5, 3.0, 0.0, 360.0); close() }.build(), Paint.Solid(KiteColor(0.2, 0.6, 0.9, 0.7)))
+        s.stroke(rect(1.3, 1.1, 6.0, 4.0), Paint.Solid(KiteColor.argb(0x80FF8000.toInt())), StrokeStyle(1.5))
         val shot = s.snapshot()
         for (smooth in listOf(false, true)) {
             val copy = RasterSurface(9, 7)
-            copy.drawPixels(shot, KiteMatrix.forPixels(9, 7), smooth = smooth)
+            copy.drawPixels(shot, I, smooth = smooth)
             val back = copy.snapshot()
             for (y in 0 until 7) for (x in 0 until 9) assertEquals(shot.raw(x, y), back.raw(x, y), "pixel ($x, $y), smooth $smooth")
         }
     }
 
     @Test
-    fun forPixelsDrawsABufferUprightAndAScaleEnlargesIt() {
+    fun aBufferDrawsUprightAndAScaleEnlargesIt() {
         val argb = intArrayOf(0xFFFF0000.toInt(), 0xFF00FF00.toInt(), 0xFF0000FF.toInt(), 0x80FFFFFF.toInt())
         val buffer = PixelBuffer.ofInts(argb, 2, 2, AlphaKind.Straight)
         val s = RasterSurface(2, 2)
-        s.drawPixels(buffer, KiteMatrix.forPixels(2, 2), smooth = false)
+        s.drawPixels(buffer, I, smooth = false)
         val p = s.toPixelBuffer()
         for (y in 0 until 2) for (x in 0 until 2) assertEquals(argb[y * 2 + x], p.argb(x, y), "pixel ($x, $y)")
         val big = RasterSurface(4, 4)
-        big.drawPixels(buffer, KiteMatrix.scaling(2.0, 2.0).concat(KiteMatrix.forPixels(2, 2)), smooth = false)
+        big.drawPixels(buffer, KiteMatrix.scaling(2.0, 2.0), smooth = false)
         assertEquals(0xFF0000FF.toInt(), big.toPixelBuffer().argb(1, 3))
     }
 
     @Test
     fun aLinearGradientFollowsTheSpreadOfEachEnd() {
-        val stops = listOf(GradientStop(0.0, 0xFF000000.toInt()), GradientStop(1.0, 0xFFFFFFFF.toInt()))
+        val stops = GradientColors.Stops(GradientStop(0.0, KiteColor.argb(0xFF000000.toInt())), GradientStop(1.0, KiteColor.argb(0xFFFFFFFF.toInt())))
         fun row(start: Spread, end: Spread): PixelBuffer {
             val s = RasterSurface(30, 1)
-            s.fill(rect(0.0, 0.0, 30.0, 1.0), I, Paint.LinearGradient(10.0, 0.0, 20.0, 0.0, stops, start, end))
+            s.fill(rect(0.0, 0.0, 30.0, 1.0), Paint.LinearGradient(10.0, 0.0, 20.0, 0.0, stops, start, end))
             return s.toPixelBuffer()
         }
         val pad = row(Spread.Pad, Spread.Pad)
@@ -209,8 +209,8 @@ class RasterSurfaceTest {
     @Test
     fun aGradientMovesInPremultipliedChannels() {
         val s = RasterSurface(10, 1)
-        val stops = listOf(GradientStop(0.0, 0xFFFF0000.toInt()), GradientStop(1.0, 0x00000000))
-        s.fill(rect(0.0, 0.0, 10.0, 1.0), I, Paint.LinearGradient(0.0, 0.0, 10.0, 0.0, stops))
+        val stops = GradientColors.Stops(GradientStop(0.0, KiteColor.argb(0xFFFF0000.toInt())), GradientStop(1.0, KiteColor.argb(0x00000000)))
+        s.fill(rect(0.0, 0.0, 10.0, 1.0), Paint.LinearGradient(0.0, 0.0, 10.0, 0.0, stops))
         val p = s.toPixelBuffer().argb(5, 0)
         assertTrue((p ushr 24) in 110..140, "half alpha in the middle: ${p.toString(16)}")
         assertEquals(0xFF0000, p and 0xFFFFFF, "the colour stays red, with no dark fringe")
@@ -218,10 +218,10 @@ class RasterSurfaceTest {
 
     @Test
     fun aRadialGradientPaintsCirclesAndStopsWhereItsSpreadIsNone() {
-        val stops = listOf(GradientStop(0.0, 0xFF000000.toInt()), GradientStop(1.0, 0xFFFFFFFF.toInt()))
+        val stops = GradientColors.Stops(GradientStop(0.0, KiteColor.argb(0xFF000000.toInt())), GradientStop(1.0, KiteColor.argb(0xFFFFFFFF.toInt())))
         fun disc(end: Spread): PixelBuffer {
             val s = RasterSurface(21, 21)
-            s.fill(rect(0.0, 0.0, 21.0, 21.0), I, Paint.RadialGradient(10.5, 10.5, 0.0, 10.5, 10.5, 8.0, stops, Spread.Pad, end))
+            s.fill(rect(0.0, 0.0, 21.0, 21.0), Paint.RadialGradient(10.5, 10.5, 0.0, 10.5, 10.5, 8.0, stops, Spread.Pad, end))
             return s.toPixelBuffer()
         }
         val pad = disc(Spread.Pad)
@@ -231,7 +231,7 @@ class RasterSurfaceTest {
         assertEquals(0, disc(Spread.None).alpha(0, 0), "nothing past an end with no spread")
         // Two circles of different centres: a focal gradient still paints its inner circle black.
         val s = RasterSurface(21, 21)
-        s.fill(rect(0.0, 0.0, 21.0, 21.0), I, Paint.RadialGradient(6.5, 10.5, 0.0, 10.5, 10.5, 8.0, stops))
+        s.fill(rect(0.0, 0.0, 21.0, 21.0), Paint.RadialGradient(6.5, 10.5, 0.0, 10.5, 10.5, 8.0, stops))
         assertTrue(s.toPixelBuffer().red(6, 10) < 20, "black at the focus")
     }
 
@@ -265,8 +265,8 @@ class RasterSurfaceTest {
         }.build()
         val m = KiteMatrix(4000.0, 0.0, 0.0, 1.0, 60.0, 12.0)
         val style = StrokeStyle(0.002, join = Join.Round)
-        val curved = RasterSurface(80, 24).apply { stroke(arc, m, red, style) }.toPixelBuffer()
-        val reference = RasterSurface(80, 24).apply { stroke(fine, m, red, style) }.toPixelBuffer()
+        val curved = RasterSurface(80, 24).apply { stroke(arc, red, style, m) }.toPixelBuffer()
+        val reference = RasterSurface(80, 24).apply { stroke(fine, red, style, m) }.toPixelBuffer()
         var worst = 0
         for (py in 0 until 24) for (px in 0 until 80) worst = max(worst, abs(curved.alpha(px, py) - reference.alpha(px, py)))
         assertEquals(255, reference.alpha(56, 12), "the reference stroke paints where the arc runs")
@@ -280,7 +280,7 @@ class RasterSurfaceTest {
             moveTo(20.0, 2.0); lineTo(28.0, 2.0); lineTo(28.0, 10.0); lineTo(20.0, 10.0); close()
         }.build()
         val s = RasterSurface(32, 12)
-        s.fill(path, I, red)
+        s.fill(path, red)
         val p = s.toPixelBuffer()
         assertEquals(0, p.alpha(5, 6), "the square with the NaN corner paints nothing")
         assertEquals(0, p.alpha(15, 6), "the gap between the squares stays empty")
@@ -290,20 +290,21 @@ class RasterSurfaceTest {
     @Test
     fun aPaintThatPaintsNothingDropsItsEdges() {
         val s = RasterSurface(10, 10)
-        s.fill(rect(0.0, 0.0, 5.0, 5.0), I, Paint.LinearGradient(0.0, 0.0, 1.0, 0.0, emptyList()))
-        s.fill(rect(5.0, 5.0, 5.0, 5.0), I, red)
+        s.fill(rect(0.0, 0.0, 5.0, 5.0), Paint.LinearGradient(0.0, 0.0, 1.0, 0.0, GradientColors.Stops()))
+        s.fill(rect(5.0, 5.0, 5.0, 5.0), red)
         val p = s.toPixelBuffer()
         assertEquals(0, p.alpha(2, 2), "the empty gradient left no edges for the next fill")
         assertEquals(255, p.alpha(7, 7))
     }
 
     @Test
-    fun theIntConstructorsReadArgb() {
+    fun aColorFromAnIntReadsArgb() {
         val s = RasterSurface(1, 1)
-        s.clear(0x80402010.toInt())
+        val c = KiteColor.argb(0x80402010.toInt())
+        s.clear(c)
         assertEquals(0x80402010.toInt(), s.toPixelBuffer().argb(0, 0))
-        val p = Paint.Solid(0x80402010.toInt())
-        assertEquals(128 / 255.0, p.alpha)
-        assertEquals(64 / 255.0, p.red)
+        assertEquals(listOf(64 / 255.0, 32 / 255.0, 16 / 255.0, 128 / 255.0), listOf(c.red, c.green, c.blue, c.alpha))
+        s.clear()
+        assertEquals(0, s.toPixelBuffer().argb(0, 0))
     }
 }

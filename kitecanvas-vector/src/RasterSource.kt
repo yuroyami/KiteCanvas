@@ -21,8 +21,8 @@ internal class SolidSource(val r: Double, val g: Double, val b: Double, val a: D
     }
 }
 
-/** A gradient. [t] places a point of the gradient space on it, and [inverse] maps a pixel into that space. */
-internal abstract class GradientSource(private val inverse: KiteMatrix, private val colors: PreparedColors) : RasterSource() {
+/** A gradient times [alpha]. [t] places a point of the gradient space on it, and [inverse] maps a pixel into that space. */
+internal abstract class GradientSource(private val inverse: KiteMatrix, private val colors: PreparedColors, private val alpha: Double) : RasterSource() {
     /** The place of the point ([u], [v]) on the gradient, or NaN where it paints nothing. */
     abstract fun t(u: Double, v: Double): Double
 
@@ -36,13 +36,17 @@ internal abstract class GradientSource(private val inverse: KiteMatrix, private 
             if (t.isNaN()) out[at + 3] = Double.NaN
             // A gradient that runs down the page has one colour in each row.
             else if (t == last) for (ch in 0..3) out[at + ch] = out[at - 4 + ch]
-            else colors.put(t, out, at)
+            else {
+                colors.put(t, out, at)
+                if (alpha != 1.0) for (ch in 0..3) out[at + ch] *= alpha
+            }
             last = t
         }
     }
 }
 
-internal class LinearSource(private val paint: Paint.LinearGradient, inverse: KiteMatrix, colors: PreparedColors) : GradientSource(inverse, colors) {
+internal class LinearSource(private val paint: Paint.LinearGradient, inverse: KiteMatrix, colors: PreparedColors, alpha: Double) :
+    GradientSource(inverse, colors, alpha) {
     private val dx = paint.x1 - paint.x0
     private val dy = paint.y1 - paint.y0
     private val len2 = dx * dx + dy * dy
@@ -51,17 +55,15 @@ internal class LinearSource(private val paint: Paint.LinearGradient, inverse: Ki
         spreadT(if (len2 == 0.0) 0.0 else ((u - paint.x0) * dx + (v - paint.y0) * dy) / len2, paint.spreadStart, paint.spreadEnd)
 }
 
-internal class RadialSource(private val paint: Paint.RadialGradient, inverse: KiteMatrix, colors: PreparedColors) : GradientSource(inverse, colors) {
+internal class RadialSource(private val paint: Paint.RadialGradient, inverse: KiteMatrix, colors: PreparedColors, alpha: Double) :
+    GradientSource(inverse, colors, alpha) {
     override fun t(u: Double, v: Double): Double {
         val raw = radialT(paint.x0, paint.y0, paint.r0, paint.x1, paint.y1, paint.r1, u, v, paint.spreadStart, paint.spreadEnd)
         return spreadT(raw, paint.spreadStart, paint.spreadEnd)
     }
 }
 
-/**
- * The premultiplied `ArgbInt` buffer [pixels], mapped by [inverse] from device space to the unit
- * square, with row 0 at y = 1.
- */
+/** The premultiplied `ArgbInt` buffer [pixels] times [alpha], where [inverse] maps device space to the pixels of the buffer. */
 internal class ImageSource(
     private val pixels: PixelBuffer, private val inverse: KiteMatrix, private val smooth: Boolean, private val alpha: Double,
 ) : RasterSource() {
@@ -76,8 +78,8 @@ internal class ImageSource(
         for (i in 0 until count) {
             val px = x + i + 0.5
             val py = y + 0.5
-            val u = inverse.transformX(px, py) * w
-            val v = (1 - inverse.transformY(px, py)) * h
+            val u = inverse.transformX(px, py)
+            val v = inverse.transformY(px, py)
             val p = if (smooth) bilinear(u - 0.5, v - 0.5) else px(u.toInt(), v.toInt())
             out[4 * i] = (p ushr 16 and 255) * k
             out[4 * i + 1] = (p ushr 8 and 255) * k

@@ -7,11 +7,10 @@ import kotlin.math.min
 
 /**
  * One clip of a [RasterSurface]: how much of each pixel it lets through, combined with the clips
- * under it in the same layer. Outside the box from ([left], [top]) to ([right], [bottom]) it lets
- * nothing through. Rows that are the same share their values, so a rectangle keeps few rows.
+ * under it in the same layer. Outside [box] it lets nothing through. Rows that are the same share their values, so a rectangle keeps few rows.
  */
 internal class RasterClip(
-    val left: Int, val top: Int, val right: Int, val bottom: Int,
+    val box: PixelRect,
     /** The coverage of the pixels, or null when the whole box is covered. */
     val values: FloatArray?,
     private val rows: IntArray, private val rowsLeft: Int, private val rowsTop: Int,
@@ -30,15 +29,18 @@ internal class RasterClip(
 
     companion object {
         /** A clip that lets nothing through. */
-        val EMPTY = RasterClip(0, 0, 0, 0, null, IntArray(0), 0, 0)
+        val EMPTY = RasterClip(PixelRect.EMPTY, null, IntArray(0), 0, 0)
     }
 }
 
-/** Makes a [RasterClip] over a box of pixels from the coverage of its path, multiplied by the clip [under] it. The box lies inside the box of [under]. */
+/** Makes a [RasterClip] over the pixels of a box from the coverage of its path, multiplied by the clip [under] it. The box lies inside the box of [under]. */
 internal class RasterClipBuilder(
-    private val under: RasterClip?, private val boxLeft: Int, private val boxTop: Int, boxRight: Int, private val boxBottom: Int,
+    private val under: RasterClip?, box: PixelRect,
 ) : CoverageSink {
-    private val stride = boxRight - boxLeft
+    private val boxLeft = box.left
+    private val boxTop = box.top
+    private val boxBottom = box.bottom
+    private val stride = box.width
     private val rows = IntArray(boxBottom - boxTop) { -1 }
     private var values = FloatArray(0)
     private var used = 0
@@ -95,8 +97,8 @@ internal class RasterClipBuilder(
 
     fun build(): RasterClip = when {
         left >= right -> RasterClip.EMPTY
-        coversItsBox() -> RasterClip(left, top, right, bottom, null, rows, boxLeft, boxTop)
-        else -> RasterClip(left, top, right, bottom, values, rows, boxLeft, boxTop)
+        coversItsBox() -> RasterClip(PixelRect(left, top, right, bottom), null, rows, boxLeft, boxTop)
+        else -> RasterClip(PixelRect(left, top, right, bottom), values, rows, boxLeft, boxTop)
     }
 
     private fun coversItsBox(): Boolean {

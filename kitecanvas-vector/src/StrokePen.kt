@@ -35,15 +35,15 @@ public class KiteStrokePen internal constructor(
  *   stroker draws the elliptical pen.
  * - A singular transform strokes in device space, scaled by the mean length of its columns.
  *
- * Two floors, both in device pixels and both 0 by default:
+ * [floor] sets the thinnest pen, in device pixels:
  *
- * - A [lineWidth] of 0 or less is [zeroWidthPx] wide. With the default, it draws nothing.
- * - Any other pen thinner than [minWidthPx] widens to it.
+ * - A [lineWidth] of 0 or less is [StrokeFloor.zeroWidthPx] wide. With the default, it draws nothing.
+ * - Any other pen thinner than [StrokeFloor.minWidthPx] widens to it.
  *
  * An elliptical pen is measured by the square root of the determinant of [transform].
  */
-public fun strokePen(transform: KiteMatrix, lineWidth: Double, zeroWidthPx: Double = 0.0, minWidthPx: Double = 0.0): KiteStrokePen {
-    val floorPx = if (lineWidth <= 0.0) zeroWidthPx else minWidthPx
+public fun strokePen(transform: KiteMatrix, lineWidth: Double, floor: StrokeFloor = StrokeFloor.NONE): KiteStrokePen {
+    val floorPx = if (lineWidth <= 0.0) floor.zeroWidthPx else floor.minWidthPx
     val width = max(lineWidth, 0.0)
     val expansion = sqrt(abs(transform.a * transform.d - transform.b * transform.c))
     if (!transform.keepsCircles() && transform.invert() != null) {

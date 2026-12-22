@@ -28,6 +28,16 @@ PAGES = [
 6 w 0 J 0 j 10 M [30 10] 35 d
 30 5 m 35 5 l 35 35 l 5 35 l 5 5 l h S""",
      "The same square and dashes, started at (30, 5), so the top-left corner is inside one dash."),
+    ("joinsAndCaps", 60, 92, """\
+8 w 10 M
+0 J 0 j 10 24 m 30 8 l 50 24 l S
+1 J 1 j 10 54 m 30 38 l 50 54 l S
+2 J 2 j 10 84 m 30 68 l 50 84 l S""",
+     "Three open corners: butt caps with a miter join, round caps with a round join, square caps with a bevel join."),
+    ("curves", 60, 64, """\
+0 g 5 20 m 5 -5 45 5 40 25 c 35 45 20 20 5 20 c f
+4 w 1 J 8 50 m 20 30 40 70 52 48 c S""",
+     "A filled shape of two curves over a stroked curve with round caps."),
 ]
 
 

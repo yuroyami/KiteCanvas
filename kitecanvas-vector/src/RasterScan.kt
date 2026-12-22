@@ -73,9 +73,9 @@ internal class RasterScan(private val width: Int) : PathSink {
     /** One bit for each pixel of the row where the coverage can change. */
     private val changes = IntArray((width + 2 + 31) / 32)
 
-    /** Starts a drawing over the pixels from ([left], [top]) to ([right], [bottom]), with each point mapped by [ctm]. */
-    fun start(left: Int, top: Int, right: Int, bottom: Int, ctm: KiteMatrix, tolerance: Double = TOLERANCE) {
-        this.left = left; this.top = top; this.right = right; this.bottom = bottom
+    /** Starts a drawing over the pixels of [box], with each point mapped by [ctm]. */
+    fun start(box: PixelRect, ctm: KiteMatrix, tolerance: Double = TOLERANCE) {
+        left = box.left; top = box.top; right = box.right; bottom = box.bottom
         this.ctm = ctm
         this.tolerance = tolerance
         count = 0
@@ -210,11 +210,11 @@ internal class RasterScan(private val width: Int) : PathSink {
     }
 
     /** Hands the coverage of the drawing to [sink], row by row. When [sink] throws, the next drawing still starts clean. */
-    fun fill(evenOdd: Boolean, sink: CoverageSink) {
+    fun fill(rule: FillRule, sink: CoverageSink) {
         if (!finish()) return
         var done = false
         try {
-            sweep(evenOdd, sink)
+            sweep(rule == FillRule.EvenOdd, sink)
             done = true
         } finally {
             if (!done) { cover.fill(0.0); runs.fill(0.0); changes.fill(0) }

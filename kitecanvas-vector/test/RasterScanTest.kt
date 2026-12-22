@@ -14,9 +14,9 @@ class RasterScanTest {
     private fun coverage(width: Int, height: Int, path: KitePath, evenOdd: Boolean = false): Array<DoubleArray> {
         val out = Array(height) { DoubleArray(width) }
         val scan = RasterScan(width)
-        scan.start(0, 0, width, height, KiteMatrix.IDENTITY)
+        scan.start(PixelRect(0, 0, width, height), KiteMatrix.IDENTITY)
         scan.add(path)
-        scan.fill(evenOdd, object : CoverageSink {
+        scan.fill(if (evenOdd) FillRule.EvenOdd else FillRule.NonZero, object : CoverageSink {
             override fun run(y: Int, from: Int, to: Int, coverage: Double) = out[y].fill(coverage, from, to)
         })
         return out
@@ -124,17 +124,17 @@ class RasterScanTest {
     @Test
     fun aRowThatThrowsLeavesTheNextDrawingClean() {
         val scan = RasterScan(8)
-        scan.start(0, 0, 8, 8, KiteMatrix.IDENTITY)
+        scan.start(PixelRect(0, 0, 8, 8), KiteMatrix.IDENTITY)
         scan.add(path { rectangle(1.5, 1.0, 5.0, 5.0) })
         assertFailsWith<IllegalStateException> {
-            scan.fill(false, object : CoverageSink {
+            scan.fill(FillRule.NonZero, object : CoverageSink {
                 override fun run(y: Int, from: Int, to: Int, coverage: Double) = error("stop")
             })
         }
         var runs = 0
-        scan.start(0, 0, 8, 8, KiteMatrix.IDENTITY)
+        scan.start(PixelRect(0, 0, 8, 8), KiteMatrix.IDENTITY)
         scan.add(path { rectangle(2.0, 2.0, 2.0, 1.0) })
-        scan.fill(false, object : CoverageSink {
+        scan.fill(FillRule.NonZero, object : CoverageSink {
             override fun run(y: Int, from: Int, to: Int, coverage: Double) {
                 runs++
                 assertEquals(listOf(2, 2, 4), listOf(y, from, to))

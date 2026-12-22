@@ -37,8 +37,15 @@ class KiteMatrixTest {
     fun concatAppliesTheOtherMatrixFirst() {
         val scaleThenMove = KiteMatrix.translation(10.0, 0.0).concat(KiteMatrix.scaling(2.0, 2.0))
         checkPoint(scaleThenMove, 1.0, 1.0, 12.0, 2.0)
-        checkPoint(KiteMatrix.scaling(2.0, 2.0).translate(10.0, 0.0), 1.0, 1.0, 12.0, 2.0)
-        checkPoint(KiteMatrix.translation(10.0, 0.0).scale(2.0, 2.0), 1.0, 1.0, 22.0, 2.0)
+        checkPoint(KiteMatrix.scaling(2.0, 2.0).concat(KiteMatrix.translation(10.0, 0.0)), 1.0, 1.0, 22.0, 2.0)
+    }
+
+    @Test
+    fun forUnitSquarePutsRowZeroAtTheTopEdgeOfTheSquare() {
+        val m = KiteMatrix.forUnitSquare(4, 5)
+        checkPoint(m, 0.0, 0.0, 0.0, 1.0)
+        checkPoint(m, 4.0, 5.0, 1.0, 0.0)
+        checkPoint(m, 1.0, 1.0, 0.25, 0.8)
     }
 
     @Test

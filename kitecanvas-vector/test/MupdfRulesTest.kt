@@ -20,9 +20,9 @@ class MupdfRulesTest {
     private fun coverage(page: MupdfPage, path: KitePath): Array<DoubleArray> {
         val out = Array(page.height) { DoubleArray(page.width) }
         val scan = RasterScan(page.width)
-        scan.start(0, 0, page.width, page.height, KiteMatrix.IDENTITY)
+        scan.start(PixelRect(0, 0, page.width, page.height), KiteMatrix.IDENTITY)
         scan.add(path)
-        scan.fill(evenOdd = false, object : CoverageSink {
+        scan.fill(FillRule.NonZero, object : CoverageSink {
             override fun run(y: Int, from: Int, to: Int, coverage: Double) = out[y].fill(coverage, from, to)
         })
         return out
@@ -98,15 +98,37 @@ class MupdfRulesTest {
                 moveTo(30.0, 5.0); lineTo(35.0, 5.0); lineTo(35.0, 35.0); lineTo(5.0, 35.0); lineTo(5.0, 5.0); close()
             }.strokeOutline(inside),
         )
-        for ((page, outline) in cases) {
-            val c = coverage(page, outline)
-            val off = ArrayList<String>()
-            for (y in 0 until page.height) for (x in 0 until page.width) {
-                val ours = gray(c[y][x])
-                if (abs(ours - page.gray(x, y)) > PAGE_TOLERANCE) off += "($x, $y) ${page.gray(x, y)}/$ours"
-            }
-            assertTrue(off.isEmpty(), "MuPDF/ours: $off")
+        for ((page, outline) in cases) assertMatchesMupdf(page, coverage(page, outline))
+    }
+
+    private fun assertMatchesMupdf(page: MupdfPage, coverage: Array<DoubleArray>, tolerance: (y: Int) -> Int = { PAGE_TOLERANCE }) {
+        val off = ArrayList<String>()
+        for (y in 0 until page.height) for (x in 0 until page.width) {
+            val ours = gray(coverage[y][x])
+            if (abs(ours - page.gray(x, y)) > tolerance(y)) off += "($x, $y) ${page.gray(x, y)}/$ours"
         }
+        assertTrue(off.isEmpty(), "MuPDF/ours: $off")
+    }
+
+    @Test
+    fun eachJoinAndCapMatchesMupdfAtEveryPixel() {
+        val styles = listOf(StrokeStyle(8.0, Cap.Butt, Join.Miter), StrokeStyle(8.0, Cap.Round, Join.Round), StrokeStyle(8.0, Cap.Square, Join.Bevel))
+        val outlines = path {
+            for ((i, style) in styles.withIndex()) {
+                val top = 8.0 + 30 * i
+                addPath(path { moveTo(10.0, top + 16); lineTo(30.0, top); lineTo(50.0, top + 16) }.strokeOutline(style))
+            }
+        }
+        assertMatchesMupdf(MupdfFixtures.joinsAndCaps, coverage(MupdfFixtures.joinsAndCaps, outlines)) { y -> if (y in 31..60) CURVE_TOLERANCE else PAGE_TOLERANCE }
+    }
+
+    @Test
+    fun aFilledAndAStrokedCurveMatchMupdfAtEveryPixel() {
+        val shapes = path {
+            moveTo(5.0, 20.0); curveTo(5.0, -5.0, 45.0, 5.0, 40.0, 25.0); curveTo(35.0, 45.0, 20.0, 20.0, 5.0, 20.0); close()
+            addPath(path { moveTo(8.0, 50.0); curveTo(20.0, 30.0, 40.0, 70.0, 52.0, 48.0) }.strokeOutline(StrokeStyle(4.0, Cap.Round)))
+        }
+        assertMatchesMupdf(MupdfFixtures.curves, coverage(MupdfFixtures.curves, shapes)) { CURVE_TOLERANCE }
     }
 
     private companion object {
@@ -118,5 +140,8 @@ class MupdfRulesTest {
          * the left dash of both squares starts, at y = 15, and draws gray 16 there instead of 0.
          */
         const val PAGE_TOLERANCE = 17
+
+        /** MuPDF draws a curve or a round cap as chords that are up to 0.3 pixels off, which is 77 levels. This module stays closer. */
+        const val CURVE_TOLERANCE = 77
     }
 }

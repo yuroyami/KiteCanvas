@@ -59,12 +59,6 @@ public data class KiteMatrix(
         return abs(xx - yy) <= tolerance && abs(a * c + b * d) <= tolerance
     }
 
-    /** This transform, then a move by ([tx], [ty]). */
-    public fun translate(tx: Double, ty: Double): KiteMatrix = translation(tx, ty).concat(this)
-
-    /** This transform, then a scale by ([sx], [sy]). */
-    public fun scale(sx: Double, sy: Double): KiteMatrix = scaling(sx, sy).concat(this)
-
     /**
      * The inverse transform, or null when the matrix has none: its determinant is 0, or no larger
      * than the rounding of its own terms, or the inverse is not finite. A small scale has an inverse.
@@ -94,10 +88,10 @@ public data class KiteMatrix(
         public fun scaling(sx: Double, sy: Double): KiteMatrix = KiteMatrix(sx, 0.0, 0.0, sy, 0.0, 0.0)
 
         /**
-         * The transform for [RasterSurface.drawPixels] that draws a buffer of [width] by [height]
-         * pixels upright at its own size, with its top left corner at (0, 0).
+         * The transform from the pixels of a [width] by [height] image to the unit square, with row 0 at the edge y = 1. That is
+         * the space of an image in PDF, so `ctm.concat(KiteMatrix.forUnitSquare(width, height))` is the transform for
+         * [RasterSurface.drawPixels] that draws a PDF image.
          */
-        public fun forPixels(width: Int, height: Int): KiteMatrix =
-            KiteMatrix(width.toDouble(), 0.0, 0.0, -height.toDouble(), 0.0, height.toDouble())
+        public fun forUnitSquare(width: Int, height: Int): KiteMatrix = KiteMatrix(1.0 / width, 0.0, 0.0, -1.0 / height, 0.0, 1.0)
     }
 }

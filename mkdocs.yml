@@ -81,6 +81,7 @@ nav:
       - LiveImage: live-image.md
       - The test kit: test-kit.md
       - Native surfaces: surface.md
+      - Paths and strokes: vector.md
   - Reference:
       - Targets and versions: targets-and-versions.md
       - API reference: https://yuroyami.github.io/KiteCanvas/api/

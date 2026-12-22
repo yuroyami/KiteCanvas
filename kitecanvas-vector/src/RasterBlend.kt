@@ -27,6 +27,7 @@ internal class RasterBlend {
         val dr = UNIT[dst ushr 16 and 255]
         val dg = UNIT[dst ushr 8 and 255]
         val db = UNIT[dst and 255]
+        if (mode == KiteBlendMode.Plus) return pack(sr + dr, sg + dg, sb + db, sa + da)
         if (mode == KiteBlendMode.Normal || da == 0.0) {
             val k = 1.0 - sa
             return pack(sr + dr * k, sg + dg * k, sb + db * k, sa + da * k)
@@ -131,27 +132,6 @@ internal class RasterBlend {
             val gi = (g * 255).roundToInt().coerceIn(0, ai)
             val bi = (b * 255).roundToInt().coerceIn(0, ai)
             return (ai shl 24) or (ri shl 16) or (gi shl 8) or bi
-        }
-
-        /** A straight ARGB pixel as premultiplied, each channel rounded. */
-        fun premultiply(argb: Int): Int {
-            val a = argb ushr 24
-            if (a == 255) return argb
-            if (a == 0) return 0
-            val r = ((argb ushr 16 and 255) * a + 127) / 255
-            val g = ((argb ushr 8 and 255) * a + 127) / 255
-            val b = ((argb and 255) * a + 127) / 255
-            return (a shl 24) or (r shl 16) or (g shl 8) or b
-        }
-
-        /** A premultiplied pixel as straight ARGB, each channel rounded. */
-        fun unpremultiply(p: Int): Int {
-            val a = p ushr 24
-            if (a == 255 || a == 0) return if (a == 0) 0 else p
-            val r = min(255, ((p ushr 16 and 255) * 255 + a / 2) / a)
-            val g = min(255, ((p ushr 8 and 255) * 255 + a / 2) / a)
-            val b = min(255, ((p and 255) * 255 + a / 2) / a)
-            return (a shl 24) or (r shl 16) or (g shl 8) or b
         }
     }
 }

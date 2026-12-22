@@ -118,14 +118,6 @@ class StrokeOutlineTest {
     }
 
     @Test
-    fun theDeviceFloorsDoNotWidenAnOutline() {
-        // The floors are device widths, and an outline is in path units, so it ignores them.
-        val floored = StrokeStyle(0.0, zeroWidthPx = 1.0, minWidthPx = 0.2)
-        assertTrue(line.strokeOutline(floored).isEmpty())
-        assertEquals(line.strokeOutline(StrokeStyle(2.0)), line.strokeOutline(StrokeStyle(2.0, minWidthPx = 5.0)))
-    }
-
-    @Test
     fun aNegativeDashLengthDrawsSolid() {
         assertTrue(line.strokeOutline(StrokeStyle(2.0, dashes = doubleArrayOf(2.0, -2.0))).contains(3.0, 0.0))
     }

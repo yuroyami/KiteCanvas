@@ -19,8 +19,16 @@ import kotlin.math.tan
  * ```kotlin
  * val square = KitePath.Builder().apply { rectangle(0.0, 0.0, 10.0, 10.0) }.build()
  * ```
+ *
+ * A path never changes, and two paths with the same segments are equal.
  */
-public data class KitePath(public val segments: List<Segment>) {
+public class KitePath private constructor(
+    /** The steps of the path, in order. */
+    public val segments: List<Segment>,
+    @Suppress("UNUSED_PARAMETER") own: Unit,
+) {
+    /** The path of [segments]. It copies the list. A path whose first segment is not a move starts at (0, 0). */
+    public constructor(segments: List<Segment>) : this(segments.toList(), Unit)
 
     /** Whether the path has no segment. */
     public fun isEmpty(): Boolean = segments.isEmpty()
@@ -51,7 +59,16 @@ public data class KitePath(public val segments: List<Segment>) {
         return if (minX > maxX || minY > maxY) null else Bounds(minX, minY, maxX, maxY)
     }
 
-    /** One step of a path. */
+    /** This path with every point mapped by [matrix]. An affine map of the control points of a curve maps the curve. */
+    public fun transformed(matrix: KiteMatrix): KitePath = Builder().apply { addPath(this@KitePath, matrix) }.build()
+
+    override fun equals(other: Any?): Boolean = this === other || other is KitePath && segments == other.segments
+
+    override fun hashCode(): Int = segments.hashCode()
+
+    override fun toString(): String = "KitePath($segments)"
+
+    /** One step of a path. These five kinds are all there are: no 1.x release adds one, so a `when` needs no `else`. */
     public sealed class Segment {
         /** Starts a subpath at ([x], [y]). */
         public data class MoveTo(public val x: Double, public val y: Double) : Segment()
@@ -191,8 +208,36 @@ public data class KitePath(public val segments: List<Segment>) {
             }
         }
 
+        /**
+         * Adds the segments of [path], with every point mapped by [matrix]. It starts a new subpath, and the current point
+         * is then the last point of [path].
+         */
+        public fun addPath(path: KitePath, matrix: KiteMatrix = KiteMatrix.IDENTITY) {
+            var started = false
+            for (s in path.segments) {
+                // A path with no first move starts at its own origin, which the matrix can move.
+                if (!started && s !is Segment.MoveTo) {
+                    if (s is Segment.Close) continue
+                    moveTo(matrix.e, matrix.f)
+                }
+                started = true
+                when (s) {
+                    is Segment.MoveTo -> moveTo(matrix.transformX(s.x, s.y), matrix.transformY(s.x, s.y))
+                    is Segment.LineTo -> lineTo(matrix.transformX(s.x, s.y), matrix.transformY(s.x, s.y))
+                    is Segment.QuadTo -> quadTo(
+                        matrix.transformX(s.x1, s.y1), matrix.transformY(s.x1, s.y1), matrix.transformX(s.x2, s.y2), matrix.transformY(s.x2, s.y2),
+                    )
+                    is Segment.CurveTo -> curveTo(
+                        matrix.transformX(s.x1, s.y1), matrix.transformY(s.x1, s.y1), matrix.transformX(s.x2, s.y2), matrix.transformY(s.x2, s.y2),
+                        matrix.transformX(s.x3, s.y3), matrix.transformY(s.x3, s.y3),
+                    )
+                    Segment.Close -> close()
+                }
+            }
+        }
+
         /** The path built so far. The builder keeps its segments, so it can go on. */
-        public fun build(): KitePath = KitePath(segments.toList())
+        public fun build(): KitePath = KitePath(segments)
 
         /** Forgets every segment and the current point. */
         public fun reset() { segments.clear(); lastX = 0.0; lastY = 0.0; startX = 0.0; startY = 0.0 }

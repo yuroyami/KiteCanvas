@@ -8,26 +8,62 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sqrt
 
-/**
- * One colour of a gradient at [offset], from 0 at the start to 1 at the end. Channels run from 0
- * to 1 with straight alpha. The `Int` constructor reads 0xAARRGGBB.
- */
+/** One colour of a gradient. */
 public class GradientStop(
     /** Where the colour sits, from 0 at the start of the gradient to 1 at its end. */
     public val offset: Double,
-    /** The red channel, from 0 to 1. */
-    public val red: Double,
-    /** The green channel, from 0 to 1. */
-    public val green: Double,
-    /** The blue channel, from 0 to 1. */
-    public val blue: Double,
-    /** The alpha, from 0 to 1. The colour channels are not multiplied by it. */
-    public val alpha: Double = 1.0,
+    /** The colour at [offset]. */
+    public val color: KiteColor,
 ) {
-    /** A stop at [offset] with the straight colour [argb], read as 0xAARRGGBB. */
-    public constructor(offset: Double, argb: Int) : this(
-        offset, (argb ushr 16 and 255) / 255.0, (argb ushr 8 and 255) / 255.0, (argb and 255) / 255.0, (argb ushr 24) / 255.0,
-    )
+    override fun equals(other: Any?): Boolean =
+        this === other || other is GradientStop && same(offset, other.offset) && color == other.color
+
+    override fun hashCode(): Int = 31 * offset.hashCode() + color.hashCode()
+
+    override fun toString(): String = "GradientStop($offset, $color)"
+}
+
+/** The colours along a gradient. One object can serve many gradients, which then prepare the colours once. */
+public sealed class GradientColors {
+
+    /** The colours, ready to read. Null when there is no colour. */
+    internal val prepared: PreparedColors? by lazy(LazyThreadSafetyMode.PUBLICATION) { PreparedColors.of(this) }
+
+    /** Colours at chosen offsets, blended between one stop and the next. A gradient with no stop paints nothing. */
+    public class Stops(stops: List<GradientStop>) : GradientColors() {
+        /** The stops from the start of the gradient to its end. One with an offset before its neighbour moves up to it. */
+        public val stops: List<GradientStop> = stops.toList()
+
+        /** The stops in [stops], in order. */
+        public constructor(vararg stops: GradientStop) : this(stops.asList())
+
+        override fun equals(other: Any?): Boolean = this === other || other is Stops && stops == other.stops
+
+        override fun hashCode(): Int = stops.hashCode()
+
+        override fun toString(): String = "GradientColors.Stops($stops)"
+    }
+
+    /**
+     * Colours at even steps: the first at offset 0, the last at offset 1, and the others evenly
+     * spaced between. A pixel takes the nearest entry, with no blend between entries, so a table
+     * sampled from a function gives the same pixels as the function's own sampler.
+     * Throws [IllegalArgumentException] for an empty list.
+     */
+    public class Table(colors: List<KiteColor>) : GradientColors() {
+        /** The entries from the start of the gradient to its end. */
+        public val colors: List<KiteColor> = colors.toList()
+
+        init {
+            require(colors.isNotEmpty()) { "a colour table needs at least one colour" }
+        }
+
+        override fun equals(other: Any?): Boolean = this === other || other is Table && colors == other.colors
+
+        override fun hashCode(): Int = colors.hashCode()
+
+        override fun toString(): String = "GradientColors.Table($colors)"
+    }
 }
 
 /** How a gradient continues past one of its ends. */
@@ -45,34 +81,27 @@ public enum class Spread {
     Reflect,
 }
 
-/** What a fill or a stroke paints with. */
+/** What a fill or a stroke paints with. A paint never changes, and two paints with the same values are equal. */
 public sealed interface Paint {
 
-    /** One colour. Channels run from 0 to 1 with straight alpha. The `Int` constructor reads 0xAARRGGBB. */
+    /** One colour. */
     public class Solid(
-        /** The red channel, from 0 to 1. */
-        public val red: Double,
-        /** The green channel, from 0 to 1. */
-        public val green: Double,
-        /** The blue channel, from 0 to 1. */
-        public val blue: Double,
-        /** The alpha, from 0 to 1. The colour channels are not multiplied by it. */
-        public val alpha: Double = 1.0,
+        /** The colour of every pixel. */
+        public val color: KiteColor,
     ) : Paint {
-        /** The straight colour [argb], read as 0xAARRGGBB. */
-        public constructor(argb: Int) : this(
-            (argb ushr 16 and 255) / 255.0, (argb ushr 8 and 255) / 255.0, (argb and 255) / 255.0, (argb ushr 24) / 255.0,
-        )
+        override fun equals(other: Any?): Boolean = this === other || other is Solid && color == other.color
+
+        override fun hashCode(): Int = color.hashCode()
+
+        override fun toString(): String = "Paint.Solid($color)"
     }
 
     /**
      * A gradient along the line from ([x0], [y0]) to ([x1], [y1]). [transform] maps these points
      * into the space of the path, so the gradient moves with the path. When the two points are
      * the same, every pixel takes the colour at offset 0.
-     *
-     * The colours come from [stops], or from [table] when the gradient was made with one.
      */
-    public class LinearGradient private constructor(
+    public class LinearGradient(
         /** The x of the start point. */
         public val x0: Double,
         /** The y of the start point. */
@@ -81,41 +110,30 @@ public sealed interface Paint {
         public val x1: Double,
         /** The y of the end point. */
         public val y1: Double,
-        /** The colours, blended between stops. Empty when [table] gives the colours. An empty list paints nothing. */
-        public val stops: List<GradientStop>,
-        /** The colours as a table with no blend between entries, or null when [stops] gives them. */
-        public val table: ColorTable?,
+        /** The colours from the start point to the end point. */
+        public val colors: GradientColors,
         /** How the gradient continues before the start point. */
-        public val spreadStart: Spread,
+        public val spreadStart: Spread = Spread.Pad,
         /** How the gradient continues after the end point. */
-        public val spreadEnd: Spread,
+        public val spreadEnd: Spread = Spread.Pad,
         /** Maps the gradient into the space of the path. */
-        public val transform: KiteMatrix,
+        public val transform: KiteMatrix = KiteMatrix.IDENTITY,
     ) : Paint {
-        /** The colours, made once for all fills. Null when there is no colour. */
-        internal val colors: PreparedColors? by lazy(LazyThreadSafetyMode.PUBLICATION) { PreparedColors.of(stops, table) }
+        override fun equals(other: Any?): Boolean = this === other || other is LinearGradient &&
+            same(x0, other.x0) && same(y0, other.y0) && same(x1, other.x1) && same(y1, other.y1) && colors == other.colors &&
+            spreadStart == other.spreadStart && spreadEnd == other.spreadEnd && transform == other.transform
 
-        /** A gradient whose colours blend between [stops]. */
-        public constructor(
-            x0: Double, y0: Double, x1: Double, y1: Double, stops: List<GradientStop>,
-            spreadStart: Spread = Spread.Pad, spreadEnd: Spread = Spread.Pad, transform: KiteMatrix = KiteMatrix.IDENTITY,
-        ) : this(x0, y0, x1, y1, stops, null, spreadStart, spreadEnd, transform)
+        override fun hashCode(): Int = 31 * (31 * hashOf(x0, y0, x1, y1) + colors.hashCode()) + transform.hashCode()
 
-        /** A gradient whose colours come from [table], with no blend between entries. */
-        public constructor(
-            x0: Double, y0: Double, x1: Double, y1: Double, table: ColorTable,
-            spreadStart: Spread = Spread.Pad, spreadEnd: Spread = Spread.Pad, transform: KiteMatrix = KiteMatrix.IDENTITY,
-        ) : this(x0, y0, x1, y1, emptyList(), table, spreadStart, spreadEnd, transform)
+        override fun toString(): String = "Paint.LinearGradient($x0, $y0, $x1, $y1, $colors, $spreadStart, $spreadEnd, $transform)"
     }
 
     /**
      * A gradient from the circle at ([x0], [y0]) with radius [r0] to the circle at ([x1], [y1])
      * with radius [r1]. It covers SVG focal gradients and PDF type 3 shadings. [transform] maps
      * the circles into the space of the path.
-     *
-     * The colours come from [stops], or from [table] when the gradient was made with one.
      */
-    public class RadialGradient private constructor(
+    public class RadialGradient(
         /** The x of the centre of the start circle. */
         public val x0: Double,
         /** The y of the centre of the start circle. */
@@ -128,46 +146,22 @@ public sealed interface Paint {
         public val y1: Double,
         /** The radius of the end circle. */
         public val r1: Double,
-        /** The colours, blended between stops. Empty when [table] gives the colours. An empty list paints nothing. */
-        public val stops: List<GradientStop>,
-        /** The colours as a table with no blend between entries, or null when [stops] gives them. */
-        public val table: ColorTable?,
+        /** The colours from the start circle to the end circle. */
+        public val colors: GradientColors,
         /** How the gradient continues inside the start circle, toward smaller circles. */
-        public val spreadStart: Spread,
+        public val spreadStart: Spread = Spread.Pad,
         /** How the gradient continues past the end circle. */
-        public val spreadEnd: Spread,
+        public val spreadEnd: Spread = Spread.Pad,
         /** Maps the circles into the space of the path. */
-        public val transform: KiteMatrix,
+        public val transform: KiteMatrix = KiteMatrix.IDENTITY,
     ) : Paint {
-        /** The colours, made once for all fills. Null when there is no colour. */
-        internal val colors: PreparedColors? by lazy(LazyThreadSafetyMode.PUBLICATION) { PreparedColors.of(stops, table) }
+        override fun equals(other: Any?): Boolean = this === other || other is RadialGradient &&
+            same(x0, other.x0) && same(y0, other.y0) && same(r0, other.r0) && same(x1, other.x1) && same(y1, other.y1) && same(r1, other.r1) &&
+            colors == other.colors && spreadStart == other.spreadStart && spreadEnd == other.spreadEnd && transform == other.transform
 
-        /** A gradient whose colours blend between [stops]. */
-        public constructor(
-            x0: Double, y0: Double, r0: Double, x1: Double, y1: Double, r1: Double, stops: List<GradientStop>,
-            spreadStart: Spread = Spread.Pad, spreadEnd: Spread = Spread.Pad, transform: KiteMatrix = KiteMatrix.IDENTITY,
-        ) : this(x0, y0, r0, x1, y1, r1, stops, null, spreadStart, spreadEnd, transform)
+        override fun hashCode(): Int = 31 * (31 * hashOf(x0, y0, r0, x1, y1, r1) + colors.hashCode()) + transform.hashCode()
 
-        /** A gradient whose colours come from [table], with no blend between entries. */
-        public constructor(
-            x0: Double, y0: Double, r0: Double, x1: Double, y1: Double, r1: Double, table: ColorTable,
-            spreadStart: Spread = Spread.Pad, spreadEnd: Spread = Spread.Pad, transform: KiteMatrix = KiteMatrix.IDENTITY,
-        ) : this(x0, y0, r0, x1, y1, r1, emptyList(), table, spreadStart, spreadEnd, transform)
-    }
-}
-
-/**
- * The colours of a gradient as a table: entry 0 at offset 0, the last entry at offset 1, and the
- * others evenly spaced between. A pixel takes the nearest entry, with no blend between entries,
- * so a table sampled from a function gives the same pixels as the function's own sampler.
- * Throws [IllegalArgumentException] for an empty list.
- */
-public class ColorTable(
-    /** The entries, with channels from 0 to 1 and straight alpha. */
-    public val colors: List<Paint.Solid>,
-) {
-    init {
-        require(colors.isNotEmpty()) { "a colour table needs at least one colour" }
+        override fun toString(): String = "Paint.RadialGradient($x0, $y0, $r0, $x1, $y1, $r1, $colors, $spreadStart, $spreadEnd, $transform)"
     }
 }
 
@@ -176,7 +170,7 @@ internal fun unit(v: Double): Double = if (v > 0.0) min(v, 1.0) else 0.0
 
 /**
  * The premultiplied colours of a gradient, ready to read at any t. [at] holds the offset of each
- * colour, in order, or is null for a [ColorTable], whose entries are evenly spaced. It never
+ * colour, in order, or is null for a [GradientColors.Table], whose entries are evenly spaced. It never
  * changes, so a paint keeps one for all its fills.
  */
 internal class PreparedColors private constructor(
@@ -218,26 +212,25 @@ internal class PreparedColors private constructor(
     }
 
     companion object {
-        /** The colours of [table], or of [stops] when there is no table. Null when neither has a colour. */
-        fun of(stops: List<GradientStop>, table: ColorTable?): PreparedColors? {
-            if (table != null) {
-                val c = table.colors
-                return premultiplied(null, c.size, { c[it].red }, { c[it].green }, { c[it].blue }, { c[it].alpha })
-            }
-            if (stops.isEmpty()) return null
+        /** The colours of [colors], or null when it has none. */
+        fun of(colors: GradientColors): PreparedColors? = when (colors) {
+            is GradientColors.Table -> premultiplied(null, colors.colors.size) { colors.colors[it] }
+            is GradientColors.Stops -> if (colors.stops.isEmpty()) null else ofStops(colors.stops)
+        }
+
+        private fun ofStops(stops: List<GradientStop>): PreparedColors {
             // Each offset is at least the one before it, so stops out of order make a hard step (SVG 1.1, 13.2.4).
             val at = DoubleArray(stops.size)
             var floorOffset = 0.0
             for (i in at.indices) { floorOffset = max(floorOffset, unit(stops[i].offset)); at[i] = floorOffset }
-            return premultiplied(at, stops.size, { stops[it].red }, { stops[it].green }, { stops[it].blue }, { stops[it].alpha })
+            return premultiplied(at, stops.size) { stops[it].color }
         }
 
-        private inline fun premultiplied(
-            at: DoubleArray?, n: Int, red: (Int) -> Double, green: (Int) -> Double, blue: (Int) -> Double, alpha: (Int) -> Double,
-        ): PreparedColors {
-            val a = DoubleArray(n) { unit(alpha(it)) }
+        private inline fun premultiplied(at: DoubleArray?, n: Int, color: (Int) -> KiteColor): PreparedColors {
+            val a = DoubleArray(n) { unit(color(it).alpha) }
             return PreparedColors(
-                at, DoubleArray(n) { unit(red(it)) * a[it] }, DoubleArray(n) { unit(green(it)) * a[it] }, DoubleArray(n) { unit(blue(it)) * a[it] }, a,
+                at, DoubleArray(n) { unit(color(it).red) * a[it] }, DoubleArray(n) { unit(color(it).green) * a[it] },
+                DoubleArray(n) { unit(color(it).blue) * a[it] }, a,
             )
         }
     }

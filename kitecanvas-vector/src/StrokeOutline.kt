@@ -13,8 +13,7 @@ import kotlin.math.sqrt
  * The pen is round in path units, so the outline filled under a matrix that stretches one axis
  * gives an elliptical pen.
  *
- * - A [StrokeStyle.width] that is not positive gives an empty path. This function works in path
- *   units, so it ignores [StrokeStyle.zeroWidthPx] and [StrokeStyle.minWidthPx].
+ * - A [StrokeStyle.width] that is not positive gives an empty path.
  * - A miter longer than [StrokeStyle.miterLimit] times the width becomes a bevel.
  * - Each subpath starts the dash pattern again, and each dash gets its own caps. A pattern that
  *   splits the path into 100,000 dashes and gaps or more draws solid. [RasterSurface.stroke] has
@@ -152,7 +151,7 @@ internal class Stroker {
         maxY = (limits?.visible?.maxY ?: Double.POSITIVE_INFINITY) + reach
         points.near = tolerance * NEAR
         phase = if (style.dashPhase.isFinite()) style.dashPhase else 0.0
-        pattern = style.dashes?.let(::patternOf)
+        pattern = style.pattern?.let(::patternOf)
         patternLength = pattern?.sum() ?: 0.0
         if (pattern != null) {
             measuring = true

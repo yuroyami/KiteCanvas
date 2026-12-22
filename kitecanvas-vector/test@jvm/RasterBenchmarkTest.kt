@@ -52,56 +52,67 @@ class RasterBenchmarkTest {
         val path = wavy(1000, 960.0, 540.0, 420.0, 30.0)
         val gradient = Paint.LinearGradient(
             0.0, 0.0, 1920.0, 1080.0,
-            listOf(GradientStop(0.0, 0xFF102040.toInt()), GradientStop(0.5, 0x80F0A020.toInt()), GradientStop(1.0, 0xFF20C080.toInt())),
+            GradientColors.Stops(GradientStop(0.0, KiteColor.argb(0xFF102040.toInt())), GradientStop(0.5, KiteColor.argb(0x80F0A020.toInt())), GradientStop(1.0, KiteColor.argb(0xFF20C080.toInt()))),
         )
         val small = RasterSurface(256, 256)
         val image = PixelBuffer.ofInts(IntArray(64 * 64) { (0xFF shl 24) or (it * 2654435761L).toInt() and 0xFFFFFF }, 64, 64, AlphaKind.Straight)
-        val mask = AlphaMask(0, 0, 256, 256, FloatArray(256 * 256) { (it % 256) / 255f })
+        val mask = AlphaMask(PixelRect.ofSize(0, 0, 256, 256), FloatArray(256 * 256) { (it % 256) / 255f })
         val bars = KitePath.Builder().apply { for (i in 499 downTo 0) rectangle(i * 3.5, 40.0, 1.7, 1000.0) }.build()
         val blob = KitePath.Builder().apply { arc(20.0, 20.0, 15.0, 0.0, 360.0); close() }.build()
         val star = denseStar(211, 97, 128.0, 128.0, 120.0)
+        // A surface of 100 by 50 cells over the whole frame.
+        val waves = DepthScene().apply {
+            val points = DoubleArray(3 * 101 * 51)
+            for (j in 0..50) for (i in 0..100) {
+                val at = 3 * (j * 101 + i)
+                points[at] = i * 19.2; points[at + 1] = j * 21.6; points[at + 2] = sin(i * 0.3) * cos(j * 0.4)
+            }
+            val indices = (0 until 5000).flatMap { val v = it / 100 * 101 + it % 100; listOf(v, v + 1, v + 102, v, v + 102, v + 101) }
+            addTriangles(points, IntArray(101 * 51) { (0xFF shl 24) or (it * 37 and 0xFF shl 8) or (it and 0xFF) }, indices.toIntArray())
+        }
         return listOf(
-            Case("frameFill1000Segments") { frame.fill(path, I, Paint.Solid(0xFF3060C0.toInt())) },
-            Case("frameStroke3pxRoundJoins") { frame.stroke(path, I, Paint.Solid(0xFFC03030.toInt()), StrokeStyle(3.0, join = Join.Round)) },
-            Case("frameGradient") { frame.fill(rect(0.0, 0.0, 1920.0, 1080.0), I, gradient) },
+            Case("frameFill1000Segments") { frame.fill(path, Paint.Solid(KiteColor.argb(0xFF3060C0.toInt()))) },
+            Case("frameStroke3pxRoundJoins") { frame.stroke(path, Paint.Solid(KiteColor.argb(0xFFC03030.toInt())), StrokeStyle(3.0, join = Join.Round)) },
+            Case("frameGradient") { frame.fill(rect(0.0, 0.0, 1920.0, 1080.0), gradient) },
             Case("frame50Layers") {
                 for (i in 0 until 50) {
                     val x = (i % 10) * 190.0
                     val y = (i / 10) * 210.0
                     frame.pushLayer(alpha = 0.6, bounds = Bounds(x, y, x + 300.0, y + 200.0))
-                    frame.fill(rect(x, y, 300.0, 200.0), I, Paint.Solid(0xFF80A040.toInt()))
+                    frame.fill(rect(x, y, 300.0, 200.0), Paint.Solid(KiteColor.argb(0xFF80A040.toInt())))
                     frame.popLayer()
                 }
             },
             Case("blendModes") {
-                for (mode in KiteBlendMode.entries) small.fill(rect(10.0, 10.0, 236.0, 236.0), I, Paint.Solid(0.3, 0.6, 0.9, 0.7), blendMode = mode)
+                for (mode in KiteBlendMode.entries) small.fill(rect(10.0, 10.0, 236.0, 236.0), Paint.Solid(KiteColor(0.3, 0.6, 0.9, 0.7)), blendMode = mode)
             },
-            Case("smoothImage") { small.drawPixels(image, KiteMatrix(240.0, 20.0, -30.0, -230.0, 20.0, 240.0), smooth = true) },
+            Case("smoothImage") { small.drawPixels(image, KiteMatrix(240.0, 20.0, -30.0, -230.0, 20.0, 240.0).concat(KiteMatrix.forUnitSquare(64, 64)), smooth = true) },
             Case("smallLayers") {
                 for (i in 0 until 256) {
                     val x = (i % 16) * 16.0
                     val y = (i / 16) * 16.0
                     small.pushLayer(alpha = 0.5, bounds = Bounds(x, y, x + 12.0, y + 12.0))
-                    small.fill(rect(x, y, 12.0, 12.0), I, Paint.Solid(0xFF2080F0.toInt()))
+                    small.fill(rect(x, y, 12.0, 12.0), Paint.Solid(KiteColor.argb(0xFF2080F0.toInt())))
                     small.popLayer()
                 }
             },
             Case("mask") {
                 small.pushLayer()
-                small.fill(rect(0.0, 0.0, 256.0, 256.0), I, Paint.Solid(0xFFF02080.toInt()))
+                small.fill(rect(0.0, 0.0, 256.0, 256.0), Paint.Solid(KiteColor.argb(0xFFF02080.toInt())))
                 small.popLayer(mask)
             },
-            Case("frameOpaqueFill") { frame.fill(rect(0.0, 0.0, 1920.0, 1080.0), I, Paint.Solid(0xFF3060C0.toInt())) },
+            Case("frameOpaqueFill") { frame.fill(rect(0.0, 0.0, 1920.0, 1080.0), Paint.Solid(KiteColor.argb(0xFF3060C0.toInt()))) },
             Case("frameClippedFill") {
-                frame.pushClip(path, I)
-                frame.fill(rect(0.0, 0.0, 1920.0, 1080.0), I, Paint.Solid(0xFF3060C0.toInt()))
+                frame.pushClip(path)
+                frame.fill(rect(0.0, 0.0, 1920.0, 1080.0), Paint.Solid(KiteColor.argb(0xFF3060C0.toInt())))
                 frame.popClip()
             },
-            Case("frame100PageClips") { repeat(100) { frame.pushClip(rect(0.0, 0.0, 1920.0, 1080.0), I); frame.popClip() } },
-            Case("frame100RectangleClips") { repeat(100) { frame.pushClip(rect(10.3, 20.4, 1800.5, 1000.6), I); frame.popClip() } },
-            Case("bars500RightToLeft") { frame.fill(bars, I, Paint.Solid(0xFF3060C0.toInt())) },
-            Case("paths10000RightOfTheSurface") { for (i in 0 until 10_000) small.fill(blob, KiteMatrix.translation(300.0 + i % 100, i % 200.0), gradient) },
-            Case("denseCrossings") { small.fill(star, I, Paint.Solid(0xFF000000.toInt()), evenOdd = true) },
+            Case("frame100PageClips") { repeat(100) { frame.pushClip(rect(0.0, 0.0, 1920.0, 1080.0)); frame.popClip() } },
+            Case("frame100RectangleClips") { repeat(100) { frame.pushClip(rect(10.3, 20.4, 1800.5, 1000.6)); frame.popClip() } },
+            Case("bars500RightToLeft") { frame.fill(bars, Paint.Solid(KiteColor.argb(0xFF3060C0.toInt()))) },
+            Case("paths10000RightOfTheSurface") { for (i in 0 until 10_000) small.fill(blob, gradient, KiteMatrix.translation(300.0 + i % 100, i % 200.0)) },
+            Case("frameMesh10000Triangles") { frame.drawScene(waves) },
+            Case("denseCrossings") { small.fill(star, Paint.Solid(KiteColor.argb(0xFF000000.toInt())), rule = FillRule.EvenOdd) },
         )
     }
 

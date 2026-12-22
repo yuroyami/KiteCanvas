@@ -23,40 +23,51 @@ import kotlin.math.min
  *   inside a clip multiplies the coverage of the two.
  * - [pushLayer] opens a layer that the paints after it go into, and [popLayer] composites it.
  *   [popLayer] also drops the clips that were pushed inside the layer.
- *
- * The constructor throws [IllegalArgumentException] for a side above 65,536 pixels or for more
- * than [maxPixels] pixels in all.
+ * - [mark] and [restore] go back to an earlier state in one step.
  *
  * ```kotlin
  * val surface = RasterSurface(48, 48)
  * val dot = KitePath.Builder().apply { arc(24.0, 24.0, 20.0, 0.0, 360.0); close() }.build()
- * surface.fill(dot, KiteMatrix.IDENTITY, Paint.Solid(0xFF2060C0.toInt()))
+ * surface.fill(dot, Paint.Solid(KiteColor.argb(0xFF2060C0.toInt())))
  * val pixels: PixelBuffer = surface.toPixelBuffer()
  * ```
+ *
+ * Use one surface on one thread at a time.
  */
-public class RasterSurface(
-    /** The width in pixels. */
-    public val width: Int,
-    /** The height in pixels. */
-    public val height: Int,
-    maxPixels: Long = DEFAULT_MAX_PIXELS,
+public class RasterSurface private constructor(
+    private val buffer: PixelBuffer,
+    @Suppress("UNUSED_PARAMETER") checked: Unit,
 ) {
 
-    init {
-        // Each side is bounded too: the scan keeps rows as wide as the surface, even when the other side is 0.
-        require(
-            width in 0..MAX_SIDE && height in 0..MAX_SIDE &&
-                width.toLong() * height <= min(maxPixels, Int.MAX_VALUE.toLong()),
-        ) {
-            "a raster surface of $width by $height pixels is too large"
-        }
-    }
+    /**
+     * A surface that draws into [target], over the pixels that are there. The buffer shows each paint at once, except a paint inside
+     * a layer, which shows when the layer closes. The buffer can be a part of a larger one, for example a [PixelBuffer.subBuffer].
+     *
+     * Throws [IllegalArgumentException] when [target] is not a premultiplied `ArgbInt` buffer, or has a side above 65,536 pixels.
+     */
+    public constructor(target: PixelBuffer) : this(target.also(::requireTarget), Unit)
+
+    /**
+     * A clear surface of [width] by [height] pixels.
+     *
+     * Throws [IllegalArgumentException] for a side above 65,536 pixels or for more than [maxPixels] pixels in all.
+     */
+    public constructor(width: Int, height: Int, maxPixels: Long = DEFAULT_MAX_PIXELS) : this(newBuffer(width, height, maxPixels), Unit)
+
+    /** The width in pixels. */
+    public val width: Int get() = buffer.width
+
+    /** The height in pixels. */
+    public val height: Int get() = buffer.height
+
+    /** The box of all the pixels. */
+    public val bounds: PixelRect = PixelRect(0, 0, buffer.width, buffer.height)
 
     /**
      * Pixels being drawn, premultiplied ARGB, with the clip depth they started at. A layer covers
-     * its own device box, [w] by [h] pixels from ([left], [top]), not the whole surface.
+     * [box] on the surface, not the whole surface. Its pixels start at [offset], with [stride] pixels from row to row.
      */
-    private class Layer(val pixels: IntArray, val clipBase: Int, val left: Int, val top: Int, val w: Int, val h: Int) {
+    private class Layer(val pixels: IntArray, val clipBase: Int, val box: PixelRect, val offset: Int = 0, val stride: Int = box.width) {
         /** The layer alpha and blend mode, which [popLayer] composites with. */
         var alpha = 1.0
         var blendMode = KiteBlendMode.Normal
@@ -81,10 +92,7 @@ public class RasterSurface(
          */
         var shape: FloatArray? = null
 
-        val right: Int get() = left + w
-        val bottom: Int get() = top + h
-        fun index(x: Int, y: Int): Int = (y - top) * w + (x - left)
-        fun at(x: Int, y: Int): Int = if (x < left || x >= right || y < top || y >= bottom) 0 else pixels[index(x, y)]
+        fun index(x: Int, y: Int): Int = offset + (y - box.top) * stride + (x - box.left)
 
         /**
          * The alpha of the paints of this layer alone, without the pixels it started from, or null
@@ -122,7 +130,7 @@ public class RasterSurface(
         }
     }
 
-    private val layers = ArrayList<Layer>().apply { add(Layer(IntArray(width * height), 0, 0, 0, width, height)) }
+    private val layers = ArrayList<Layer>().apply { add(Layer(buffer.ints, 0, bounds, buffer.offset, buffer.rowStride)) }
     private val clips = ArrayList<RasterClip>()
     private val scan = RasterScan(width)
     private val stroker = Stroker()
@@ -137,61 +145,69 @@ public class RasterSurface(
     /** The clip that drawing into the current layer goes through, or null for none. */
     private val clip: RasterClip? get() = if (clips.size > target.clipBase) clips.last() else null
 
-    /** Fills [path] under [transform] with [paint], by the nonzero rule or by the even-odd rule when [evenOdd]. */
+    /**
+     * Fills the inside of [path], as [rule] says, with [paint]. [transform] maps the path and the paint to pixels. The paint is
+     * multiplied by [alpha] and mixes with the pixels under it in [blendMode].
+     */
     public fun fill(
-        path: KitePath, transform: KiteMatrix, paint: Paint, evenOdd: Boolean = false, blendMode: KiteBlendMode = KiteBlendMode.Normal,
+        path: KitePath, paint: Paint, transform: KiteMatrix = KiteMatrix.IDENTITY, rule: FillRule = FillRule.NonZero,
+        alpha: Double = 1.0, blendMode: KiteBlendMode = KiteBlendMode.Normal,
     ) {
         startScan(transform)
         scan.add(path)
         // Most of the paths of a drawing larger than the surface end here.
-        if (scan.finish()) paint(evenOdd, sourceOf(paint, transform), blendMode)
+        if (scan.finish()) paint(rule, sourceOf(paint, transform, unit(alpha)), blendMode)
     }
 
     /**
-     * Strokes [path] under [transform] with [paint] in [style]. The pen comes from [strokePen], so
-     * a transform that skews or scales the axes differently draws an elliptical pen.
+     * Strokes [path] in [style] with [paint]. [transform] maps the path, the pen and the paint to pixels. The pen comes from
+     * [strokePen], so a transform that skews or scales the axes differently draws an elliptical pen, and [floor] keeps a thin
+     * pen visible. The paint is multiplied by [alpha] and mixes with the pixels under it in [blendMode].
      */
     public fun stroke(
-        path: KitePath, transform: KiteMatrix, paint: Paint, style: StrokeStyle, blendMode: KiteBlendMode = KiteBlendMode.Normal,
+        path: KitePath, paint: Paint, style: StrokeStyle, transform: KiteMatrix = KiteMatrix.IDENTITY, floor: StrokeFloor = StrokeFloor.NONE,
+        alpha: Double = 1.0, blendMode: KiteBlendMode = KiteBlendMode.Normal,
     ) {
-        val pen = strokePen(transform, style.width, style.zeroWidthPx, style.minWidthPx)
+        val pen = strokePen(transform, style.width, floor)
         val scale = pen.dashScale
-        val penStyle = StrokeStyle(
-            pen.width, style.cap, style.join, style.miterLimit,
-            style.dashes?.let { d -> DoubleArray(d.size) { d[it] * scale } }, style.dashPhase * scale,
+        val penStyle = style.copy(
+            width = pen.width, dashes = style.pattern?.let { d -> DoubleArray(d.size) { d[it] * scale } }, dashPhase = style.dashPhase * scale,
         )
         val strokeMatrix = pen.strokeMatrix ?: KiteMatrix.IDENTITY
         // The largest stretch, not the area scale, so a curve stays within the tolerance along every axis.
         val stretch = if (pen.strokeMatrix == null) 1.0 else strokeMatrix.largestStretch()
-        val visible = if (pen.strokeMatrix == null) paintBounds() else strokeMatrix.invert()?.let { paintBounds().under(it) }
+        val box = paintBounds().toBounds()
+        val visible = if (pen.strokeMatrix == null) box else strokeMatrix.invert()?.let { box.under(it) }
         startScan(strokeMatrix)
         stroker.stroke(path, pen.pathMatrix, penStyle, RasterScan.TOLERANCE / stretch, StrokeLimits(visible ?: Bounds(0.0, 0.0, 0.0, 0.0), stretch), scan)
-        if (scan.finish()) paint(false, sourceOf(paint, transform), blendMode)
+        if (scan.finish()) paint(FillRule.NonZero, sourceOf(paint, transform, unit(alpha)), blendMode)
     }
 
     /** Starts a drawing over the pixels that a paint can reach. */
     private fun startScan(transform: KiteMatrix) {
-        val box = paintBox()
-        scan.start(box[0], box[1], box[2], box[3], transform)
+        scan.start(paintBounds(), transform)
     }
 
-    /** Makes the clip smaller: from now on paints land only inside [path] under [transform]. */
-    public fun pushClip(path: KitePath, transform: KiteMatrix, evenOdd: Boolean = false) {
+    /** Makes the clip smaller: from now on paints land only inside [path] under [transform], as [rule] says. */
+    public fun pushClip(path: KitePath, transform: KiteMatrix = KiteMatrix.IDENTITY, rule: FillRule = FillRule.NonZero) {
         val under = clip
         // The clip covers the path's device box, cut to the clip under it, not the surface.
         // The bounds leave out points that are not finite. A contour that has one draws nothing.
-        val device = path.bounds(transform)?.let { boxOf(it.minX, it.minY, it.maxX, it.maxY) } ?: intArrayOf(0, 0, 0, 0)
-        val box = intersect(device, under?.let { intArrayOf(it.left, it.top, it.right, it.bottom) } ?: intArrayOf(0, 0, width, height))
-        scan.start(box[0], box[1], box[2], box[3], transform)
+        val box = (path.bounds(transform)?.let(::pixelsOf) ?: PixelRect.EMPTY).intersect(under?.box ?: bounds)
+        scan.start(box, transform)
         scan.add(path)
-        val builder = RasterClipBuilder(under, box[0], box[1], box[2], box[3])
-        scan.fill(evenOdd, builder)
+        val builder = RasterClipBuilder(under, box)
+        scan.fill(rule, builder)
         clips.add(builder.build())
     }
 
-    /** Restores the clip from before the last [pushClip] of the current layer. Does nothing when the layer has none. */
+    /**
+     * Restores the clip from before the last [pushClip]. Throws [IllegalStateException] when no clip was pushed since the last
+     * layer opened.
+     */
     public fun popClip() {
-        if (clips.size > target.clipBase) clips.removeAt(clips.size - 1)
+        check(clips.size > target.clipBase) { "popClip has no clip to drop in the current layer" }
+        clips.removeAt(clips.size - 1)
     }
 
     /**
@@ -215,9 +231,8 @@ public class RasterSurface(
         isolated: Boolean = true,
         knockout: Boolean = false,
     ) {
-        val wanted = bounds?.let { boxOf(it.minX, it.minY, it.maxX, it.maxY) } ?: intArrayOf(0, 0, width, height)
-        val box = intersect(wanted, paintBox())
-        val layer = Layer(IntArray((box[2] - box[0]) * (box[3] - box[1])), clips.size, box[0], box[1], box[2] - box[0], box[3] - box[1])
+        val box = if (bounds == null) paintBounds() else pixelsOf(bounds).intersect(paintBounds())
+        val layer = Layer(IntArray(box.width * box.height), clips.size, box)
         layer.alpha = unit(alpha)
         layer.blendMode = blendMode
         layer.fromBackdrop = !isolated
@@ -225,7 +240,10 @@ public class RasterSurface(
             val under = target
             val from = under.knockoutBase ?: under.pixels
             // The layer's box is inside the box of the layer under it.
-            for (y in layer.top until layer.bottom) from.copyInto(layer.pixels, (y - layer.top) * layer.w, under.index(layer.left, y), under.index(layer.left, y) + layer.w)
+            for (y in box.top until box.bottom) {
+                val start = under.index(box.left, y)
+                from.copyInto(layer.pixels, layer.index(box.left, y), start, start + box.width)
+            }
         }
         if (knockout) layer.knockoutBase = layer.pixels.copyOf()
         if (target.knockoutBase != null || target.shape != null) layer.shape = FloatArray(layer.pixels.size)
@@ -235,11 +253,11 @@ public class RasterSurface(
 
     /**
      * Closes the last layer that [pushLayer] opened, drops the clips pushed inside it, and
-     * composites it onto the layer under it, multiplied by [mask] when there is one. Does nothing
-     * when no layer is open, or when the last one is the buffer of a [capture].
+     * composites it onto the layer under it, multiplied by [mask] when there is one. Throws
+     * [IllegalStateException] when no layer is open, or when the last one is the buffer of a [capture].
      */
     public fun popLayer(mask: AlphaMask? = null) {
-        if (layers.size < 2 || target.isCapture) return
+        check(layers.size > 1 && !target.isCapture) { "popLayer has no layer to close" }
         val layer = layers.removeAt(layers.size - 1)
         while (clips.size > layer.clipBase) clips.removeAt(clips.size - 1)
         // A layer that is not isolated already holds the pixels under it, so compositing it over them would
@@ -249,45 +267,119 @@ public class RasterSurface(
     }
 
     /**
-     * Draws [pixels] where [transform] maps the unit square. Row 0 of the buffer is at y = 1 of the
-     * unit square, as in PDF image space, so [KiteMatrix.forPixels] draws a buffer upright at its
-     * own size. [smooth] samples bilinearly; otherwise each device pixel takes the nearest pixel.
-     * A premultiplied `ArgbInt` buffer is read as it is, with no copy.
+     * Remembers which clips and layers are open now. [restore] goes back to it. Two marks are equal when the same clips and layers
+     * are open, so a mark can also tell whether a cached drawing still fits.
+     */
+    public fun mark(): SurfaceMark = SurfaceMark(target, layers.size, if (clips.isEmpty()) null else clips.last(), clips.size)
+
+    /**
+     * Goes back to the clips and layers of [mark]: closes each later layer as [popLayer] does, and drops each later clip.
+     * Throws [IllegalStateException], and changes nothing, when a clip or a layer of the mark is closed already, or when the
+     * mark is from before the current [capture].
+     */
+    public fun restore(mark: SurfaceMark) {
+        val open = layers.size >= mark.layerCount && layers[mark.layerCount - 1] === mark.layer &&
+            clips.size >= mark.clipCount && (mark.clipCount == 0 || clips[mark.clipCount - 1] === mark.clip)
+        check(open) { "a clip or a layer of the mark is closed already" }
+        check((mark.layerCount until layers.size).none { layers[it].isCapture }) { "the mark is from before the current capture" }
+        while (layers.size > mark.layerCount) popLayer()
+        while (clips.size > mark.clipCount) clips.removeAt(clips.size - 1)
+    }
+
+    /**
+     * Draws [pixels], where [transform] maps the pixels of the buffer to pixels of the surface: (0, 0) is the top left corner of the
+     * buffer, and one unit is one of its pixels. [smooth] samples bilinearly; otherwise each pixel of the surface takes the nearest
+     * pixel of the buffer. The buffer is multiplied by [alpha] and mixes with the pixels under it in [blendMode].
+     *
+     * A premultiplied `ArgbInt` buffer is read as it is, with no copy. For the unit square of a PDF image, see
+     * [KiteMatrix.forUnitSquare].
      */
     public fun drawPixels(
-        pixels: PixelBuffer, transform: KiteMatrix, alpha: Double = 1.0, smooth: Boolean = true, blendMode: KiteBlendMode = KiteBlendMode.Normal,
+        pixels: PixelBuffer, transform: KiteMatrix, alpha: Double = 1.0, blendMode: KiteBlendMode = KiteBlendMode.Normal, smooth: Boolean = true,
     ) {
         val inverse = transform.invert() ?: return
         if (pixels.width == 0 || pixels.height == 0) return
+        val w = pixels.width.toDouble()
+        val h = pixels.height.toDouble()
         startScan(transform)
-        scan.add(UNIT_SQUARE)
-        if (scan.finish()) paint(false, ImageSource(premultipliedInts(pixels), inverse, smooth, unit(alpha)), blendMode)
+        scan.moveTo(0.0, 0.0); scan.lineTo(w, 0.0); scan.lineTo(w, h); scan.lineTo(0.0, h); scan.close()
+        if (scan.finish()) paint(FillRule.NonZero, ImageSource(premultipliedInts(pixels), inverse, smooth, unit(alpha)), blendMode)
     }
 
     /**
-     * The pixels of the current layer in a box of the surface, premultiplied, as a new buffer.
-     * Pixels outside the layer are clear. Throws [IllegalArgumentException] when the box is not
-     * inside the surface.
+     * Draws [pixels] pixel for pixel, with their top left corner at ([left], [top]), through the clip. The buffer is multiplied by
+     * [alpha] and by [mask], when there is one, and mixes with the pixels under it in [blendMode].
+     * Do not pass a buffer that shares its pixels with this surface.
+     * [writePixels] replaces the pixels instead.
      */
-    public fun snapshot(left: Int = 0, top: Int = 0, width: Int = this.width, height: Int = this.height): PixelBuffer {
-        require(width >= 0 && height >= 0 && left >= 0 && top >= 0 && left.toLong() + width <= this.width && top.toLong() + height <= this.height) {
-            "a $width by $height box at ($left, $top) is outside a ${this.width} by ${this.height} surface"
-        }
+    public fun drawPixels(
+        pixels: PixelBuffer, left: Int, top: Int, alpha: Double = 1.0, blendMode: KiteBlendMode = KiteBlendMode.Normal, mask: AlphaMask? = null,
+    ) {
+        val box = placed(pixels, left, top).intersect(paintBounds())
+        if (box.isEmpty()) return
+        val src = premultipliedInts(pixels)
+        // Only the part inside the surface, so the corners of the box cannot overflow.
+        val start = src.offset + (box.top - top) * src.rowStride + (box.left - left)
+        composite(Layer(src.ints, clips.size, box, start, src.rowStride), mask, unit(alpha), blendMode)
+    }
+
+    /**
+     * Draws the triangles, lines and points of [scene], where the nearest one hides the others. The whole drawing is multiplied by [alpha]
+     * and mixes with the pixels under it in [blendMode], through the clip. Paths and pixels that are drawn later go on top of it.
+     */
+    public fun drawScene(scene: DepthScene, alpha: Double = 1.0, blendMode: KiteBlendMode = KiteBlendMode.Normal) {
+        val opacity = unit(alpha)
         val layer = target
-        val out = IntArray(width * height)
-        for (y in 0 until height) for (x in 0 until width) out[y * width + x] = layer.at(left + x, top + y)
-        return PixelBuffer.ofInts(out, width, height, AlphaKind.Premultiplied)
+        val clip = clip
+        val inClips = clip?.values
+        DepthScan(scene, paintBounds()).draw { y, from, to, left, covered, sums ->
+            val at = if (inClips == null) 0 else clip.index(from, y)
+            if (at < 0) return@draw
+            for (x in from until to) {
+                val n = covered[x - left]
+                if (n == 0) continue
+                val inClip = if (inClips == null) 1.0 else inClips[at + x - from].toDouble()
+                if (inClip <= 0.0) continue
+                val i = 4 * (x - left)
+                val part = opacity / n
+                lay(layer, layer.index(x, y), sums[i] * part, sums[i + 1] * part, sums[i + 2] * part, sums[i + 3] * part, inClip * n / DepthScan.SAMPLES, blendMode)
+            }
+        }
+    }
+
+    /** The box of [pixels] at ([left], [top]), cut to the surface. Longs, so a position near [Int.MAX_VALUE] cannot wrap around. */
+    private fun placed(pixels: PixelBuffer, left: Int, top: Int): PixelRect {
+        fun side(v: Long, end: Int) = v.coerceIn(0L, end.toLong()).toInt()
+        return PixelRect(
+            side(left.toLong(), width), side(top.toLong(), height), side(left.toLong() + pixels.width, width), side(top.toLong() + pixels.height, height),
+        )
     }
 
     /**
-     * The box of device pixels that a paint can reach now: the box of the current layer, cut by
-     * the box of the current clip. The sides are whole pixels. When nothing can show, the box is
-     * empty, with its four sides at 0.
+     * The pixels of the current layer in [box], premultiplied, as a new buffer. Pixels outside the layer are clear. Throws
+     * [IllegalArgumentException] when the box is not inside the surface.
      */
-    public fun paintBounds(): Bounds {
-        val box = paintBox()
-        return Bounds(box[0].toDouble(), box[1].toDouble(), box[2].toDouble(), box[3].toDouble())
+    public fun snapshot(box: PixelRect = bounds): PixelBuffer {
+        requireInside(box)
+        val out = IntArray(box.width * box.height)
+        val layer = target
+        val part = box.intersect(layer.box)
+        for (y in part.top until part.bottom) {
+            val start = layer.index(part.left, y)
+            layer.pixels.copyInto(out, (y - box.top) * box.width + part.left - box.left, start, start + part.width)
+        }
+        return PixelBuffer.ofInts(out, box.width, box.height, AlphaKind.Premultiplied)
     }
+
+    private fun requireInside(box: PixelRect) {
+        require(box.left >= 0 && box.top >= 0 && box.right <= width && box.bottom <= height) { "$box is outside a $width by $height surface" }
+    }
+
+    /**
+     * The pixels that a paint can reach now: the box of the current layer, cut by the box of the current clip. The box is
+     * [PixelRect.EMPTY] when nothing can show.
+     */
+    public fun paintBounds(): PixelRect = clip?.box?.intersect(target.box) ?: target.box
 
     /**
      * Writes [pixels] into the current layer with their top left corner at ([left], [top]), pixel
@@ -297,21 +389,16 @@ public class RasterSurface(
      */
     public fun writePixels(pixels: PixelBuffer, left: Int, top: Int) {
         val layer = target
-        // Longs, so a position near Int.MAX_VALUE cannot wrap around into the layer.
-        val x0 = max(layer.left.toLong(), left.toLong())
-        val y0 = max(layer.top.toLong(), top.toLong())
-        val x1 = min(layer.right.toLong(), left.toLong() + pixels.width)
-        val y1 = min(layer.bottom.toLong(), top.toLong() + pixels.height)
-        if (x0 >= x1 || y0 >= y1) return
+        val box = placed(pixels, left, top).intersect(layer.box)
+        if (box.isEmpty()) return
         val src = premultipliedInts(pixels)
-        for (y in y0.toInt() until y1.toInt()) for (x in x0.toInt() until x1.toInt()) {
+        for (y in box.top until box.bottom) for (x in box.left until box.right) {
             layer.set(layer.index(x, y), src.ints[src.offset + (y - top) * src.rowStride + (x - left)], startOf(layer, x, y))
         }
     }
 
     /**
-     * Runs [content] with every paint going into a new buffer over a box of the surface, [width]
-     * by [height] pixels from ([left], [top]), and returns that buffer, premultiplied. Nothing
+     * Runs [content] with every paint going into a new buffer over [box], and returns that buffer, premultiplied. Nothing
      * reaches the layer under it.
      *
      * - The buffer starts as a copy of [initial], or clear when it is null.
@@ -324,10 +411,10 @@ public class RasterSurface(
      * Throws [IllegalArgumentException] when the box is not inside the surface, or when [initial]
      * has another size.
      */
-    public fun capture(left: Int, top: Int, width: Int, height: Int, initial: PixelBuffer? = null, content: () -> Unit): PixelBuffer {
-        require(width >= 0 && height >= 0 && left >= 0 && top >= 0 && left.toLong() + width <= this.width && top.toLong() + height <= this.height) {
-            "a $width by $height box at ($left, $top) is outside a ${this.width} by ${this.height} surface"
-        }
+    public fun capture(box: PixelRect, initial: PixelBuffer? = null, content: () -> Unit): PixelBuffer {
+        requireInside(box)
+        val width = box.width
+        val height = box.height
         require(initial == null || initial.width == width && initial.height == height) {
             "the initial buffer is ${initial?.width} by ${initial?.height}, not $width by $height"
         }
@@ -337,7 +424,7 @@ public class RasterSurface(
             for (y in 0 until height) src.ints.copyInto(pixels, y * width, src.offset + y * src.rowStride, src.offset + y * src.rowStride + width)
         }
         val base = layers.size
-        val capture = Layer(pixels, clips.size, left, top, width, height)
+        val capture = Layer(pixels, clips.size, box)
         capture.isCapture = true
         layers.add(capture)
         try {
@@ -354,29 +441,28 @@ public class RasterSurface(
     }
 
     /**
-     * The pixels of the surface with straight alpha, as a new buffer. It reads the first layer, so
-     * open layers are not in it. [snapshot] reads the current layer.
+     * The pixels of the surface in [alphaKind], as a new `ArgbInt` buffer. It reads the first layer, so open layers are not in it.
+     * [snapshot] reads the current layer. [AlphaKind.Opaque] keeps the straight colours and drops the alpha.
      */
-    public fun toPixelBuffer(): PixelBuffer {
-        val src = layers.first().pixels
-        return PixelBuffer.ofInts(IntArray(src.size) { RasterBlend.unpremultiply(src[it]) }, width, height, AlphaKind.Straight)
-    }
+    public fun toPixelBuffer(alphaKind: AlphaKind = AlphaKind.Straight): PixelBuffer = buffer.converted(PixelLayout.ArgbInt, alphaKind)
 
     /**
-     * Sets every pixel of the current layer to one colour, with channels from 0 to 1 and straight
-     * alpha. No clip applies. With no open layer, that is every pixel of the surface.
+     * The pixels of the surface, premultiplied, with no copy: later paints show in the buffer. It is the first layer, so open layers are
+     * not in it.
      */
-    public fun clear(red: Double = 0.0, green: Double = 0.0, blue: Double = 0.0, alpha: Double = 0.0) {
-        val a = unit(alpha)
-        val p = RasterBlend.pack(unit(red) * a, unit(green) * a, unit(blue) * a, a)
-        val layer = target
-        if (layer.shape == null && layer.paintAlpha == null) return layer.pixels.fill(p)
-        for (y in layer.top until layer.bottom) for (x in layer.left until layer.right) layer.set(layer.index(x, y), p, startOf(layer, x, y))
-    }
+    public fun asPixelBuffer(): PixelBuffer = buffer
 
-    /** Sets every pixel of the current layer to the straight colour [argb], read as 0xAARRGGBB. */
-    public fun clear(argb: Int) {
-        clear((argb ushr 16 and 255) / 255.0, (argb ushr 8 and 255) / 255.0, (argb and 255) / 255.0, (argb ushr 24) / 255.0)
+    /** Sets every pixel of the current layer to [color]. No clip applies. With no open layer, that is every pixel of the surface. */
+    public fun clear(color: KiteColor = KiteColor.TRANSPARENT) {
+        val a = unit(color.alpha)
+        val p = RasterBlend.pack(unit(color.red) * a, unit(color.green) * a, unit(color.blue) * a, a)
+        val layer = target
+        val box = layer.box
+        val counted = layer.shape != null || layer.paintAlpha != null
+        for (y in box.top until box.bottom) {
+            if (counted) for (x in box.left until box.right) layer.set(layer.index(x, y), p, startOf(layer, x, y))
+            else layer.index(box.left, y).let { layer.pixels.fill(p, it, it + box.width) }
+        }
     }
 
     /** The pixel that [layer], the current layer or the one just closed, started from at ([x], [y]). */
@@ -392,27 +478,13 @@ public class RasterSurface(
         if (pixels.layout == PixelLayout.ArgbInt && pixels.alphaKind == AlphaKind.Premultiplied) pixels
         else pixels.converted(PixelLayout.ArgbInt, AlphaKind.Premultiplied)
 
-    /** [l], [t], [r] and [b] rounded out to whole pixels inside the surface. An infinite side goes to the edge of the surface; a NaN side gives an empty box. */
-    private fun boxOf(l: Double, t: Double, r: Double, b: Double): IntArray {
-        if (!(l <= r && t <= b)) return intArrayOf(0, 0, 0, 0)
-        return intArrayOf(
-            floor(l).coerceIn(0.0, width.toDouble()).toInt(), floor(t).coerceIn(0.0, height.toDouble()).toInt(),
-            ceil(r).coerceIn(0.0, width.toDouble()).toInt(), ceil(b).coerceIn(0.0, height.toDouble()).toInt(),
+    /** [box] rounded out to whole pixels inside the surface. An infinite side goes to the edge of the surface; a NaN side gives an empty box. */
+    private fun pixelsOf(box: Bounds): PixelRect {
+        if (!(box.minX <= box.maxX && box.minY <= box.maxY)) return PixelRect.EMPTY
+        return PixelRect(
+            floor(box.minX).coerceIn(0.0, width.toDouble()).toInt(), floor(box.minY).coerceIn(0.0, height.toDouble()).toInt(),
+            ceil(box.maxX).coerceIn(0.0, width.toDouble()).toInt(), ceil(box.maxY).coerceIn(0.0, height.toDouble()).toInt(),
         )
-    }
-
-    /** The intersection of two boxes of left, top, right and bottom, empty as 0, 0, 0, 0. */
-    private fun intersect(a: IntArray, b: IntArray): IntArray {
-        val l = max(a[0], b[0]); val t = max(a[1], b[1]); val r = min(a[2], b[2]); val bt = min(a[3], b[3])
-        return if (l >= r || t >= bt) intArrayOf(0, 0, 0, 0) else intArrayOf(l, t, r, bt)
-    }
-
-    /** Where paints into the current layer can land: the layer's box, cut to its clip. */
-    private fun paintBox(): IntArray {
-        val layer = target
-        val c = clip
-        val box = intArrayOf(layer.left, layer.top, layer.right, layer.bottom)
-        return if (c == null) box else intersect(box, intArrayOf(c.left, c.top, c.right, c.bottom))
     }
 
     /**
@@ -442,12 +514,12 @@ public class RasterSurface(
         val layer = target
         val dst = layer.pixels
         val base = layer.knockoutBase
-        val box = intersect(paintBox(), intArrayOf(content.left, content.top, content.right, content.bottom))
-        for (y in box[1] until box[3]) {
-            val at = if (inClips == null) 0 else c.index(box[0], y)
+        val box = paintBounds().intersect(content.box)
+        for (y in box.top until box.bottom) {
+            val at = if (inClips == null) 0 else c.index(box.left, y)
             if (at < 0) continue
-            for (x in box[0] until box[2]) {
-                val inClip = if (inClips == null) 1.0 else inClips[at + x - box[0]].toDouble()
+            for (x in box.left until box.right) {
+                val inClip = if (inClips == null) 1.0 else inClips[at + x - box.left].toDouble()
                 val opacity = alpha * (mask?.at(x, y) ?: 1.0)
                 val i = layer.index(x, y)
                 val j = content.index(x, y)
@@ -475,18 +547,18 @@ public class RasterSurface(
     private fun composite(src: Layer, mask: AlphaMask?, alpha: Double, mode: KiteBlendMode) {
         val c = clip
         val layer = target
-        val box = intersect(paintBox(), intArrayOf(src.left, src.top, src.right, src.bottom))
+        val box = paintBounds().intersect(src.box)
         val shapes = src.shape
         val paintAlpha = src.paintAlpha
         val inClips = c?.values
-        for (y in box[1] until box[3]) {
-            val at = if (inClips == null) 0 else c.index(box[0], y)
+        for (y in box.top until box.bottom) {
+            val at = if (inClips == null) 0 else c.index(box.left, y)
             if (at < 0) continue
-            for (x in box[0] until box[2]) {
+            for (x in box.left until box.right) {
                 val j = src.index(x, y)
                 val p = src.pixels[j]
                 if (p == 0 && shapes == null) continue
-                val inClip = if (inClips == null) 1.0 else inClips[at + x - box[0]].toDouble()
+                val inClip = if (inClips == null) 1.0 else inClips[at + x - box.left].toDouble()
                 // In a knockout layer, alpha and mask change the colour. Only the shape and the clip replace what is there.
                 val shape = shapes?.get(j)?.toDouble() ?: 1.0
                 val opacity = alpha * (mask?.at(x, y) ?: 1.0)
@@ -506,10 +578,10 @@ public class RasterSurface(
     }
 
     /** Fills the drawing in the scan with [source], through the clip. A null source paints nothing. */
-    private fun paint(evenOdd: Boolean, source: RasterSource?, mode: KiteBlendMode) {
+    private fun paint(rule: FillRule, source: RasterSource?, mode: KiteBlendMode) {
         if (source == null) return
         painter.start(source, mode)
-        scan.fill(evenOdd, painter)
+        scan.fill(rule, painter)
         painter.forget()
     }
 
@@ -584,16 +656,20 @@ public class RasterSurface(
         }
     }
 
-    /** The source of [paint] under [transform], or null for one that paints nothing. */
-    private fun sourceOf(paint: Paint, transform: KiteMatrix): RasterSource? = when (paint) {
-        is Paint.Solid -> unit(paint.alpha).let { SolidSource(unit(paint.red) * it, unit(paint.green) * it, unit(paint.blue) * it, it) }
-        is Paint.LinearGradient -> gradientOf(paint.transform, paint.colors, transform) { inverse, colors -> LinearSource(paint, inverse, colors) }
-        is Paint.RadialGradient -> gradientOf(paint.transform, paint.colors, transform) { inverse, colors -> RadialSource(paint, inverse, colors) }
+    /** The source of [paint] under [transform], times [alpha], or null for one that paints nothing. */
+    private fun sourceOf(paint: Paint, transform: KiteMatrix, alpha: Double): RasterSource? = when (paint) {
+        is Paint.Solid -> paint.color.let { c ->
+            val a = unit(c.alpha) * alpha
+            SolidSource(unit(c.red) * a, unit(c.green) * a, unit(c.blue) * a, a)
+        }
+        is Paint.LinearGradient -> gradientOf(paint.transform, paint.colors, transform) { inverse, colors -> LinearSource(paint, inverse, colors, alpha) }
+        is Paint.RadialGradient -> gradientOf(paint.transform, paint.colors, transform) { inverse, colors -> RadialSource(paint, inverse, colors, alpha) }
     }
 
-    private inline fun gradientOf(own: KiteMatrix, colors: PreparedColors?, transform: KiteMatrix, make: (KiteMatrix, PreparedColors) -> RasterSource): RasterSource? {
+    private inline fun gradientOf(own: KiteMatrix, colors: GradientColors, transform: KiteMatrix, make: (KiteMatrix, PreparedColors) -> RasterSource): RasterSource? {
         val inverse = transform.concat(own).invert()
-        return if (inverse == null || colors == null) null else make(inverse, colors)
+        val prepared = colors.prepared
+        return if (inverse == null || prepared == null) null else make(inverse, prepared)
     }
 
     /** The size limits of a surface. */
@@ -609,7 +685,21 @@ public class RasterSurface(
         /** A paint makes the colours of this many pixels at a time. */
         private const val CHUNK = 64
 
-        private val UNIT_SQUARE = KitePath.Builder().apply { rectangle(0.0, 0.0, 1.0, 1.0) }.build()
+        private fun fits(width: Int, height: Int, maxPixels: Long): Boolean =
+            // Each side is bounded too: the scan keeps rows as wide as the surface, even when the other side is 0.
+            width in 0..MAX_SIDE && height in 0..MAX_SIDE && width.toLong() * height <= min(maxPixels, Int.MAX_VALUE.toLong())
+
+        private fun newBuffer(width: Int, height: Int, maxPixels: Long): PixelBuffer {
+            require(fits(width, height, maxPixels)) { "a raster surface of $width by $height pixels is too large" }
+            return PixelBuffer.allocate(width, height, PixelLayout.ArgbInt, AlphaKind.Premultiplied)
+        }
+
+        private fun requireTarget(target: PixelBuffer) {
+            require(target.layout == PixelLayout.ArgbInt && target.alphaKind == AlphaKind.Premultiplied) {
+                "a raster surface draws into premultiplied ArgbInt pixels, not ${target.alphaKind} ${target.layout}"
+            }
+            require(fits(target.width, target.height, Long.MAX_VALUE)) { "a raster surface of ${target.width} by ${target.height} pixels is too large" }
+        }
 
         /** Where red, green, blue and alpha sit in a pixel. */
         private val SHIFTS = intArrayOf(16, 8, 0, 24)

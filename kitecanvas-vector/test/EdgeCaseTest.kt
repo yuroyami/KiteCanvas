@@ -15,14 +15,14 @@ import kotlin.test.assertTrue
 class EdgeCaseTest {
 
     private val id = KiteMatrix.IDENTITY
-    private val red = Paint.Solid(0xFFFF0000.toInt())
-    private val blue = Paint.Solid(0xFF0000FF.toInt())
-    private val black = Paint.Solid(0xFF000000.toInt())
+    private val red = Paint.Solid(KiteColor.argb(0xFFFF0000.toInt()))
+    private val blue = Paint.Solid(KiteColor.argb(0xFF0000FF.toInt()))
+    private val black = Paint.Solid(KiteColor.argb(0xFF000000.toInt()))
 
     private fun rect(x: Double, y: Double, w: Double, h: Double): KitePath =
         KitePath.Builder().apply { rectangle(x, y, w, h) }.build()
 
-    private fun white(side: Int) = RasterSurface(side, side).apply { clear(-1) }
+    private fun white(side: Int) = RasterSurface(side, side).apply { clear(KiteColor.argb(-1)) }
 
     private fun PixelBuffer.pixel(x: Int, y: Int): Int = ints[offset + y * rowStride + x]
 
@@ -42,9 +42,9 @@ class EdgeCaseTest {
         for (isolated in listOf(true, false)) {
             val s = white(4)
             s.pushLayer(knockout = true, isolated = isolated)
-            s.fill(rect(0.0, 0.0, 4.0, 4.0), id, red)
+            s.fill(rect(0.0, 0.0, 4.0, 4.0), red)
             s.pushLayer(alpha = 0.5, isolated = isolated)
-            s.fill(rect(0.0, 0.0, 4.0, 4.0), id, blue)
+            s.fill(rect(0.0, 0.0, 4.0, 4.0), blue)
             s.popLayer()
             s.popLayer()
             assertNear(0xFF8080FF.toInt(), s.toPixelBuffer().pixel(1, 1), "isolated = $isolated")
@@ -53,13 +53,13 @@ class EdgeCaseTest {
 
     @Test
     fun theMaskOfALayerInAKnockoutLayerIsOpacityAndTheClipIsShape() {
-        val mask = AlphaMask(0, 0, 4, 4, FloatArray(16) { 0.5f })
+        val mask = AlphaMask(PixelRect.ofSize(0, 0, 4, 4), FloatArray(16) { 0.5f })
         val s = white(4)
         s.pushLayer(knockout = true)
-        s.fill(rect(0.0, 0.0, 4.0, 4.0), id, red)
-        s.pushClip(rect(0.0, 0.0, 1.5, 4.0), id)
+        s.fill(rect(0.0, 0.0, 4.0, 4.0), red)
+        s.pushClip(rect(0.0, 0.0, 1.5, 4.0))
         s.pushLayer()
-        s.fill(rect(0.0, 0.0, 4.0, 4.0), id, blue)
+        s.fill(rect(0.0, 0.0, 4.0, 4.0), blue)
         s.popLayer(mask)
         s.popClip()
         s.popLayer()
@@ -74,9 +74,9 @@ class EdgeCaseTest {
         for (isolated in listOf(true, false)) for (depth in 1..2) {
             val s = white(4)
             s.pushLayer(knockout = true)
-            s.fill(rect(0.0, 0.0, 4.0, 4.0), id, red)
+            s.fill(rect(0.0, 0.0, 4.0, 4.0), red)
             repeat(depth) { s.pushLayer(isolated = isolated) }
-            s.fill(rect(0.0, 0.0, 1.5, 4.0), id, blue)
+            s.fill(rect(0.0, 0.0, 1.5, 4.0), blue)
             repeat(depth) { s.popLayer() }
             s.popLayer()
             val p = s.toPixelBuffer()
@@ -91,9 +91,9 @@ class EdgeCaseTest {
 
     @Test
     fun aLayerWithABlendModeBlendsItsPaintsWithThePage() {
-        val s = RasterSurface(2, 2).apply { clear(0xFF808080.toInt()) }
+        val s = RasterSurface(2, 2).apply { clear(KiteColor.argb(0xFF808080.toInt())) }
         s.pushLayer(blendMode = KiteBlendMode.Multiply, isolated = false)
-        s.fill(rect(0.0, 0.0, 1.0, 2.0), id, Paint.Solid(0xFF808080.toInt()), blendMode = KiteBlendMode.Screen)
+        s.fill(rect(0.0, 0.0, 1.0, 2.0), Paint.Solid(KiteColor.argb(0xFF808080.toInt())), blendMode = KiteBlendMode.Screen)
         s.popLayer()
         val p = s.toPixelBuffer()
         // Screen gives 0.752 over the page, and Multiply takes that times the page. Isolated, it is 0.252.
@@ -106,12 +106,12 @@ class EdgeCaseTest {
         for (page in listOf(0xFFC08040.toInt(), 0x80C08040.toInt(), 0)) for (mode in listOf(KiteBlendMode.Multiply, KiteBlendMode.Difference)) {
             for (inKnockout in listOf(false, true)) {
                 val (a, b) = listOf(true, false).map { isolated ->
-                    val s = RasterSurface(4, 1).apply { clear(page) }
+                    val s = RasterSurface(4, 1).apply { clear(KiteColor.argb(page)) }
                     if (inKnockout) s.pushLayer(knockout = true, isolated = false)
                     s.pushLayer(alpha = 0.75, blendMode = mode, isolated = isolated)
-                    s.fill(rect(0.0, 0.0, 2.5, 1.0), id, Paint.Solid(0x99FF2040.toInt()))
+                    s.fill(rect(0.0, 0.0, 2.5, 1.0), Paint.Solid(KiteColor.argb(0x99FF2040.toInt())))
                     s.pushLayer(alpha = 0.5, isolated = isolated)
-                    s.fill(rect(1.0, 0.0, 3.0, 1.0), id, Paint.Solid(0xCC2040FF.toInt()))
+                    s.fill(rect(1.0, 0.0, 3.0, 1.0), Paint.Solid(KiteColor.argb(0xCC2040FF.toInt())))
                     s.popLayer()
                     s.popLayer()
                     if (inKnockout) s.popLayer()
@@ -124,7 +124,7 @@ class EdgeCaseTest {
 
     @Test
     fun writtenPixelsThatChangeNothingDoNotCountAsPainted() {
-        val s = RasterSurface(2, 1).apply { clear(0xFF808080.toInt()) }
+        val s = RasterSurface(2, 1).apply { clear(KiteColor.argb(0xFF808080.toInt())) }
         s.pushLayer(blendMode = KiteBlendMode.Multiply, isolated = false)
         s.writePixels(PixelBuffer.ofInts(intArrayOf(0xFF808080.toInt(), 0xFF404040.toInt()), 2, 1, AlphaKind.Premultiplied), 0, 0)
         s.popLayer()
@@ -170,7 +170,7 @@ class EdgeCaseTest {
         }.build()
         for (matrix in listOf(id, KiteMatrix(1.0, 0.0, 0.0, 2.0, 0.0, 0.0))) {
             val s = white(8)
-            s.stroke(path, matrix, black, StrokeStyle(1.0, dashes = doubleArrayOf(2.0, 2.0)))
+            s.stroke(path, black, StrokeStyle(1.0, dashes = doubleArrayOf(2.0, 2.0)), matrix)
             val p = s.toPixelBuffer()
             assertEquals(listOf(0xFF000000.toInt(), 0xFF000000.toInt(), -1, -1, 0xFF000000.toInt()), (0..4).map { p.pixel(it, 0) })
         }
@@ -180,7 +180,7 @@ class EdgeCaseTest {
     fun aPatternUnderHalfAPixelDrawsSolid() {
         val s = white(4)
         val line = KitePath.Builder().apply { moveTo(0.0, 0.5); lineTo(4.0, 0.5) }.build()
-        s.stroke(line, id, black, StrokeStyle(1.0, dashes = doubleArrayOf(0.2, 0.2)))
+        s.stroke(line, black, StrokeStyle(1.0, dashes = doubleArrayOf(0.2, 0.2)))
         assertEquals(0xFF000000.toInt(), s.toPixelBuffer().pixel(1, 0))
     }
 
@@ -190,18 +190,18 @@ class EdgeCaseTest {
     fun hugeCoordinatesDoNotThrowAndDoNotSpoilTheNextPaint() {
         val s = white(10)
         val path = KitePath.Builder().apply { moveTo(0.0, -1e308); lineTo(10.0, 1e308); lineTo(5.0, 0.0); close() }.build()
-        s.fill(path, id, red)
-        s.stroke(path, id, red, StrokeStyle(1.0, dashes = doubleArrayOf(1.0, 1.0)))
-        s.clear(-1)
-        s.fill(rect(2.0, 2.0, 4.0, 4.0), id, blue)
-        val clean = white(10).apply { fill(rect(2.0, 2.0, 4.0, 4.0), id, blue) }
+        s.fill(path, red)
+        s.stroke(path, red, StrokeStyle(1.0, dashes = doubleArrayOf(1.0, 1.0)))
+        s.clear(KiteColor.argb(-1))
+        s.fill(rect(2.0, 2.0, 4.0, 4.0), blue)
+        val clean = white(10).apply { fill(rect(2.0, 2.0, 4.0, 4.0), blue) }
         assertTrue(clean.toPixelBuffer().ints contentEquals s.toPixelBuffer().ints)
     }
 
     @Test
     fun aHugeTriangleCoversItsHalfOfTheSurface() {
         val s = white(10)
-        s.fill(KitePath.Builder().apply { moveTo(5.0, -1e308); lineTo(5.0, 1e308); lineTo(-1e308, 0.0); close() }.build(), id, red)
+        s.fill(KitePath.Builder().apply { moveTo(5.0, -1e308); lineTo(5.0, 1e308); lineTo(-1e308, 0.0); close() }.build(), red)
         val p = s.toPixelBuffer()
         assertEquals(0xFFFF0000.toInt(), p.pixel(4, 5))
         assertEquals(-1, p.pixel(5, 5))
@@ -209,11 +209,11 @@ class EdgeCaseTest {
 
     @Test
     fun aGradientPaintsUnderATinyScale() {
-        val stops = listOf(GradientStop(0.0, 0xFFFF0000.toInt()), GradientStop(1.0, 0xFF0000FF.toInt()))
+        val stops = GradientColors.Stops(GradientStop(0.0, KiteColor.argb(0xFFFF0000.toInt())), GradientStop(1.0, KiteColor.argb(0xFF0000FF.toInt())))
         for (scale in listOf(1e-7, 1e-30, 1e30)) {
             val far = 10 / scale
             val s = white(10)
-            s.fill(rect(0.0, 0.0, far, far), KiteMatrix.scaling(scale, scale), Paint.LinearGradient(0.0, 0.0, far, 0.0, stops))
+            s.fill(rect(0.0, 0.0, far, far), Paint.LinearGradient(0.0, 0.0, far, 0.0, stops), KiteMatrix.scaling(scale, scale))
             val p = s.toPixelBuffer()
             assertNear(0xFFF2000D.toInt(), p.pixel(0, 5), "left at $scale")
             assertNear(0xFF0D00F2.toInt(), p.pixel(9, 5), "right at $scale")
@@ -233,9 +233,9 @@ class EdgeCaseTest {
 
     @Test
     fun aHardStopSitsAtItsOffset() {
-        val stops = listOf(GradientStop(0.0, -1), GradientStop(0.4996, -1), GradientStop(0.4996, 0xFF000000.toInt()), GradientStop(1.0, 0xFF000000.toInt()))
+        val stops = GradientColors.Stops(GradientStop(0.0, KiteColor.argb(-1)), GradientStop(0.4996, KiteColor.argb(-1)), GradientStop(0.4996, KiteColor.argb(0xFF000000.toInt())), GradientStop(1.0, KiteColor.argb(0xFF000000.toInt())))
         val s = RasterSurface(4000, 1)
-        s.fill(rect(0.0, 0.0, 4000.0, 1.0), id, Paint.LinearGradient(0.0, 0.0, 4000.0, 0.0, stops))
+        s.fill(rect(0.0, 0.0, 4000.0, 1.0), Paint.LinearGradient(0.0, 0.0, 4000.0, 0.0, stops))
         val p = s.toPixelBuffer()
         // 0.4996 of 4,000 pixels.
         assertEquals(1998, (0 until 4000).first { p.pixel(it, 0) != -1 })
@@ -243,9 +243,9 @@ class EdgeCaseTest {
 
     @Test
     fun manyStopsKeepEveryPixelWithinHalfALevel() {
-        val stops = List(9) { GradientStop(it / 8.0, if (it % 2 == 0) 0xFF000000.toInt() else -1) }
+        val stops = GradientColors.Stops(List(9) { GradientStop(it / 8.0, KiteColor.argb(if (it % 2 == 0) 0xFF000000.toInt() else -1)) })
         val s = RasterSurface(4000, 1)
-        s.fill(rect(0.0, 0.0, 4000.0, 1.0), id, Paint.LinearGradient(0.0, 0.0, 4000.0, 0.0, stops))
+        s.fill(rect(0.0, 0.0, 4000.0, 1.0), Paint.LinearGradient(0.0, 0.0, 4000.0, 0.0, stops))
         val p = s.toPixelBuffer()
         for (x in 0 until 4000) {
             val at = (x + 0.5) / 500 % 2
@@ -256,12 +256,12 @@ class EdgeCaseTest {
 
     @Test
     fun aPadTakesTheOutermostStop() {
-        val stops = listOf(
-            GradientStop(0.0, 0xFFFF0000.toInt()), GradientStop(0.0, 0xFF00FF00.toInt()),
-            GradientStop(1.0, 0xFF00FF00.toInt()), GradientStop(1.0, 0xFF0000FF.toInt()),
+        val stops = GradientColors.Stops(
+            GradientStop(0.0, KiteColor.argb(0xFFFF0000.toInt())), GradientStop(0.0, KiteColor.argb(0xFF00FF00.toInt())),
+            GradientStop(1.0, KiteColor.argb(0xFF00FF00.toInt())), GradientStop(1.0, KiteColor.argb(0xFF0000FF.toInt())),
         )
         val s = RasterSurface(12, 1)
-        s.fill(rect(0.0, 0.0, 12.0, 1.0), id, Paint.LinearGradient(4.0, 0.0, 8.0, 0.0, stops))
+        s.fill(rect(0.0, 0.0, 12.0, 1.0), Paint.LinearGradient(4.0, 0.0, 8.0, 0.0, stops))
         val p = s.toPixelBuffer()
         assertEquals(listOf(0xFFFF0000.toInt(), 0xFF00FF00.toInt(), 0xFF0000FF.toInt()), listOf(p.pixel(3, 0), p.pixel(5, 0), p.pixel(8, 0)))
     }
@@ -279,14 +279,11 @@ class EdgeCaseTest {
     @Test
     fun aClipDropsOnlyTheContourWithAnInfinitePoint() {
         val s = white(8)
-        s.pushClip(
-            KitePath.Builder().apply {
+        s.pushClip(KitePath.Builder().apply {
                 rectangle(1.0, 1.0, 4.0, 4.0)
                 moveTo(0.0, 0.0); lineTo(Double.POSITIVE_INFINITY, 0.0); lineTo(0.0, 8.0); close()
-            }.build(),
-            id,
-        )
-        s.fill(rect(0.0, 0.0, 8.0, 8.0), id, red)
+            }.build())
+        s.fill(rect(0.0, 0.0, 8.0, 8.0), red)
         val p = s.toPixelBuffer()
         assertEquals(0xFFFF0000.toInt(), p.pixel(2, 2))
         assertEquals(-1, p.pixel(6, 6))
@@ -296,7 +293,7 @@ class EdgeCaseTest {
     fun aLayerWithInfiniteBoundsHasNoLimit() {
         val s = white(4)
         s.pushLayer(bounds = Bounds(Double.NEGATIVE_INFINITY, Double.NEGATIVE_INFINITY, Double.POSITIVE_INFINITY, 2.0))
-        s.fill(rect(0.0, 0.0, 4.0, 4.0), id, red)
+        s.fill(rect(0.0, 0.0, 4.0, 4.0), red)
         s.popLayer()
         val p = s.toPixelBuffer()
         assertEquals(0xFFFF0000.toInt(), p.pixel(3, 1))
@@ -311,7 +308,7 @@ class EdgeCaseTest {
         assertEquals(KitePath.Segment.MoveTo(0.0, 0.0), built.segments.first())
         val raw = KitePath(built.segments.drop(1))
         for (matrix in listOf(KiteMatrix.translation(5.0, 5.0), KiteMatrix(1.0, 0.0, 0.5, 2.0, 5.0, 5.0))) {
-            for (draw in listOf<RasterSurface.(KitePath) -> Unit>({ fill(it, matrix, red) }, { stroke(it, matrix, red, StrokeStyle(2.0)) })) {
+            for (draw in listOf<RasterSurface.(KitePath) -> Unit>({ fill(it, red, matrix) }, { stroke(it, red, StrokeStyle(2.0), matrix) })) {
                 val a = white(32).apply { draw(built) }.toPixelBuffer()
                 val b = white(32).apply { draw(raw) }.toPixelBuffer()
                 assertTrue(a.ints contentEquals b.ints)
@@ -324,8 +321,8 @@ class EdgeCaseTest {
 
     @Test
     fun clearInACaptureLeavesThePageAlone() {
-        val s = RasterSurface(4, 4).apply { fill(rect(0.0, 0.0, 4.0, 4.0), id, red) }
-        val part = s.capture(0, 0, 2, 2) { s.clear(-1) }
+        val s = RasterSurface(4, 4).apply { fill(rect(0.0, 0.0, 4.0, 4.0), red) }
+        val part = s.capture(PixelRect.ofSize(0, 0, 2, 2)) { s.clear(KiteColor.argb(-1)) }
         assertTrue(part.ints.all { it == -1 })
         assertTrue(s.toPixelBuffer().ints.all { it == 0xFFFF0000.toInt() })
     }
@@ -355,7 +352,7 @@ class EdgeCaseTest {
         }.build()
         fun paints(join: Join, x: Double, y: Double): Boolean {
             val s = RasterSurface(160, 160)
-            s.fill(corner.strokeOutline(StrokeStyle(4.0, join = join)), KiteMatrix(10.0, 0.0, 0.0, 10.0, 20.0, 40.0), red)
+            s.fill(corner.strokeOutline(StrokeStyle(4.0, join = join)), red, KiteMatrix(10.0, 0.0, 0.0, 10.0, 20.0, 40.0))
             return s.toPixelBuffer().pixel((x * 10 + 20).toInt(), (y * 10 + 40).toInt()) != 0
         }
         assertTrue(paints(Join.Miter, 11.8, -1.8))
