@@ -515,8 +515,8 @@ public class RasterSurface(
         }
         is Paint.LinearGradient -> {
             val inverse = transform.concat(paint.transform).invert()
-            val table = GradientSamples.of(paint.stops, paint.table)
-            if (inverse == null || table == null) null else {
+            val colors = paint.colors
+            if (inverse == null || colors == null) null else {
                 val dx = paint.x1 - paint.x0
                 val dy = paint.y1 - paint.y0
                 val len2 = dx * dx + dy * dy
@@ -526,7 +526,7 @@ public class RasterSurface(
                         val v = inverse.transformY(x, y)
                         val t = spreadT(if (len2 == 0.0) 0.0 else ((u - paint.x0) * dx + (v - paint.y0) * dy) / len2, paint.spreadStart, paint.spreadEnd)
                         if (t.isNaN()) return false
-                        table.put(t, out)
+                        colors.put(t, out)
                         return true
                     }
                 }
@@ -534,8 +534,8 @@ public class RasterSurface(
         }
         is Paint.RadialGradient -> {
             val inverse = transform.concat(paint.transform).invert()
-            val table = GradientSamples.of(paint.stops, paint.table)
-            if (inverse == null || table == null) null else {
+            val colors = paint.colors
+            if (inverse == null || colors == null) null else {
                 object : Source {
                     override fun at(x: Double, y: Double, out: DoubleArray): Boolean {
                         val raw = radialT(
@@ -544,7 +544,7 @@ public class RasterSurface(
                         )
                         val t = spreadT(raw, paint.spreadStart, paint.spreadEnd)
                         if (t.isNaN()) return false
-                        table.put(t, out)
+                        colors.put(t, out)
                         return true
                     }
                 }

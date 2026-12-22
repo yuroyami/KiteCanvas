@@ -182,6 +182,43 @@ class EdgeCaseTest {
         }
     }
 
+    // Exact gradient colours (#124).
+
+    @Test
+    fun aHardStopSitsAtItsOffset() {
+        val stops = listOf(GradientStop(0.0, -1), GradientStop(0.4996, -1), GradientStop(0.4996, 0xFF000000.toInt()), GradientStop(1.0, 0xFF000000.toInt()))
+        val s = RasterSurface(4000, 1)
+        s.fill(rect(0.0, 0.0, 4000.0, 1.0), id, Paint.LinearGradient(0.0, 0.0, 4000.0, 0.0, stops))
+        val p = s.toPixelBuffer()
+        // 0.4996 of 4,000 pixels.
+        assertEquals(1998, (0 until 4000).first { p.pixel(it, 0) != -1 })
+    }
+
+    @Test
+    fun manyStopsKeepEveryPixelWithinHalfALevel() {
+        val stops = List(9) { GradientStop(it / 8.0, if (it % 2 == 0) 0xFF000000.toInt() else -1) }
+        val s = RasterSurface(4000, 1)
+        s.fill(rect(0.0, 0.0, 4000.0, 1.0), id, Paint.LinearGradient(0.0, 0.0, 4000.0, 0.0, stops))
+        val p = s.toPixelBuffer()
+        for (x in 0 until 4000) {
+            val at = (x + 0.5) / 500 % 2
+            val exact = (if (at > 1) 2 - at else at) * 255
+            assertTrue(abs((p.pixel(x, 0) and 255) - exact) <= 0.5 + 1e-9, "pixel $x")
+        }
+    }
+
+    @Test
+    fun aPadTakesTheOutermostStop() {
+        val stops = listOf(
+            GradientStop(0.0, 0xFFFF0000.toInt()), GradientStop(0.0, 0xFF00FF00.toInt()),
+            GradientStop(1.0, 0xFF00FF00.toInt()), GradientStop(1.0, 0xFF0000FF.toInt()),
+        )
+        val s = RasterSurface(12, 1)
+        s.fill(rect(0.0, 0.0, 12.0, 1.0), id, Paint.LinearGradient(4.0, 0.0, 8.0, 0.0, stops))
+        val p = s.toPixelBuffer()
+        assertEquals(listOf(0xFFFF0000.toInt(), 0xFF00FF00.toInt(), 0xFF0000FF.toInt()), listOf(p.pixel(3, 0), p.pixel(5, 0), p.pixel(8, 0)))
+    }
+
     @Test
     fun aMatrixIsSingularByTheSizeOfItsOwnTerms() {
         assertNotNull(KiteMatrix.scaling(1e-9, 1e-9).invert())

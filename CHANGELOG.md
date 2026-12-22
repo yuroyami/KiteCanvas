@@ -17,6 +17,8 @@
 - `KitePath.Builder` starts a path with `MoveTo(0, 0)` when the first segment is not a move. A path without a first
   move starts at its own origin under every transform. (#120)
 - `RasterSurface.clear` clears the current layer. Inside `capture` it used to clear the page. (#121)
+- A gradient with stops gives each pixel its exact colour, so hard stops sit at their offset. `Spread.Pad` takes the
+  outermost stop when two stops share an end. A paint prepares its colours once for all its fills. (#124)
 
 ## 0.3.0 - 2026-12-21
 

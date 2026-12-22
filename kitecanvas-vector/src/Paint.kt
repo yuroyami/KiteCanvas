@@ -67,7 +67,8 @@ public sealed interface Paint {
 
     /**
      * A gradient along the line from ([x0], [y0]) to ([x1], [y1]). [transform] maps these points
-     * into the space of the path, so the gradient moves with the path.
+     * into the space of the path, so the gradient moves with the path. When the two points are
+     * the same, every pixel takes the colour at offset 0.
      *
      * The colours come from [stops], or from [table] when the gradient was made with one.
      */
@@ -91,6 +92,9 @@ public sealed interface Paint {
         /** Maps the gradient into the space of the path. */
         public val transform: KiteMatrix,
     ) : Paint {
+        /** The colours, made once for all fills. Null when there is no colour. */
+        internal val colors: PreparedColors? by lazy(LazyThreadSafetyMode.PUBLICATION) { PreparedColors.of(stops, table) }
+
         /** A gradient whose colours blend between [stops]. */
         public constructor(
             x0: Double, y0: Double, x1: Double, y1: Double, stops: List<GradientStop>,
@@ -135,6 +139,9 @@ public sealed interface Paint {
         /** Maps the circles into the space of the path. */
         public val transform: KiteMatrix,
     ) : Paint {
+        /** The colours, made once for all fills. Null when there is no colour. */
+        internal val colors: PreparedColors? by lazy(LazyThreadSafetyMode.PUBLICATION) { PreparedColors.of(stops, table) }
+
         /** A gradient whose colours blend between [stops]. */
         public constructor(
             x0: Double, y0: Double, r0: Double, x1: Double, y1: Double, r1: Double, stops: List<GradientStop>,
@@ -167,85 +174,84 @@ public class ColorTable(
 /** A channel from 0 to 1; NaN is 0. */
 internal fun unit(v: Double): Double = if (v > 0.0) min(v, 1.0) else 0.0
 
-/** Premultiplied colours at even steps from 0 to 1; a pixel takes the nearest. */
-internal class GradientSamples private constructor(
+/**
+ * The premultiplied colours of a gradient, ready to read at any t. [at] holds the offset of each
+ * colour, in order, or is null for a [ColorTable], whose entries are evenly spaced. It never
+ * changes, so a paint keeps one for all its fills.
+ */
+internal class PreparedColors private constructor(
+    private val at: DoubleArray?,
     private val red: DoubleArray, private val green: DoubleArray, private val blue: DoubleArray, private val alpha: DoubleArray,
 ) {
-    /** Writes the colour at [t], from 0 to 1, into [out] as premultiplied red, green, blue and alpha. */
+    /**
+     * Writes the colour at [t] into [out] as premultiplied red, green, blue and alpha. Between two
+     * stops it moves in premultiplied channels, as CSS gradients do, so a clear stop adds no dark
+     * fringe. A t outside the stops gives the first or the last colour.
+     */
     fun put(t: Double, out: DoubleArray) {
-        val i = (t.coerceIn(0.0, 1.0) * (red.size - 1) + 0.5).toInt()
+        val last = red.size - 1
+        if (at == null) {
+            put((t.coerceIn(0.0, 1.0) * last + 0.5).toInt(), out)
+            return
+        }
+        // The first stop whose offset is past t; a stop at t itself is behind it.
+        var next = 0
+        var end = at.size
+        while (next < end) {
+            val mid = (next + end) ushr 1
+            if (at[mid] <= t) next = mid + 1 else end = mid
+        }
+        if (next == 0 || next > last) {
+            put(if (next == 0) 0 else last, out)
+            return
+        }
+        val a = next - 1
+        val f = (t - at[a]) / (at[next] - at[a])
+        out[0] = red[a] + (red[next] - red[a]) * f
+        out[1] = green[a] + (green[next] - green[a]) * f
+        out[2] = blue[a] + (blue[next] - blue[a]) * f
+        out[3] = alpha[a] + (alpha[next] - alpha[a]) * f
+    }
+
+    private fun put(i: Int, out: DoubleArray) {
         out[0] = red[i]; out[1] = green[i]; out[2] = blue[i]; out[3] = alpha[i]
     }
 
     companion object {
-        /** Colours a gradient of stops is sampled at, enough that a step is under one level of a byte. */
-        const val STEPS = 1024
-
-        /** The samples of [table], or of [stops] when there is no table. Null when neither has a colour. */
-        fun of(stops: List<GradientStop>, table: ColorTable?): GradientSamples? = when {
-            table != null -> {
+        /** The colours of [table], or of [stops] when there is no table. Null when neither has a colour. */
+        fun of(stops: List<GradientStop>, table: ColorTable?): PreparedColors? {
+            if (table != null) {
                 val c = table.colors
-                val a = DoubleArray(c.size) { unit(c[it].alpha) }
-                GradientSamples(
-                    DoubleArray(c.size) { unit(c[it].red) * a[it] }, DoubleArray(c.size) { unit(c[it].green) * a[it] },
-                    DoubleArray(c.size) { unit(c[it].blue) * a[it] }, a,
-                )
+                return premultiplied(null, c.size, { c[it].red }, { c[it].green }, { c[it].blue }, { c[it].alpha })
             }
-            stops.isEmpty() -> null
-            else -> ofStops(stops)
+            if (stops.isEmpty()) return null
+            // Each offset is at least the one before it, so stops out of order make a hard step (SVG 1.1, 13.2.4).
+            val at = DoubleArray(stops.size)
+            var floorOffset = 0.0
+            for (i in at.indices) { floorOffset = max(floorOffset, unit(stops[i].offset)); at[i] = floorOffset }
+            return premultiplied(at, stops.size, { stops[it].red }, { stops[it].green }, { stops[it].blue }, { stops[it].alpha })
         }
 
-        /**
-         * Between two stops the colour moves in premultiplied channels, as CSS gradients do, so a
-         * clear stop adds no dark fringe.
-         */
-        private fun ofStops(stops: List<GradientStop>): GradientSamples {
-            val red = DoubleArray(STEPS)
-            val green = DoubleArray(STEPS)
-            val blue = DoubleArray(STEPS)
-            val alpha = DoubleArray(STEPS)
-            // Each offset is at least the one before it, so stops out of order make a hard step (SVG 1.1, 13.2.4).
-            val n = stops.size
-            val at = DoubleArray(n)
-            var floorOffset = 0.0
-            for (i in 0 until n) { floorOffset = max(floorOffset, unit(stops[i].offset)); at[i] = floorOffset }
-            val pa = DoubleArray(n) { unit(stops[it].alpha) }
-            val pr = DoubleArray(n) { unit(stops[it].red) * pa[it] }
-            val pg = DoubleArray(n) { unit(stops[it].green) * pa[it] }
-            val pb = DoubleArray(n) { unit(stops[it].blue) * pa[it] }
-            var next = 0
-            for (i in 0 until STEPS) {
-                val t = i / (STEPS - 1.0)
-                // The first stop whose offset is past t; a stop at t itself is behind it.
-                while (next < n && at[next] <= t) next++
-                val j = when {
-                    next == 0 -> 0
-                    next == n -> n - 1
-                    else -> -1
-                }
-                if (j >= 0) {
-                    red[i] = pr[j]; green[i] = pg[j]; blue[i] = pb[j]; alpha[i] = pa[j]
-                    continue
-                }
-                val a = next - 1
-                val span = at[next] - at[a]
-                val f = if (span > 0.0) (t - at[a]) / span else 1.0
-                red[i] = pr[a] + (pr[next] - pr[a]) * f
-                green[i] = pg[a] + (pg[next] - pg[a]) * f
-                blue[i] = pb[a] + (pb[next] - pb[a]) * f
-                alpha[i] = pa[a] + (pa[next] - pa[a]) * f
-            }
-            return GradientSamples(red, green, blue, alpha)
+        private inline fun premultiplied(
+            at: DoubleArray?, n: Int, red: (Int) -> Double, green: (Int) -> Double, blue: (Int) -> Double, alpha: (Int) -> Double,
+        ): PreparedColors {
+            val a = DoubleArray(n) { unit(alpha(it)) }
+            return PreparedColors(
+                at, DoubleArray(n) { unit(red(it)) * a[it] }, DoubleArray(n) { unit(green(it)) * a[it] }, DoubleArray(n) { unit(blue(it)) * a[it] }, a,
+            )
         }
     }
 }
 
-/** [t] brought into 0 to 1 by [start] below 0 and by [end] above 1, or NaN where nothing paints. */
+/**
+ * [t] as [start] changes it below 0 and [end] above 1, or NaN where nothing paints. A padded t stays
+ * outside 0 to 1, so [PreparedColors.put] can tell the pad from a stop that sits on the end.
+ */
 internal fun spreadT(t: Double, start: Spread, end: Spread): Double {
     if (t.isNaN() || t in 0.0..1.0) return t
     return when (if (t < 0.0) start else end) {
         Spread.None -> Double.NaN
-        Spread.Pad -> if (t < 0.0) 0.0 else 1.0
+        Spread.Pad -> t
         Spread.Repeat -> t - floor(t)
         Spread.Reflect -> {
             val m = t - 2 * floor(t / 2)
