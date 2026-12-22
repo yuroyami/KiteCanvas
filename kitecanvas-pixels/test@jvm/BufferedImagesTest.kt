@@ -6,13 +6,19 @@ import io.github.yuroyami.kitecanvas.pixels.testkit.TestPattern
 import io.github.yuroyami.kitecanvas.pixels.testkit.assertSamePixels
 import io.github.yuroyami.kitecanvas.pixels.testkit.checkerboard
 import io.github.yuroyami.kitecanvas.pixels.testkit.sourceOver
+import java.awt.color.ColorSpace
 import java.awt.image.BufferedImage
+import java.awt.image.DataBuffer
+import java.awt.image.DataBufferByte
 import java.awt.image.DataBufferInt
+import java.awt.image.DirectColorModel
+import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNotSame
 import kotlin.test.assertSame
+import kotlin.test.assertTrue
 
 class BufferedImagesTest {
 
@@ -151,6 +157,65 @@ class BufferedImagesTest {
         val buffer = image.toPixelBuffer()
         assertEquals(AlphaKind.Straight, buffer.alphaKind)
         assertSamePixels(expected, buffer, tolerance = 0)
+    }
+
+    /** An image whose colour model is not sRGB, with the usual masks. */
+    private fun linearImage(alpha: Boolean): BufferedImage {
+        val masks = if (alpha) intArrayOf(0xFF0000, 0xFF00, 0xFF, 0xFF000000.toInt()) else intArrayOf(0xFF0000, 0xFF00, 0xFF, 0)
+        val model = DirectColorModel(
+            ColorSpace.getInstance(ColorSpace.CS_LINEAR_RGB), if (alpha) 32 else 24, masks[0], masks[1], masks[2], masks[3], false, DataBuffer.TYPE_INT,
+        )
+        return BufferedImage(model, model.createCompatibleWritableRaster(2, 1), false, null)
+    }
+
+    @Test
+    fun aLinearImageIsConvertedToSrgb() {
+        for (alpha in listOf(true, false)) {
+            val image = linearImage(alpha)
+            image.raster.setDataElements(0, 0, 2, 1, intArrayOf(0xFF373737.toInt(), 0xFFFFFFFF.toInt()))
+            val buffer = image.toPixelBuffer()
+            assertEquals(image.getRGB(0, 0), buffer.argbAt(0, 0))
+            assertEquals(0xFF808080.toInt(), buffer.argbAt(0, 0))
+            assertFailsWith<IllegalArgumentException> { image.asPixelBuffer() }
+        }
+    }
+
+    @Test
+    fun everyImageTypeReadsTheSameAsGetRgb() {
+        val types = (BufferedImage.TYPE_INT_RGB..BufferedImage.TYPE_BYTE_INDEXED)
+        for (type in types) {
+            val whole = BufferedImage(TestPattern.WIDTH, TestPattern.HEIGHT, type)
+            fill(whole, TestPattern.create(PixelLayout.ArgbInt, AlphaKind.Straight))
+            for (image in listOf(whole, whole.getSubimage(2, 1, 3, 2))) {
+                val copy = image.toPixelBuffer()
+                for (y in 0..<image.height) for (x in 0..<image.width) {
+                    // Java divides by a premultiplied alpha with another rounding.
+                    val step = if (copy.alphaKind == AlphaKind.Premultiplied) 1 else 0
+                    val want = image.getRGB(x, y)
+                    val got = copy.argbAt(x, y)
+                    for (shift in 0..24 step 8) assertTrue(abs((want ushr shift and 255) - (got ushr shift and 255)) <= step, "type $type at ($x, $y)")
+                }
+                for ((layout, alphaKind) in TestPattern.formats) {
+                    val target = PixelBuffer.allocate(image.width, image.height, layout, alphaKind)
+                    image.readInto(target)
+                    assertSamePixels(copy.converted(layout, alphaKind), target)
+                }
+            }
+            assertFailsWith<IllegalArgumentException> { whole.readInto(PixelBuffer.allocate(1, 1, PixelLayout.ArgbInt, AlphaKind.Straight)) }
+        }
+    }
+
+    @Test
+    fun abgrImagesKeepTheirBytes() {
+        for ((type, kind) in listOf(BufferedImage.TYPE_4BYTE_ABGR to AlphaKind.Straight, BufferedImage.TYPE_4BYTE_ABGR_PRE to AlphaKind.Premultiplied)) {
+            val image = BufferedImage(TestPattern.WIDTH, TestPattern.HEIGHT, type)
+            val stored = TestPattern.create(PixelLayout.AbgrBytes, kind)
+            stored.bytes.copyInto((image.raster.dataBuffer as DataBufferByte).data)
+            val copy = image.toPixelBuffer()
+            assertEquals(PixelLayout.AbgrBytes, copy.layout)
+            assertSamePixels(stored, copy, tolerance = 0)
+            assertNotSame((image.raster.dataBuffer as DataBufferByte).data, copy.bytes)
+        }
     }
 
     private fun fill(image: BufferedImage, pixels: PixelBuffer) {

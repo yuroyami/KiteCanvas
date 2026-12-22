@@ -20,6 +20,7 @@ import io.github.yuroyami.kitecanvas.pixels.convertInto
 import io.github.yuroyami.kitecanvas.pixels.converted
 import io.github.yuroyami.kitecanvas.pixels.testkit.TestPattern
 import io.github.yuroyami.kitecanvas.pixels.testkit.assertSamePixels
+import io.github.yuroyami.kitecanvas.pixels.testkit.largestDifference
 import java.lang.management.ManagementFactory
 import kotlinx.atomicfu.locks.withLock
 import java.util.concurrent.atomic.AtomicBoolean
@@ -35,9 +36,6 @@ import org.jetbrains.skia.ColorType
 /** The live image on the JVM, where Compose draws with Skia. */
 class LiveImageTest {
 
-    private fun pairs(): List<Pair<PixelLayout, AlphaKind>> =
-        PixelLayout.entries.flatMap { layout -> AlphaKind.entries.map { layout to it } }
-
     private fun imageKind(alphaKind: AlphaKind) = if (alphaKind == AlphaKind.Opaque) AlphaKind.Opaque else AlphaKind.Premultiplied
 
     /** The test pattern with each colour channel inverted, so every pixel differs from the pattern. */
@@ -52,7 +50,7 @@ class LiveImageTest {
     @Test
     fun everyWriteShowsForEveryLayoutAndAlphaKind() {
         var largest = 0
-        for ((layout, alphaKind) in pairs()) {
+        for ((layout, alphaKind) in TestPattern.formats) {
             val live = LiveImage(TestPattern.WIDTH, TestPattern.HEIGHT, opaque = alphaKind == AlphaKind.Opaque)
             for (frame in listOf(TestPattern.create(layout, alphaKind), secondFrame(layout, alphaKind))) {
                 live.write(frame)

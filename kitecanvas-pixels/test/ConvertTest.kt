@@ -8,6 +8,7 @@ import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNotSame
+import kotlin.test.fail
 
 class ConvertTest {
 
@@ -48,6 +49,39 @@ class ConvertTest {
     fun mulDiv255RoundsHalfUp() {
         for (c in 0..255) for (a in 0..255) {
             assertEquals((2 * c * a + 255) / 510, mulDiv255(c, a), "c = $c, a = $a")
+        }
+    }
+
+    /** Every colour value under every alpha, through each pair of formats that changes the values. */
+    @Test
+    fun everyColourAndAlphaMatchesTheReferenceInEveryFormat() {
+        val ints = IntArray(256 * 256) { i -> val c = i and 255; ((i ushr 8) shl 24) or (c shl 16) or ((255 - c) shl 8) or (c xor 0x55) }
+        for (from in AlphaKind.entries) for (to in AlphaKind.entries) for (layout in PixelLayout.entries) {
+            val out = PixelBuffer.ofInts(ints, 256, 256, from).converted(layout, from).converted(layout, to).converted(PixelLayout.ArgbInt, to).ints
+            for (i in ints.indices) {
+                val p = ints[i]
+                val a = if (from == AlphaKind.Opaque) 255 else p ushr 24
+                fun channel(shift: Int): Int {
+                    val c = p ushr shift and 255
+                    return when {
+                        from == AlphaKind.Straight && to == AlphaKind.Premultiplied -> slowMul(c, a)
+                        from == AlphaKind.Premultiplied && to != AlphaKind.Premultiplied -> slowUnpremultiply(c, a)
+                        else -> c
+                    }
+                }
+                val want = ((if (to == AlphaKind.Opaque) 255 else a) shl 24) or (channel(16) shl 16) or (channel(8) shl 8) or channel(0)
+                if (want != out[i]) fail("$from to $to in $layout: ${p.toUInt().toString(16)} gives ${out[i].toUInt().toString(16)}, not ${want.toUInt().toString(16)}")
+            }
+        }
+    }
+
+    @Test
+    fun anEmptyBufferWithARowStrideConvertsToAnEmptyBuffer() {
+        for (kind in AlphaKind.entries) for (layout in PixelLayout.entries) {
+            val source = PixelBuffer.ofInts(IntArray(0), 0, 5, AlphaKind.Straight, rowStride = 10)
+            assertEquals(0, source.converted(layout, kind).width)
+            assertEquals(5, source.converted(layout, kind).height)
+            assertEquals(0, PixelBuffer.ofBytes(ByteArray(0), 0, 5, PixelLayout.RgbaBytes, kind, rowStride = 10).converted(layout, kind).width)
         }
     }
 

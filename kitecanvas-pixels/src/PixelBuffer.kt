@@ -93,6 +93,15 @@ public class PixelBuffer private constructor(
         return PixelBuffer(width, height, layout, alphaKind, rowStride, start, intArray, byteArray)
     }
 
+    /**
+     * Returns this buffer with [alphaKind] in place of its own. Shares the array and converts nothing.
+     *
+     * Use it when the producer of the pixels names the wrong kind, or when every alpha is 255.
+     * Use [converted] to change the values too.
+     */
+    public fun asAlphaKind(alphaKind: AlphaKind): PixelBuffer =
+        if (alphaKind == this.alphaKind) this else PixelBuffer(width, height, layout, alphaKind, rowStride, offset, intArray, byteArray)
+
     /** The index of the first array element of pixel [x], [y]. */
     internal fun elementIndex(x: Int, y: Int): Int =
         if (layout == PixelLayout.ArgbInt) offset + y * rowStride + x else offset + y * rowStride + x * 4
@@ -102,6 +111,20 @@ public class PixelBuffer private constructor(
 
     /** Factories that wrap a caller's array. */
     public companion object {
+        /**
+         * Returns a buffer with a new array of zeros, with no row padding and offset 0.
+         * Zeros are clear pixels, or black ones for [AlphaKind.Opaque].
+         * Throws [IllegalArgumentException] for a negative size, or when the pixels do not fit in one array.
+         */
+        @kotlin.jvm.JvmStatic
+        public fun allocate(width: Int, height: Int, layout: PixelLayout, alphaKind: AlphaKind): PixelBuffer {
+            require(width >= 0 && height >= 0) { "Size ${width}x$height is negative" }
+            if (layout == PixelLayout.ArgbInt) return ofInts(IntArray(intArrayPixelCount(width, height)), width, height, alphaKind)
+            val size = width.toLong() * height * 4
+            require(size <= Int.MAX_VALUE) { "A ${width}x$height buffer does not fit in one ByteArray" }
+            return ofBytes(ByteArray(size.toInt()), width, height, layout, alphaKind)
+        }
+
         /**
          * Wraps [pixels] as a [PixelLayout.ArgbInt] buffer. Does not copy.
          * The pixels must be 8-bit sRGB. The buffer cannot check this. A [PixelBuffer] stays 8-bit sRGB in every release.

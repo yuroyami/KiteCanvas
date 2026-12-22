@@ -23,6 +23,20 @@
   again before the blend, as ISO 32000-1, 11.4.8 asks. Only `KiteBlendMode.Normal` did so before. (#122)
 - A stroke of a tight curve has no spike in the middle of the curve any more. The `join` applies where two segments
   meet, and a turn inside one curve is round. (#123)
+- `PixelBuffer.allocate` makes a new clear buffer, and `PixelBuffer.asAlphaKind` reads the same array with another alpha
+  kind. Every platform image has `readInto(target)`, which reads into a buffer of any layout and alpha kind. (#148)
+- `BufferedImage` pixels in a colour space other than sRGB are converted. They were taken as sRGB. `asPixelBuffer` throws
+  for such an image. (#140)
+- `toPixelBuffer` keeps the bytes of a `TYPE_4BYTE_ABGR` or `TYPE_4BYTE_ABGR_PRE` image. It gives an `AbgrBytes` buffer, and
+  a premultiplied image is no longer changed to straight alpha. `TYPE_3BYTE_BGR` images read faster. (#146)
+- `toSkiaBitmap` takes a buffer with a row stride that is not a multiple of 4, and a part of a larger buffer no longer
+  brings the whole array along. A bitmap over the size of one array throws `IllegalArgumentException`. (#141, #143)
+- An empty buffer with a row stride converts to an empty buffer. It used to throw. (#142)
+- The conversions run one tight loop per format, for every platform. On the JVM, a Full HD frame from straight to
+  premultiplied ints takes less than half the time. (#144)
+- On Android, `toAndroidBitmap` hands premultiplied ints over with no conversion. (#147)
+- The test kit has `TestPattern.formats`, `TestPattern.createShapes`, a `createPadded` that takes the offset and the padding,
+  and `largestDifference`. (#150)
 
 ## 0.3.0 - 2026-12-21
 

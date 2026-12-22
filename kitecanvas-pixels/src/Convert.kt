@@ -17,15 +17,16 @@ public fun PixelBuffer.converted(layout: PixelLayout, alphaKind: AlphaKind): Pix
 
 /** The copy that [converted] returns: a new array with no row padding and offset 0, even when both already match. */
 internal fun PixelBuffer.copied(layout: PixelLayout, alphaKind: AlphaKind): PixelBuffer {
-    val pixels = width.toLong() * height
-    val target = if (layout == PixelLayout.ArgbInt) {
-        PixelBuffer.ofInts(IntArray(intArrayPixelCount(width, height)), width, height, alphaKind)
-    } else {
-        require(pixels * 4 <= Int.MAX_VALUE) { "A ${width}x$height buffer does not fit in one ByteArray" }
-        PixelBuffer.ofBytes(ByteArray((pixels * 4).toInt()), width, height, layout, alphaKind)
-    }
+    val target = PixelBuffer.allocate(width, height, layout, alphaKind)
     convertInto(target)
     return target
+}
+
+/** Throws [IllegalArgumentException] when [target] does not have the size of an image of [width] by [height]. */
+internal fun requireSameSize(target: PixelBuffer, width: Int, height: Int) {
+    require(target.width == width && target.height == height) {
+        "Target is ${target.width}x${target.height}, but the image is ${width}x$height"
+    }
 }
 
 /**
@@ -82,16 +83,24 @@ private fun PixelBuffer.sharesArrayWith(target: PixelBuffer): Boolean = when {
     else -> target.layout != PixelLayout.ArgbInt && bytes === target.bytes
 }
 
-/** The conversion. The callers check the sizes. */
+/** The conversion. The callers check the sizes. Each alpha rule has a loop of its own. */
 private fun PixelBuffer.convertRows(target: PixelBuffer, firstRow: Int, rows: Int) {
-    val op = alphaOp(alphaKind, target.alphaKind)
+    // An empty buffer can have a row stride that leads past the end of its array.
+    if (width == 0 || rows == 0) return
+    val to = target.alphaKind
+    val bothBytes = layout != PixelLayout.ArgbInt && target.layout != PixelLayout.ArgbInt
     when {
-        layout == target.layout && op == OP_COPY -> copyRows(target, firstRow, rows)
-        layout == PixelLayout.ArgbInt && target.layout == PixelLayout.ArgbInt && op == OP_SET_OPAQUE ->
-            setOpaqueIntRows(target, firstRow, rows)
-        layout != PixelLayout.ArgbInt && target.layout != PixelLayout.ArgbInt && (op == OP_COPY || op == OP_SET_OPAQUE) ->
-            reorderByteRows(target, firstRow, rows, opaque = op == OP_SET_OPAQUE)
-        else -> convertPixelRows(target, firstRow, rows, op)
+        // An opaque source has no real alpha, so every target gets 255, an opaque target too.
+        alphaKind == AlphaKind.Opaque || alphaKind == AlphaKind.Straight && to == AlphaKind.Opaque ->
+            if (bothBytes) reorderByteRows(target, firstRow, rows, opaque = true) else setOpaqueRows(target, firstRow, rows)
+        alphaKind == to -> when {
+            layout == target.layout -> copyRows(target, firstRow, rows)
+            bothBytes -> reorderByteRows(target, firstRow, rows, opaque = false)
+            else -> repackRows(target, firstRow, rows)
+        }
+        to == AlphaKind.Premultiplied -> premultiplyRows(target, firstRow, rows)
+        to == AlphaKind.Straight -> unpremultiplyRows(target, firstRow, rows)
+        else -> unpremultiplyOpaqueRows(target, firstRow, rows)
     }
 }
 
@@ -111,24 +120,9 @@ private fun PixelBuffer.copyRows(target: PixelBuffer, firstRow: Int, rows: Int) 
     }
 }
 
-/** ArgbInt to ArgbInt with alpha 255 in every pixel. */
-private fun PixelBuffer.setOpaqueIntRows(target: PixelBuffer, firstRow: Int, rows: Int) {
-    val src = ints
-    val dst = target.ints
-    for (y in 0..<rows) {
-        var si = offset + (firstRow + y) * rowStride
-        var di = target.offset + y * target.rowStride
-        repeat(width) {
-            dst[di] = src[si] or OPAQUE_BITS
-            si++
-            di++
-        }
-    }
-}
-
 /**
  * Byte layout to byte layout, with the alpha copied, or set to 255 when [opaque].
- * It moves bytes and packs no pixel. It reads the four bytes of a pixel before it writes any,
+ * It moves bytes and packs no pixel, which is three times as fast as [eachPixel]. It reads the four bytes of a pixel before it writes any,
  * so it also runs in place.
  */
 private fun PixelBuffer.reorderByteRows(target: PixelBuffer, firstRow: Int, rows: Int, opaque: Boolean) {
@@ -136,13 +130,12 @@ private fun PixelBuffer.reorderByteRows(target: PixelBuffer, firstRow: Int, rows
     val dst = target.bytes
     val sa = alphaIndex(layout)
     val sr = redIndex(layout)
+    val sg = greenIndex(layout)
     val sb = blueIndex(layout)
     val da = alphaIndex(target.layout)
     val dr = redIndex(target.layout)
+    val dg = greenIndex(target.layout)
     val db = blueIndex(target.layout)
-    // Every byte layout keeps green next to the middle: alpha first puts it at 2, alpha last at 1.
-    val sg = if (sa == 0) 2 else 1
-    val dg = if (da == 0) 2 else 1
     for (y in 0..<rows) {
         var si = offset + (firstRow + y) * rowStride
         var di = target.offset + y * target.rowStride
@@ -161,6 +154,84 @@ private fun PixelBuffer.reorderByteRows(target: PixelBuffer, firstRow: Int, rows
     }
 }
 
+private fun PixelBuffer.setOpaqueRows(target: PixelBuffer, firstRow: Int, rows: Int) =
+    eachPixel(target, firstRow, rows) { it or OPAQUE_BITS }
+
+private fun PixelBuffer.repackRows(target: PixelBuffer, firstRow: Int, rows: Int) =
+    eachPixel(target, firstRow, rows) { it }
+
+private fun PixelBuffer.premultiplyRows(target: PixelBuffer, firstRow: Int, rows: Int) =
+    eachPixel(target, firstRow, rows) { premultiplyArgb(it) }
+
+private fun PixelBuffer.unpremultiplyRows(target: PixelBuffer, firstRow: Int, rows: Int) {
+    val reciprocals = RECIPROCALS
+    eachPixel(target, firstRow, rows) { unpremultiplyArgb(it, reciprocals) }
+}
+
+private fun PixelBuffer.unpremultiplyOpaqueRows(target: PixelBuffer, firstRow: Int, rows: Int) {
+    val reciprocals = RECIPROCALS
+    eachPixel(target, firstRow, rows) { unpremultiplyArgb(it, reciprocals) or OPAQUE_BITS }
+}
+
+/**
+ * Writes [op] of each packed pixel into [target]. Each pair of array types has a loop of its own, and the channel
+ * order is read once. A pixel is read whole before it is written, so the loops also run in place.
+ */
+private inline fun PixelBuffer.eachPixel(target: PixelBuffer, firstRow: Int, rows: Int, op: (Int) -> Int) {
+    val fromInts = layout == PixelLayout.ArgbInt
+    val toInts = target.layout == PixelLayout.ArgbInt
+    val sa = alphaIndex(layout); val sr = redIndex(layout); val sg = greenIndex(layout); val sb = blueIndex(layout)
+    val da = alphaIndex(target.layout); val dr = redIndex(target.layout); val dg = greenIndex(target.layout); val db = blueIndex(target.layout)
+    val n = width
+    for (y in 0..<rows) {
+        var si = offset + (firstRow + y) * rowStride
+        var di = target.offset + y * target.rowStride
+        if (fromInts) {
+            val src = ints
+            if (toInts) {
+                val dst = target.ints
+                for (x in 0..<n) dst[di + x] = op(src[si + x])
+            } else {
+                val dst = target.bytes
+                for (x in 0..<n) {
+                    val p = op(src[si + x])
+                    dst[di + da] = (p ushr 24).toByte()
+                    dst[di + dr] = (p ushr 16).toByte()
+                    dst[di + dg] = (p ushr 8).toByte()
+                    dst[di + db] = p.toByte()
+                    di += 4
+                }
+            }
+        } else {
+            val src = bytes
+            if (toInts) {
+                val dst = target.ints
+                for (x in 0..<n) {
+                    dst[di + x] = op(
+                        (src[si + sa].toInt() shl 24) or ((src[si + sr].toInt() and 0xFF) shl 16) or
+                            ((src[si + sg].toInt() and 0xFF) shl 8) or (src[si + sb].toInt() and 0xFF),
+                    )
+                    si += 4
+                }
+            } else {
+                val dst = target.bytes
+                for (x in 0..<n) {
+                    val p = op(
+                        (src[si + sa].toInt() shl 24) or ((src[si + sr].toInt() and 0xFF) shl 16) or
+                            ((src[si + sg].toInt() and 0xFF) shl 8) or (src[si + sb].toInt() and 0xFF),
+                    )
+                    dst[di + da] = (p ushr 24).toByte()
+                    dst[di + dr] = (p ushr 16).toByte()
+                    dst[di + dg] = (p ushr 8).toByte()
+                    dst[di + db] = p.toByte()
+                    si += 4
+                    di += 4
+                }
+            }
+        }
+    }
+}
+
 private fun alphaIndex(layout: PixelLayout): Int = when (layout) {
     PixelLayout.RgbaBytes, PixelLayout.BgraBytes -> 3
     else -> 0
@@ -173,49 +244,14 @@ private fun redIndex(layout: PixelLayout): Int = when (layout) {
     else -> 3
 }
 
+/** Every byte layout keeps green next to the middle: alpha first puts it at 2, alpha last at 1. */
+private fun greenIndex(layout: PixelLayout): Int = if (alphaIndex(layout) == 0) 2 else 1
+
 private fun blueIndex(layout: PixelLayout): Int = when (layout) {
     PixelLayout.RgbaBytes -> 2
     PixelLayout.BgraBytes -> 0
     PixelLayout.ArgbBytes -> 3
     else -> 1
-}
-
-/** The per-pixel loop, for every case that changes the colour values or crosses between ints and bytes. */
-private fun PixelBuffer.convertPixelRows(target: PixelBuffer, firstRow: Int, rows: Int, op: Int) {
-    val srcInts = if (layout == PixelLayout.ArgbInt) ints else null
-    val srcBytes = if (layout == PixelLayout.ArgbInt) null else bytes
-    val dstInts = if (target.layout == PixelLayout.ArgbInt) target.ints else null
-    val dstBytes = if (target.layout == PixelLayout.ArgbInt) null else target.bytes
-
-    val srcLayout = layout
-    val dstLayout = target.layout
-    val srcStep = if (srcLayout == PixelLayout.ArgbInt) 1 else 4
-    val dstStep = if (dstLayout == PixelLayout.ArgbInt) 1 else 4
-    for (y in 0..<rows) {
-        var si = offset + (firstRow + y) * rowStride
-        var di = target.offset + y * target.rowStride
-        for (x in 0..<width) {
-            // The read packs all four channels into one Int, so an in-place write is safe.
-            val p = applyAlphaOp(readArgb(srcLayout, srcInts, srcBytes, si), op)
-            writeArgb(dstLayout, dstInts, dstBytes, di, p)
-            si += srcStep
-            di += dstStep
-        }
-    }
-}
-
-private const val OP_COPY = 0
-private const val OP_SET_OPAQUE = 1
-private const val OP_PREMULTIPLY = 2
-private const val OP_UNPREMULTIPLY = 3
-private const val OP_UNPREMULTIPLY_OPAQUE = 4
-
-private fun alphaOp(from: AlphaKind, to: AlphaKind): Int = when {
-    // An opaque source has no real alpha, so every target gets 255, an opaque target too.
-    from == AlphaKind.Opaque -> OP_SET_OPAQUE
-    from == to -> OP_COPY
-    from == AlphaKind.Straight -> if (to == AlphaKind.Premultiplied) OP_PREMULTIPLY else OP_SET_OPAQUE
-    else -> if (to == AlphaKind.Straight) OP_UNPREMULTIPLY else OP_UNPREMULTIPLY_OPAQUE
 }
 
 /** Reads the stored channels at [i] as `0xAARRGGBB`. [i] is an int index for [PixelLayout.ArgbInt], else a byte index. */
@@ -228,18 +264,6 @@ internal inline fun readArgb(layout: PixelLayout, ints: IntArray?, bytes: ByteAr
     PixelLayout.AbgrBytes -> packBytes(bytes!!, i, aAt = 0, rAt = 3, gAt = 2, bAt = 1)
 }
 
-/** Writes `0xAARRGGBB` pixel [p] at [i]. [i] is an int index for [PixelLayout.ArgbInt], else a byte index. */
-@Suppress("NOTHING_TO_INLINE")
-internal inline fun writeArgb(layout: PixelLayout, ints: IntArray?, bytes: ByteArray?, i: Int, p: Int) {
-    when (layout) {
-        PixelLayout.ArgbInt -> ints!![i] = p
-        PixelLayout.RgbaBytes -> unpackBytes(bytes!!, i, p, aAt = 3, rAt = 0, gAt = 1, bAt = 2)
-        PixelLayout.BgraBytes -> unpackBytes(bytes!!, i, p, aAt = 3, rAt = 2, gAt = 1, bAt = 0)
-        PixelLayout.ArgbBytes -> unpackBytes(bytes!!, i, p, aAt = 0, rAt = 1, gAt = 2, bAt = 3)
-        PixelLayout.AbgrBytes -> unpackBytes(bytes!!, i, p, aAt = 0, rAt = 3, gAt = 2, bAt = 1)
-    }
-}
-
 @Suppress("NOTHING_TO_INLINE")
 private inline fun packBytes(bs: ByteArray, i: Int, aAt: Int, rAt: Int, gAt: Int, bAt: Int): Int = pack(
     bs[i + aAt].toInt() and 0xFF,
@@ -247,29 +271,6 @@ private inline fun packBytes(bs: ByteArray, i: Int, aAt: Int, rAt: Int, gAt: Int
     bs[i + gAt].toInt() and 0xFF,
     bs[i + bAt].toInt() and 0xFF,
 )
-
-@Suppress("NOTHING_TO_INLINE")
-private inline fun unpackBytes(bs: ByteArray, i: Int, p: Int, aAt: Int, rAt: Int, gAt: Int, bAt: Int) {
-    bs[i + aAt] = (p ushr 24).toByte()
-    bs[i + rAt] = (p shr 16).toByte()
-    bs[i + gAt] = (p shr 8).toByte()
-    bs[i + bAt] = p.toByte()
-}
-
-@Suppress("NOTHING_TO_INLINE")
-private inline fun applyAlphaOp(p: Int, op: Int): Int {
-    if (op == OP_COPY) return p
-    if (op == OP_SET_OPAQUE) return p or OPAQUE_BITS
-    val a = p ushr 24
-    val r = (p shr 16) and 0xFF
-    val g = (p shr 8) and 0xFF
-    val b = p and 0xFF
-    return when (op) {
-        OP_PREMULTIPLY -> pack(a, mulDiv255(r, a), mulDiv255(g, a), mulDiv255(b, a))
-        OP_UNPREMULTIPLY -> pack(a, unpremultiply(r, a), unpremultiply(g, a), unpremultiply(b, a))
-        else -> pack(255, unpremultiply(r, a), unpremultiply(g, a), unpremultiply(b, a))
-    }
-}
 
 private const val OPAQUE_BITS: Int = -0x1000000
 

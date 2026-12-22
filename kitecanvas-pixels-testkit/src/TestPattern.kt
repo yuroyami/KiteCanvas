@@ -5,6 +5,7 @@ package io.github.yuroyami.kitecanvas.pixels.testkit
 import io.github.yuroyami.kitecanvas.pixels.AlphaKind
 import io.github.yuroyami.kitecanvas.pixels.PixelBuffer
 import io.github.yuroyami.kitecanvas.pixels.PixelLayout
+import io.github.yuroyami.kitecanvas.pixels.convertInto
 import io.github.yuroyami.kitecanvas.pixels.converted
 
 /**
@@ -46,20 +47,49 @@ public object TestPattern {
      * For a byte layout, the offset and the padding are not multiples of 4.
      * The pixels equal those of [create].
      */
-    public fun createPadded(layout: PixelLayout, alphaKind: AlphaKind): PixelBuffer {
+    public fun createPadded(layout: PixelLayout, alphaKind: AlphaKind): PixelBuffer =
+        if (layout == PixelLayout.ArgbInt) createPadded(layout, alphaKind, OFFSET_INTS, PADDING_INTS)
+        else createPadded(layout, alphaKind, OFFSET_BYTES, PADDING_BYTES)
+
+    /**
+     * Returns the pattern in [layout] with [alphaKind], with the first row at element [offset] of a larger array and
+     * [padding] elements after each row. A new buffer on each call.
+     *
+     * [offset] and [padding] count ints for [PixelLayout.ArgbInt] and bytes for the byte layouts.
+     * An [offset] of 0 with padding catches a hand-off that has a short path for offset 0.
+     * Throws [IllegalArgumentException] for a negative [offset] or [padding].
+     */
+    public fun createPadded(layout: PixelLayout, alphaKind: AlphaKind, offset: Int, padding: Int): PixelBuffer {
+        require(offset >= 0 && padding >= 0) { "offset $offset or padding $padding is negative" }
         val tight = create(layout, alphaKind)
         if (layout == PixelLayout.ArgbInt) {
-            val stride = WIDTH + PADDING_INTS
-            val ints = IntArray(OFFSET_INTS + stride * HEIGHT + PADDING_INTS) { MARKER_INT }
-            for (y in 0..<HEIGHT) tight.ints.copyInto(ints, OFFSET_INTS + y * stride, y * WIDTH, y * WIDTH + WIDTH)
-            return PixelBuffer.ofInts(ints, WIDTH, HEIGHT, alphaKind, stride, OFFSET_INTS)
+            val stride = WIDTH + padding
+            val ints = IntArray(offset + stride * HEIGHT + PADDING_INTS) { MARKER_INT }
+            val target = PixelBuffer.ofInts(ints, WIDTH, HEIGHT, alphaKind, stride, offset)
+            tight.convertInto(target)
+            return target
         }
-        val row = WIDTH * 4
-        val stride = row + PADDING_BYTES
-        val bytes = ByteArray(OFFSET_BYTES + stride * HEIGHT + PADDING_BYTES) { MARKER_BYTE }
-        for (y in 0..<HEIGHT) tight.bytes.copyInto(bytes, OFFSET_BYTES + y * stride, y * row, y * row + row)
-        return PixelBuffer.ofBytes(bytes, WIDTH, HEIGHT, layout, alphaKind, stride, OFFSET_BYTES)
+        val stride = WIDTH * 4 + padding
+        val bytes = ByteArray(offset + stride * HEIGHT + PADDING_BYTES) { MARKER_BYTE }
+        val target = PixelBuffer.ofBytes(bytes, WIDTH, HEIGHT, layout, alphaKind, stride, offset)
+        tight.convertInto(target)
+        return target
     }
+
+    /** Every pair of a layout and an alpha kind, for a test that runs a hand-off with each. */
+    public val formats: List<Pair<PixelLayout, AlphaKind>> =
+        PixelLayout.entries.flatMap { layout -> AlphaKind.entries.map { layout to it } }
+
+    /**
+     * The pattern in [layout] with [alphaKind] in every shape that a hand-off can meet: with no padding, with an
+     * offset and padding, and with padding at offset 0. New buffers on each call.
+     */
+    public fun createShapes(layout: PixelLayout, alphaKind: AlphaKind): List<PixelBuffer> = listOf(
+        create(layout, alphaKind),
+        createPadded(layout, alphaKind),
+        createPadded(layout, alphaKind, offset = 0, padding = if (layout == PixelLayout.ArgbInt) PADDING_INTS else PADDING_BYTES),
+        createPadded(layout, alphaKind, offset = 0, padding = if (layout == PixelLayout.ArgbInt) 1 else 4),
+    )
 
     private const val OFFSET_INTS = 3
     private const val PADDING_INTS = 2

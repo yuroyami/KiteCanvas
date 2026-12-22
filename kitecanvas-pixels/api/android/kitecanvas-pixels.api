@@ -8,6 +8,7 @@ public final class io/github/yuroyami/kitecanvas/pixels/AlphaKind : java/lang/En
 }
 
 public final class io/github/yuroyami/kitecanvas/pixels/AndroidBitmaps {
+	public static final fun readInto (Landroid/graphics/Bitmap;Lio/github/yuroyami/kitecanvas/pixels/PixelBuffer;)V
 	public static final fun toAndroidBitmap (Lio/github/yuroyami/kitecanvas/pixels/PixelBuffer;)Landroid/graphics/Bitmap;
 	public static final fun toAndroidBitmap (Lio/github/yuroyami/kitecanvas/pixels/PixelBuffer;Landroid/graphics/Bitmap;)Landroid/graphics/Bitmap;
 	public static synthetic fun toAndroidBitmap$default (Lio/github/yuroyami/kitecanvas/pixels/PixelBuffer;Landroid/graphics/Bitmap;ILjava/lang/Object;)Landroid/graphics/Bitmap;
@@ -19,7 +20,9 @@ public abstract interface annotation class io/github/yuroyami/kitecanvas/pixels/
 
 public final class io/github/yuroyami/kitecanvas/pixels/PixelBuffer {
 	public static final field Companion Lio/github/yuroyami/kitecanvas/pixels/PixelBuffer$Companion;
+	public static final fun allocate (IILio/github/yuroyami/kitecanvas/pixels/PixelLayout;Lio/github/yuroyami/kitecanvas/pixels/AlphaKind;)Lio/github/yuroyami/kitecanvas/pixels/PixelBuffer;
 	public final fun argbAt (II)I
+	public final fun asAlphaKind (Lio/github/yuroyami/kitecanvas/pixels/AlphaKind;)Lio/github/yuroyami/kitecanvas/pixels/PixelBuffer;
 	public final fun getAlphaKind ()Lio/github/yuroyami/kitecanvas/pixels/AlphaKind;
 	public final fun getBytes ()[B
 	public final fun getHeight ()I
@@ -39,6 +42,7 @@ public final class io/github/yuroyami/kitecanvas/pixels/PixelBuffer {
 }
 
 public final class io/github/yuroyami/kitecanvas/pixels/PixelBuffer$Companion {
+	public final fun allocate (IILio/github/yuroyami/kitecanvas/pixels/PixelLayout;Lio/github/yuroyami/kitecanvas/pixels/AlphaKind;)Lio/github/yuroyami/kitecanvas/pixels/PixelBuffer;
 	public final fun ofBytes ([BIILio/github/yuroyami/kitecanvas/pixels/PixelLayout;Lio/github/yuroyami/kitecanvas/pixels/AlphaKind;)Lio/github/yuroyami/kitecanvas/pixels/PixelBuffer;
 	public final fun ofBytes ([BIILio/github/yuroyami/kitecanvas/pixels/PixelLayout;Lio/github/yuroyami/kitecanvas/pixels/AlphaKind;I)Lio/github/yuroyami/kitecanvas/pixels/PixelBuffer;
 	public final fun ofBytes ([BIILio/github/yuroyami/kitecanvas/pixels/PixelLayout;Lio/github/yuroyami/kitecanvas/pixels/AlphaKind;II)Lio/github/yuroyami/kitecanvas/pixels/PixelBuffer;

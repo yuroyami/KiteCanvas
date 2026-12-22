@@ -10,6 +10,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.yuroyami.kitecanvas.pixels.AlphaKind
 import io.github.yuroyami.kitecanvas.pixels.PixelBuffer
 import io.github.yuroyami.kitecanvas.pixels.PixelLayout
+import io.github.yuroyami.kitecanvas.pixels.convertInto
 import io.github.yuroyami.kitecanvas.pixels.converted
 import io.github.yuroyami.kitecanvas.pixels.testkit.TestPattern
 import io.github.yuroyami.kitecanvas.pixels.testkit.assertSamePixels
@@ -107,6 +108,24 @@ class AndroidBitmapsDeviceTest {
             bitmap.setHasAlpha(alphaKind != AlphaKind.Opaque)
             val kind = imageKind(alphaKind)
             assertSamePixels(pattern.converted(PixelLayout.ArgbInt, kind), bitmap.toPixelBuffer().converted(PixelLayout.ArgbInt, kind), tolerance = 0)
+        }
+    }
+
+    @Test
+    fun everyPremultipliedValueIsStoredAsItIs() {
+        // Every colour that fits under every alpha, so a detour through straight colours shows.
+        val ints = IntArray(256 * 256) { i -> val a = i ushr 8; val c = (i and 255) * a / 255; (a shl 24) or (c shl 16) or ((a - c) shl 8) or c }
+        for (layout in PixelLayout.entries) for (stride in listOf(256, 259)) {
+            val tight = PixelBuffer.ofInts(ints, 256, 256, AlphaKind.Premultiplied)
+            val source = if (layout == PixelLayout.ArgbInt) {
+                PixelBuffer.ofInts(IntArray(stride * 256), 256, 256, AlphaKind.Premultiplied, stride)
+            } else {
+                PixelBuffer.ofBytes(ByteArray(stride * 4 * 256), 256, 256, layout, AlphaKind.Premultiplied, stride * 4)
+            }
+            tight.convertInto(source)
+            val bitmap = source.toAndroidBitmap()
+            assertTrue(bitmap.isPremultiplied, "$layout")
+            assertSamePixels(tight, bitmap.stored(), tolerance = 0)
         }
     }
 

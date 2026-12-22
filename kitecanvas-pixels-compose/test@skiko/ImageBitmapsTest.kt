@@ -12,7 +12,7 @@ import io.github.yuroyami.kitecanvas.pixels.PixelLayout
 import io.github.yuroyami.kitecanvas.pixels.converted
 import io.github.yuroyami.kitecanvas.pixels.testkit.TestPattern
 import io.github.yuroyami.kitecanvas.pixels.testkit.assertSamePixels
-import kotlin.math.abs
+import io.github.yuroyami.kitecanvas.pixels.testkit.largestDifference
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -36,16 +36,12 @@ class ImageBitmapsTest {
         assertFailsWith<IllegalArgumentException> { foreignImage.toPixelBuffer() }
     }
 
-    private fun pairs(): List<Pair<PixelLayout, AlphaKind>> =
-        PixelLayout.entries.flatMap { layout -> AlphaKind.entries.map { layout to it } }
-
     private fun imageKind(alphaKind: AlphaKind) = if (alphaKind == AlphaKind.Opaque) AlphaKind.Opaque else AlphaKind.Premultiplied
 
     @Test
     fun patternSurvivesARoundTripForEveryLayoutAndAlphaKind() {
         var largest = 0
-        for ((layout, alphaKind) in pairs()) for (padded in listOf(false, true)) {
-            val source = if (padded) TestPattern.createPadded(layout, alphaKind) else TestPattern.create(layout, alphaKind)
+        for ((layout, alphaKind) in TestPattern.formats) for (source in TestPattern.createShapes(layout, alphaKind)) {
             val back = source.toImageBitmap().toPixelBuffer()
             val expected = TestPattern.create(layout, alphaKind).converted(layout, imageKind(alphaKind))
             largest = maxOf(largest, largestDifference(expected, back))
@@ -55,8 +51,21 @@ class ImageBitmapsTest {
     }
 
     @Test
+    fun readIntoGivesThePixelsInEveryFormat() {
+        for (kind in AlphaKind.entries) {
+            val image = TestPattern.create(PixelLayout.ArgbInt, kind).toImageBitmap()
+            val copy = image.toPixelBuffer()
+            for ((layout, alphaKind) in TestPattern.formats) for (target in TestPattern.createShapes(layout, alphaKind)) {
+                image.readInto(target)
+                assertSamePixels(copy.converted(layout, alphaKind), target)
+            }
+            assertFailsWith<IllegalArgumentException> { image.readInto(PixelBuffer.allocate(1, 1, PixelLayout.ArgbInt, kind)) }
+        }
+    }
+
+    @Test
     fun sizeAndAlphaFollowTheBuffer() {
-        for ((layout, alphaKind) in pairs()) {
+        for ((layout, alphaKind) in TestPattern.formats) {
             val image = TestPattern.create(layout, alphaKind).toImageBitmap()
             assertEquals(TestPattern.WIDTH, image.width, "$layout $alphaKind")
             assertEquals(TestPattern.HEIGHT, image.height, "$layout $alphaKind")
@@ -67,7 +76,7 @@ class ImageBitmapsTest {
     @Test
     fun composeReadsTheRightChannelsAndAlpha() {
         var largest = 0
-        for ((layout, alphaKind) in pairs()) {
+        for ((layout, alphaKind) in TestPattern.formats) {
             val image = TestPattern.create(layout, alphaKind).toImageBitmap()
             val ints = IntArray(image.width * image.height)
             // Compose gives straight ARGB ints.
@@ -82,21 +91,3 @@ class ImageBitmapsTest {
         println("readPixels: largest difference $largest")
     }
 }
-
-/**
- * The largest difference of one stored channel between two buffers of the same size and alpha kind.
- * Skips alpha for opaque buffers.
- */
-internal fun largestDifference(expected: PixelBuffer, actual: PixelBuffer): Int {
-    // Ints with no row padding, in each buffer's own alpha kind, so the stored values stay as they are.
-    val e = expected.converted(PixelLayout.ArgbInt, expected.alphaKind).copyTight()
-    val a = actual.converted(PixelLayout.ArgbInt, actual.alphaKind).copyTight()
-    val firstShift = if (expected.alphaKind == AlphaKind.Opaque) 16 else 24
-    var largest = 0
-    for (i in e.indices) for (shift in firstShift downTo 0 step 8) {
-        largest = maxOf(largest, abs(((e[i] ushr shift) and 0xFF) - ((a[i] ushr shift) and 0xFF)))
-    }
-    return largest
-}
-
-private fun PixelBuffer.copyTight(): IntArray = IntArray(width * height) { ints[offset + (it / width) * rowStride + it % width] }

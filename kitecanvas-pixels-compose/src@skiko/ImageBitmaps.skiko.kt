@@ -10,7 +10,10 @@ import androidx.compose.ui.graphics.asSkiaBitmap
 import io.github.yuroyami.kitecanvas.pixels.PixelBuffer
 import io.github.yuroyami.kitecanvas.pixels.skia.toPixelBuffer
 import io.github.yuroyami.kitecanvas.pixels.skia.toSkiaBitmap
+import io.github.yuroyami.kitecanvas.pixels.skia.readInto
 
 public actual fun PixelBuffer.toImageBitmap(): ImageBitmap = toSkiaBitmap().asComposeImageBitmap()
 
 public actual fun ImageBitmap.toPixelBuffer(): PixelBuffer = platformBitmap { asSkiaBitmap() }.toPixelBuffer()
+
+public actual fun ImageBitmap.readInto(target: PixelBuffer): Unit = platformBitmap { asSkiaBitmap() }.readInto(target)

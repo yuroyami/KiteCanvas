@@ -2,6 +2,7 @@ public final class io/github/yuroyami/kitecanvas/pixels/testkit/AssertSamePixels
 	public static final fun assertSamePixels (Lio/github/yuroyami/kitecanvas/pixels/PixelBuffer;Lio/github/yuroyami/kitecanvas/pixels/PixelBuffer;)V
 	public static final fun assertSamePixels (Lio/github/yuroyami/kitecanvas/pixels/PixelBuffer;Lio/github/yuroyami/kitecanvas/pixels/PixelBuffer;I)V
 	public static synthetic fun assertSamePixels$default (Lio/github/yuroyami/kitecanvas/pixels/PixelBuffer;Lio/github/yuroyami/kitecanvas/pixels/PixelBuffer;IILjava/lang/Object;)V
+	public static final fun largestDifference (Lio/github/yuroyami/kitecanvas/pixels/PixelBuffer;Lio/github/yuroyami/kitecanvas/pixels/PixelBuffer;)I
 }
 
 public final class io/github/yuroyami/kitecanvas/pixels/testkit/Checkerboard {
@@ -20,5 +21,8 @@ public final class io/github/yuroyami/kitecanvas/pixels/testkit/TestPattern {
 	public static final field WIDTH I
 	public final fun create (Lio/github/yuroyami/kitecanvas/pixels/PixelLayout;Lio/github/yuroyami/kitecanvas/pixels/AlphaKind;)Lio/github/yuroyami/kitecanvas/pixels/PixelBuffer;
 	public final fun createPadded (Lio/github/yuroyami/kitecanvas/pixels/PixelLayout;Lio/github/yuroyami/kitecanvas/pixels/AlphaKind;)Lio/github/yuroyami/kitecanvas/pixels/PixelBuffer;
+	public final fun createPadded (Lio/github/yuroyami/kitecanvas/pixels/PixelLayout;Lio/github/yuroyami/kitecanvas/pixels/AlphaKind;II)Lio/github/yuroyami/kitecanvas/pixels/PixelBuffer;
+	public final fun createShapes (Lio/github/yuroyami/kitecanvas/pixels/PixelLayout;Lio/github/yuroyami/kitecanvas/pixels/AlphaKind;)Ljava/util/List;
+	public final fun getFormats ()Ljava/util/List;
 }
 

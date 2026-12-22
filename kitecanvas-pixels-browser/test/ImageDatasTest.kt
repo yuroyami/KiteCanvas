@@ -12,6 +12,7 @@ import io.github.yuroyami.kitecanvas.pixels.converted
 import io.github.yuroyami.kitecanvas.pixels.testkit.TestPattern
 import io.github.yuroyami.kitecanvas.pixels.testkit.assertSamePixels
 import io.github.yuroyami.kitecanvas.pixels.testkit.checkerboard
+import io.github.yuroyami.kitecanvas.pixels.testkit.largestDifference
 import io.github.yuroyami.kitecanvas.pixels.testkit.sourceOver
 import org.w3c.dom.ImageData
 import kotlin.test.Test
@@ -23,17 +24,13 @@ class ImageDatasTest {
     private val w = TestPattern.WIDTH
     private val h = TestPattern.HEIGHT
 
-    private fun pairs(): List<Pair<PixelLayout, AlphaKind>> =
-        PixelLayout.entries.flatMap { layout -> AlphaKind.entries.map { layout to it } }
-
     /** The bytes of [image] as JavaScript reads them, 0 to 255, through a path that does not use [bytesOf]. */
     private fun dataOf(image: ImageData): IntArray = IntArray(image.width * image.height * 4) { byteAt(image, it) }
 
     @Test
     fun imageDataHoldsTheStraightRgbaBytesForEveryLayoutAndAlphaKind() {
-        for ((layout, alphaKind) in pairs()) for (padded in listOf(false, true)) {
-            val source = if (padded) TestPattern.createPadded(layout, alphaKind) else TestPattern.create(layout, alphaKind)
-            val name = "$layout $alphaKind padded $padded"
+        for ((layout, alphaKind) in TestPattern.formats) for (source in TestPattern.createShapes(layout, alphaKind)) {
+            val name = "$layout $alphaKind, rowStride ${source.rowStride}, offset ${source.offset}"
             val image = source.toImageData()
             assertEquals(w, image.width, name)
             assertEquals(h, image.height, name)
@@ -91,7 +88,7 @@ class ImageDatasTest {
 
     @Test
     fun patternSurvivesARoundTrip() {
-        for ((layout, alphaKind) in pairs()) {
+        for ((layout, alphaKind) in TestPattern.formats) {
             val back = TestPattern.createPadded(layout, alphaKind).toImageData().toPixelBuffer()
             val expected = TestPattern.create(layout, alphaKind).converted(PixelLayout.RgbaBytes, AlphaKind.Straight)
             assertSamePixels(expected, back, tolerance = 0)
@@ -106,6 +103,16 @@ class ImageDatasTest {
     }
 
     @Test
+    fun readIntoGivesThePixelsInEveryFormat() {
+        val image = TestPattern.create(PixelLayout.RgbaBytes, AlphaKind.Straight).toImageData()
+        val copy = image.toPixelBuffer()
+        for ((layout, alphaKind) in TestPattern.formats) for (target in TestPattern.createShapes(layout, alphaKind)) {
+            image.readInto(target)
+            assertSamePixels(copy.converted(layout, alphaKind), target)
+        }
+    }
+
+    @Test
     fun emptyBufferThrows() {
         assertFailsWith<IllegalArgumentException> {
             PixelBuffer.ofBytes(ByteArray(0), 0, 3, PixelLayout.RgbaBytes, AlphaKind.Straight).toImageData()
@@ -115,7 +122,7 @@ class ImageDatasTest {
     @Test
     fun patternDrawnOverACheckerboardEqualsSourceOver() {
         var largest = 0
-        for ((layout, alphaKind) in pairs()) {
+        for ((layout, alphaKind) in TestPattern.formats) {
             val pattern = TestPattern.create(layout, alphaKind)
             val expected = sourceOver(pattern, checkerboard(w, h))
             // The checkerboard is opaque, and so is the result, so no pixel with partial alpha goes through a canvas
@@ -126,16 +133,6 @@ class ImageDatasTest {
             assertSamePixels(expected, actual, tolerance = 1)
         }
         println("Browser draw: largest difference $largest")
-    }
-
-    private fun largestDifference(expected: PixelBuffer, actual: PixelBuffer): Int {
-        var largest = 0
-        for (y in 0..<expected.height) for (x in 0..<expected.width) {
-            val e = expected.argbAt(x, y)
-            val a = actual.argbAt(x, y)
-            for (shift in listOf(16, 8, 0)) largest = maxOf(largest, kotlin.math.abs(((e ushr shift) and 0xFF) - ((a ushr shift) and 0xFF)))
-        }
-        return largest
     }
 }
 

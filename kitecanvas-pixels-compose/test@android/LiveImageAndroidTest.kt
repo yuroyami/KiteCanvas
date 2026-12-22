@@ -13,7 +13,7 @@ import io.github.yuroyami.kitecanvas.pixels.convertInto
 import io.github.yuroyami.kitecanvas.pixels.converted
 import io.github.yuroyami.kitecanvas.pixels.testkit.TestPattern
 import io.github.yuroyami.kitecanvas.pixels.testkit.assertSamePixels
-import kotlin.math.abs
+import io.github.yuroyami.kitecanvas.pixels.testkit.largestDifference
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
@@ -29,9 +29,6 @@ import org.robolectric.annotation.GraphicsMode
 @Config(sdk = [26, 29, 35])
 class LiveImageAndroidTest {
 
-    private fun pairs(): List<Pair<PixelLayout, AlphaKind>> =
-        PixelLayout.entries.flatMap { layout -> AlphaKind.entries.map { layout to it } }
-
     private fun imageKind(alphaKind: AlphaKind) = if (alphaKind == AlphaKind.Opaque) AlphaKind.Opaque else AlphaKind.Premultiplied
 
     /** The test pattern with each colour channel inverted, so every pixel differs from the pattern. */
@@ -43,7 +40,7 @@ class LiveImageAndroidTest {
     @Test
     fun everyWriteShowsForEveryLayoutAndAlphaKind() {
         var largest = 0
-        for ((layout, alphaKind) in pairs()) {
+        for ((layout, alphaKind) in TestPattern.formats) {
             val live = LiveImage(TestPattern.WIDTH, TestPattern.HEIGHT, opaque = alphaKind == AlphaKind.Opaque)
             for (frame in listOf(TestPattern.create(layout, alphaKind), secondFrame(layout, alphaKind))) {
                 live.write(frame)
@@ -116,17 +113,5 @@ class LiveImageAndroidTest {
             assertSamePixels(expected, actual, tolerance = 0)
             assertEquals(!opaque, live.bitmap.asAndroidBitmap().hasAlpha())
         }
-    }
-
-    /** The largest difference of one stored channel between two tight int buffers. Skips alpha for opaque buffers. */
-    private fun largestDifference(expected: PixelBuffer, actual: PixelBuffer): Int {
-        val e = expected.ints
-        val a = actual.ints
-        val firstShift = if (expected.alphaKind == AlphaKind.Opaque) 16 else 24
-        var largest = 0
-        for (i in 0..<expected.width * expected.height) for (shift in firstShift downTo 0 step 8) {
-            largest = maxOf(largest, abs(((e[i] ushr shift) and 0xFF) - ((a[i] ushr shift) and 0xFF)))
-        }
-        return largest
     }
 }

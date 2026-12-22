@@ -6,6 +6,7 @@ import io.github.yuroyami.kitecanvas.pixels.AlphaKind
 import io.github.yuroyami.kitecanvas.pixels.ExperimentalKiteCanvasApi
 import io.github.yuroyami.kitecanvas.pixels.PixelBuffer
 import io.github.yuroyami.kitecanvas.pixels.PixelLayout
+import io.github.yuroyami.kitecanvas.pixels.convertInto
 import io.github.yuroyami.kitecanvas.pixels.converted
 import org.w3c.dom.ImageData
 
@@ -44,6 +45,21 @@ public fun ImageData.toPixelBuffer(): PixelBuffer {
     val space = colorSpaceOf(this)
     require(space == null || space == "srgb") { "An ImageData in the colour space $space is not sRGB" }
     return PixelBuffer.ofBytes(bytesOf(this), width, height, PixelLayout.RgbaBytes, AlphaKind.Straight)
+}
+
+/**
+ * Copies the pixels of this image into [target], in the layout and alpha kind of [target].
+ *
+ * The copy goes through one temporary array of the size of the image.
+ * Throws [IllegalArgumentException] for the same images as [toPixelBuffer],
+ * and when the size of [target] differs from the size of the image.
+ */
+@ExperimentalKiteCanvasApi
+public fun ImageData.readInto(target: PixelBuffer) {
+    require(target.width == width && target.height == height) {
+        "Target is ${target.width}x${target.height}, but the image is ${width}x$height"
+    }
+    toPixelBuffer().convertInto(target)
 }
 
 /** A new sRGB `ImageData` with the pixels of [source], a [PixelLayout.RgbaBytes] buffer with straight alpha. */

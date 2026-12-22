@@ -41,3 +41,23 @@ public fun assertSamePixels(expected: PixelBuffer, actual: PixelBuffer, toleranc
         }
     }
 }
+
+/**
+ * The largest difference of one stored channel between two buffers, from 0 to 255.
+ *
+ * It reads the buffers as [assertSamePixels] does: the layouts can differ, and [AlphaKind.Opaque] buffers
+ * do not count the stored alpha. Throws [IllegalArgumentException] when the sizes or the alpha kinds differ.
+ */
+public fun largestDifference(expected: PixelBuffer, actual: PixelBuffer): Int {
+    require(expected.width == actual.width && expected.height == actual.height && expected.alphaKind == actual.alphaKind) {
+        "$expected and $actual cannot be compared"
+    }
+    val top = if (expected.alphaKind == AlphaKind.Opaque) 16 else 24
+    var largest = 0
+    for (y in 0..<expected.height) for (x in 0..<expected.width) {
+        val e = expected.storedArgb(x, y)
+        val a = actual.storedArgb(x, y)
+        for (shift in 0..top step 8) largest = maxOf(largest, abs(((e ushr shift) and 0xFF) - ((a ushr shift) and 0xFF)))
+    }
+    return largest
+}

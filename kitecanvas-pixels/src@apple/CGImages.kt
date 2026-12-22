@@ -141,6 +141,18 @@ public fun PixelBuffer.toCGImage(interpolate: Boolean = false): CGImageRef {
  */
 public fun CGImageRef.toPixelBuffer(): PixelBuffer = copyDirect() ?: copyByDrawing()
 
+/**
+ * Copies the pixels of this image into [target], in the layout and alpha kind of [target].
+ *
+ * The values are those of [toPixelBuffer]. The copy goes through one temporary array of the size of the image.
+ * Throws [IllegalArgumentException] for the same images as [toPixelBuffer],
+ * and when the size of [target] differs from the size of the image.
+ */
+public fun CGImageRef.readInto(target: PixelBuffer) {
+    requireSameSize(target, CGImageGetWidth(this).convert(), CGImageGetHeight(this).convert())
+    toPixelBuffer().convertInto(target)
+}
+
 /** The direct copy, or null when the image is not in one of the forms of [toCGImage]. */
 private fun CGImageRef.copyDirect(): PixelBuffer? {
     if (CGImageGetBitsPerComponent(this).convert<Long>() != 8L) return null

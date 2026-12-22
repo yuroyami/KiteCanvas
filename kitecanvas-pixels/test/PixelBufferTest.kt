@@ -204,6 +204,31 @@ class PixelBufferTest {
     }
 
     @Test
+    fun allocateMakesAClearTightBuffer() {
+        for (layout in PixelLayout.entries) for (kind in AlphaKind.entries) {
+            val buffer = PixelBuffer.allocate(3, 2, layout, kind)
+            assertEquals(layout, buffer.layout)
+            assertEquals(kind, buffer.alphaKind)
+            assertEquals(0, buffer.offset)
+            assertEquals(if (layout == PixelLayout.ArgbInt) 6 else 24, if (layout == PixelLayout.ArgbInt) buffer.ints.size else buffer.bytes.size)
+            assertEquals(if (kind == AlphaKind.Opaque) 0xFF000000.toInt() else 0, buffer.argbAt(2, 1))
+        }
+        assertFailsWith<IllegalArgumentException> { PixelBuffer.allocate(-1, 2, PixelLayout.ArgbInt, AlphaKind.Straight) }
+        assertFailsWith<IllegalArgumentException> { PixelBuffer.allocate(50_000, 50_000, PixelLayout.ArgbInt, AlphaKind.Straight) }
+        assertFailsWith<IllegalArgumentException> { PixelBuffer.allocate(30_000, 30_000, PixelLayout.RgbaBytes, AlphaKind.Straight) }
+    }
+
+    @Test
+    fun asAlphaKindSharesTheArrayAndKeepsTheShape() {
+        val source = PixelBuffer.ofInts(IntArray(20), 3, 2, AlphaKind.Straight, rowStride = 5, offset = 4).subBuffer(1, 1, 2, 1)
+        val same = source.asAlphaKind(AlphaKind.Premultiplied)
+        assertEquals(AlphaKind.Premultiplied, same.alphaKind)
+        assertEquals(listOf(source.width, source.height, source.rowStride, source.offset), listOf(same.width, same.height, same.rowStride, same.offset))
+        same.ints[same.offset] = 0xFF112233.toInt()
+        assertEquals(0xFF112233.toInt(), source.argbAt(0, 0))
+    }
+
+    @Test
     fun emptyBufferIsValid() {
         PixelBuffer.ofInts(IntArray(0), 0, 5, AlphaKind.Straight)
         PixelBuffer.ofInts(IntArray(0), 5, 0, AlphaKind.Straight)

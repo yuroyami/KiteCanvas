@@ -8,8 +8,10 @@ import java.awt.Point
 import java.awt.color.ColorSpace
 import java.awt.image.BufferedImage
 import java.awt.image.DataBuffer
+import java.awt.image.DataBufferByte
 import java.awt.image.DataBufferInt
 import java.awt.image.DirectColorModel
+import java.awt.image.PixelInterleavedSampleModel
 import java.awt.image.Raster
 import java.awt.image.SinglePixelPackedSampleModel
 
@@ -82,7 +84,7 @@ private fun wrapInBufferedImage(source: PixelBuffer): BufferedImage {
  * Returns a [PixelBuffer] that shares the array of this image. Does not copy.
  *
  * It takes an image of type [BufferedImage.TYPE_INT_ARGB], [BufferedImage.TYPE_INT_ARGB_PRE] or
- * [BufferedImage.TYPE_INT_RGB] whose raster has a `DataBufferInt` of one bank.
+ * [BufferedImage.TYPE_INT_RGB] in the sRGB colour space, whose raster has a `DataBufferInt` of one bank.
  * The alpha kind is [AlphaKind.Straight], [AlphaKind.Premultiplied] or [AlphaKind.Opaque], in the same order as the types.
  * The `rowStride` of the buffer is the scanline stride of the raster.
  * A sub-image from [BufferedImage.getSubimage] is wrapped too, with an `offset`.
@@ -91,7 +93,7 @@ private fun wrapInBufferedImage(source: PixelBuffer): BufferedImage {
  * Throws [IllegalArgumentException] for any other image. Use [toPixelBuffer] for those.
  */
 public fun BufferedImage.asPixelBuffer(): PixelBuffer =
-    wrapInPixelBuffer(this) ?: throw IllegalArgumentException(
+    wrapInts(this) ?: throw IllegalArgumentException(
         "asPixelBuffer cannot share the array of an image of type $type. Use toPixelBuffer.",
     )
 
@@ -99,30 +101,93 @@ public fun BufferedImage.asPixelBuffer(): PixelBuffer =
  * Returns a [PixelBuffer] with a copy of the pixels of this image. Always copies.
  *
  * The buffer has a new array, so a later change to the image does not show in the buffer.
- * The function picks the layout, so read `layout` on the result.
- * An image that [asPixelBuffer] takes keeps its stored values and its alpha kind.
- * Every other image is read through [BufferedImage.getRGB], which converts it to 8-bit sRGB.
- * That copy is [AlphaKind.Straight],
- * or [AlphaKind.Opaque] when the colour model has no alpha.
- * Throws [IllegalArgumentException] when the copy would hold more than `Int.MAX_VALUE` pixels.
+ * The function picks the layout, so read `layout` on the result, or use [readInto] to choose it.
+ *
+ * - An image that [asPixelBuffer] takes keeps its stored values and its alpha kind.
+ * - An sRGB image of type [BufferedImage.TYPE_4BYTE_ABGR] or [BufferedImage.TYPE_4BYTE_ABGR_PRE] does too,
+ *   as [PixelLayout.AbgrBytes].
+ * - Every other image becomes 8-bit sRGB in [PixelLayout.ArgbInt], as [BufferedImage.getRGB] converts it.
+ *   That copy is [AlphaKind.Straight], or [AlphaKind.Opaque] when the colour model has no alpha.
+ *
+ * Throws [IllegalArgumentException] when the copy does not fit in one array.
  */
 public fun BufferedImage.toPixelBuffer(): PixelBuffer {
-    val shared = wrapInPixelBuffer(this)
-    if (shared != null) return shared.copied(PixelLayout.ArgbInt, shared.alphaKind)
-    val pixels = IntArray(intArrayPixelCount(width, height))
-    getRGB(0, 0, width, height, pixels, 0, width)
-    val copyKind = if (colorModel.hasAlpha()) AlphaKind.Straight else AlphaKind.Opaque
-    return PixelBuffer.ofInts(pixels, width, height, copyKind)
+    val shared = wrapInts(this) ?: wrapAbgr(this)
+    if (shared != null) return shared.copied(shared.layout, shared.alphaKind)
+    val copy = PixelBuffer.allocate(width, height, PixelLayout.ArgbInt, if (colorModel.hasAlpha()) AlphaKind.Straight else AlphaKind.Opaque)
+    readRows(this, copy)
+    return copy
 }
 
-/** Wraps the array of [image] when its type and raster allow it, else returns null. */
-private fun wrapInPixelBuffer(image: BufferedImage): PixelBuffer? {
+/**
+ * Copies the pixels of this image into [target], in the layout and alpha kind of [target].
+ *
+ * The values are those of [toPixelBuffer]. No temporary array holds more than one row.
+ * Throws [IllegalArgumentException] when the size of [target] differs from the size of the image.
+ */
+public fun BufferedImage.readInto(target: PixelBuffer) {
+    requireSameSize(target, width, height)
+    val shared = wrapInts(this) ?: wrapAbgr(this)
+    if (shared != null) shared.convertInto(target) else readRows(this, target)
+}
+
+/** Reads [image] into [target] one row at a time, through a row of packed pixels. */
+private fun readRows(image: BufferedImage, target: PixelBuffer) {
+    if (image.width == 0) return
+    val row = IntArray(image.width)
+    val kind = if (image.colorModel.hasAlpha()) AlphaKind.Straight else AlphaKind.Opaque
+    val source = PixelBuffer.ofInts(row, image.width, 1, kind)
+    val bgr = if (image.colorModel.colorSpace.isCS_sRGB) image.type else BufferedImage.TYPE_CUSTOM
+    val samples = if (bgr == BufferedImage.TYPE_3BYTE_BGR) ByteArray(image.width * 3) else null
+    for (y in 0..<image.height) {
+        when (bgr) {
+            BufferedImage.TYPE_3BYTE_BGR -> {
+                // The elements of this raster are blue, green and red bytes, but it gives them as red, green and blue.
+                image.raster.getDataElements(0, y, image.width, 1, samples)
+                var i = 0
+                for (x in row.indices) {
+                    row[x] = ((samples!![i].toInt() and 0xFF) shl 16) or ((samples[i + 1].toInt() and 0xFF) shl 8) or (samples[i + 2].toInt() and 0xFF)
+                    i += 3
+                }
+            }
+            BufferedImage.TYPE_INT_BGR -> {
+                image.raster.getDataElements(0, y, image.width, 1, row)
+                for (x in row.indices) { val p = row[x]; row[x] = (p and 0xFF00) or ((p and 0xFF) shl 16) or ((p ushr 16) and 0xFF) }
+            }
+            else -> image.getRGB(0, y, image.width, 1, row, 0, image.width)
+        }
+        source.convertInto(target.subBuffer(0, y, image.width, 1))
+    }
+}
+
+/** Wraps the byte array of an sRGB [image] with four bytes per pixel, alpha first, else returns null. */
+private fun wrapAbgr(image: BufferedImage): PixelBuffer? {
+    val kind = when (image.type) {
+        BufferedImage.TYPE_4BYTE_ABGR -> AlphaKind.Straight
+        BufferedImage.TYPE_4BYTE_ABGR_PRE -> AlphaKind.Premultiplied
+        else -> return null
+    }
+    if (!image.colorModel.colorSpace.isCS_sRGB) return null
+    val raster = image.raster
+    val dataBuffer = raster.dataBuffer
+    val sampleModel = raster.sampleModel
+    if (dataBuffer !is DataBufferByte || dataBuffer.numBanks != 1 || sampleModel !is PixelInterleavedSampleModel) return null
+    if (sampleModel.pixelStride != 4 || !sampleModel.bandOffsets.contentEquals(intArrayOf(3, 2, 1, 0))) return null
+    val stride = sampleModel.scanlineStride
+    val start = dataBuffer.offset.toLong() - raster.sampleModelTranslateY.toLong() * stride - raster.sampleModelTranslateX * 4L
+    return PixelBuffer.ofBytes(dataBuffer.data, image.width, image.height, PixelLayout.AbgrBytes, kind, stride, start.toInt())
+}
+
+/** Wraps the int array of an sRGB [image] when its type and raster allow it, else returns null. */
+private fun wrapInts(image: BufferedImage): PixelBuffer? {
     val kind = when (image.type) {
         BufferedImage.TYPE_INT_ARGB -> AlphaKind.Straight
         BufferedImage.TYPE_INT_ARGB_PRE -> AlphaKind.Premultiplied
         BufferedImage.TYPE_INT_RGB -> AlphaKind.Opaque
         else -> return null
     }
+    // The JDK gives these types to a colour model with the usual masks in any RGB colour space, a linear one too.
+    if (!image.colorModel.colorSpace.isCS_sRGB) return null
     val raster = image.raster
     val dataBuffer = raster.dataBuffer
     val sampleModel = raster.sampleModel

@@ -31,9 +31,6 @@ import kotlin.test.assertTrue
 @Config(sdk = [26, 29, 35])
 class AndroidBitmapsTest {
 
-    private fun pairs(): List<Pair<PixelLayout, AlphaKind>> =
-        PixelLayout.entries.flatMap { layout -> AlphaKind.entries.map { layout to it } }
-
     /** The byte layout that this SDK stores, probed here apart from the code under test. */
     private val probedLayout: PixelLayout by lazy {
         val probe = Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888)
@@ -65,7 +62,7 @@ class AndroidBitmapsTest {
 
     @Test
     fun storedPixelsEqualThePatternForEveryLayoutAndAlphaKind() {
-        for ((layout, alphaKind) in pairs()) {
+        for ((layout, alphaKind) in TestPattern.formats) {
             val bitmap = TestPattern.create(layout, alphaKind).toAndroidBitmap()
             assertEquals(Bitmap.Config.ARGB_8888, bitmap.config, "$layout $alphaKind")
             assertEquals(alphaKind != AlphaKind.Opaque, bitmap.hasAlpha(), "$layout $alphaKind")
@@ -75,7 +72,7 @@ class AndroidBitmapsTest {
 
     @Test
     fun patternSurvivesARoundTripForEveryLayoutAndAlphaKind() {
-        for ((layout, alphaKind) in pairs()) {
+        for ((layout, alphaKind) in TestPattern.formats) {
             val back = TestPattern.create(layout, alphaKind).toAndroidBitmap().toPixelBuffer()
             assertEquals(PixelLayout.ArgbInt, back.layout)
             assertEquals(if (alphaKind == AlphaKind.Opaque) AlphaKind.Opaque else AlphaKind.Straight, back.alphaKind)
@@ -99,6 +96,29 @@ class AndroidBitmapsTest {
                 bitmap.toPixelBuffer().converted(PixelLayout.ArgbInt, AlphaKind.Premultiplied),
                 tolerance = 0,
             )
+        }
+    }
+
+    @Test
+    fun premultipliedIntsNeedNoConversion() {
+        assertTrue(storesRawInts)
+    }
+
+    @Test
+    fun everyPremultipliedValueIsStoredAsItIs() {
+        // Every colour that fits under every alpha, so a detour through straight colours shows.
+        val ints = IntArray(256 * 256) { i -> val a = i ushr 8; val c = (i and 255) * a / 255; (a shl 24) or (c shl 16) or ((a - c) shl 8) or c }
+        for (layout in PixelLayout.entries) for (stride in listOf(256, 259)) {
+            val tight = PixelBuffer.ofInts(ints, 256, 256, AlphaKind.Premultiplied)
+            val source = if (layout == PixelLayout.ArgbInt) {
+                PixelBuffer.ofInts(IntArray(stride * 256), 256, 256, AlphaKind.Premultiplied, stride)
+            } else {
+                PixelBuffer.ofBytes(ByteArray(stride * 4 * 256), 256, 256, layout, AlphaKind.Premultiplied, stride * 4)
+            }
+            tight.convertInto(source)
+            val bitmap = source.toAndroidBitmap()
+            assertTrue(bitmap.isPremultiplied, "$layout")
+            assertSamePixels(tight, bitmap.stored(), tolerance = 0)
         }
     }
 
@@ -130,9 +150,23 @@ class AndroidBitmapsTest {
 
     @Test
     fun offsetAndRowStrideLargerThanTheRowGiveTheRightPixels() {
-        for ((layout, alphaKind) in pairs()) {
-            val bitmap = TestPattern.createPadded(layout, alphaKind).toAndroidBitmap()
-            assertSamePixels(expectedStored(alphaKind), bitmap.stored(), tolerance = 0)
+        for ((layout, alphaKind) in TestPattern.formats) {
+            for (source in TestPattern.createShapes(layout, alphaKind)) {
+                assertSamePixels(expectedStored(alphaKind), source.toAndroidBitmap().stored(), tolerance = 0)
+            }
+        }
+    }
+
+    @Test
+    fun readIntoGivesThePixelsInEveryFormat() {
+        for (kind in AlphaKind.entries) {
+            val image = TestPattern.create(PixelLayout.ArgbInt, kind).toAndroidBitmap()
+            val copy = image.toPixelBuffer()
+            for ((layout, alphaKind) in TestPattern.formats) for (target in TestPattern.createShapes(layout, alphaKind)) {
+                image.readInto(target)
+                assertSamePixels(copy.converted(layout, alphaKind), target)
+            }
+            assertFailsWith<IllegalArgumentException> { image.readInto(PixelBuffer.allocate(1, 1, PixelLayout.ArgbInt, kind)) }
         }
     }
 
@@ -206,7 +240,7 @@ class AndroidBitmapsTest {
 
     @Test
     fun patternDrawsOverACheckerboardLikeSourceOver() {
-        for ((layout, alphaKind) in pairs()) {
+        for ((layout, alphaKind) in TestPattern.formats) {
             val pattern = TestPattern.create(layout, alphaKind)
             val expected = sourceOver(pattern, checkerboard(TestPattern.WIDTH, TestPattern.HEIGHT))
             val target = checkerboard(TestPattern.WIDTH, TestPattern.HEIGHT).toAndroidBitmap()

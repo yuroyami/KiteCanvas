@@ -31,6 +31,15 @@ public expect fun PixelBuffer.toImageBitmap(): ImageBitmap
  */
 public expect fun ImageBitmap.toPixelBuffer(): PixelBuffer
 
+/**
+ * Copies the pixels of this image into [target], in the layout and alpha kind of [target].
+ *
+ * The values are those of [toPixelBuffer], and no temporary array holds the whole image.
+ * Throws [IllegalArgumentException] for the same images as [toPixelBuffer],
+ * and when the size of [target] differs from the size of the image.
+ */
+public expect fun ImageBitmap.readInto(target: PixelBuffer)
+
 /** Runs [get], and turns the [UnsupportedOperationException] of an image with no platform bitmap into an [IllegalArgumentException]. */
 internal inline fun <T> ImageBitmap.platformBitmap(get: ImageBitmap.() -> T): T = try {
     get()

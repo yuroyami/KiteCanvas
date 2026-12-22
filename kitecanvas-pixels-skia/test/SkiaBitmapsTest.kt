@@ -123,9 +123,55 @@ class SkiaBitmapsTest {
     fun offsetAndRowStrideLargerThanTheRowGiveTheRightPixels() {
         for (layout in PixelLayout.entries) for (alphaKind in AlphaKind.entries) {
             val pattern = TestPattern.create(layout, alphaKind)
-            val padded = TestPattern.createPadded(layout, alphaKind)
-            assertSamePixels(pattern.converted(layout, bitmapKind(alphaKind)), padded.toSkiaBitmap().toPixelBuffer())
+            for (shape in TestPattern.createShapes(layout, alphaKind)) {
+                assertSamePixels(pattern.converted(layout, bitmapKind(alphaKind)), shape.toSkiaBitmap().toPixelBuffer())
+            }
         }
+    }
+
+    @Test
+    fun aRowStrideThatSkiaRefusesStillWorks() {
+        for (layout in listOf(PixelLayout.BgraBytes, PixelLayout.RgbaBytes)) {
+            val bytes = byteArrayOf(1, 2, 3, -1, 99, 4, 5, 6, -1)
+            val buffer = PixelBuffer.ofBytes(bytes, 1, 2, layout, AlphaKind.Premultiplied, rowStride = 5)
+            assertSamePixels(buffer, buffer.toSkiaBitmap().toPixelBuffer())
+        }
+    }
+
+    @Test
+    fun aPartAtTheStartOfALargerArrayGivesItsOwnPixels() {
+        for (layout in listOf(PixelLayout.BgraBytes, PixelLayout.RgbaBytes)) {
+            val part = TestPattern.create(layout, AlphaKind.Premultiplied).subBuffer(0, 0, 3, 2)
+            val bitmap = part.toSkiaBitmap()
+            assertEquals(12, bitmap.rowBytes, "the bitmap keeps only its own pixels")
+            assertSamePixels(part, bitmap.toPixelBuffer())
+        }
+    }
+
+    @Test
+    fun aSizeOverOneArrayThrows() {
+        assertFailsWith<IllegalArgumentException> { requireOneArray(30_000, 30_000) }
+        requireOneArray(23_170, 23_170)
+    }
+
+    @Test
+    fun readIntoGivesThePixelsInEveryFormat() {
+        for (kind in AlphaKind.entries) TestPattern.create(PixelLayout.RgbaBytes, kind).toSkiaBitmap().closing { bitmap ->
+            val copy = bitmap.toPixelBuffer()
+            for ((layout, alphaKind) in TestPattern.formats) for (target in TestPattern.createShapes(layout, alphaKind)) {
+                bitmap.readInto(target)
+                assertSamePixels(copy.converted(layout, alphaKind), target)
+            }
+            assertFailsWith<IllegalArgumentException> { bitmap.readInto(PixelBuffer.allocate(1, 1, PixelLayout.ArgbInt, kind)) }
+        }
+    }
+
+    @Test
+    fun readIntoReadsEveryBandOfALargeBitmap() {
+        val source = PixelBuffer.ofInts(IntArray(300 * 700) { 0xFF000000.toInt() or it }, 300, 700, AlphaKind.Opaque)
+        val target = PixelBuffer.allocate(300, 700, PixelLayout.ArgbInt, AlphaKind.Opaque)
+        source.toSkiaBitmap().closing { it.readInto(target) }
+        assertSamePixels(source, target)
     }
 
     @Test

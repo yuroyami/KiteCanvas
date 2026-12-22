@@ -7,6 +7,7 @@ package io.github.yuroyami.kitecanvas.pixels
 import io.github.yuroyami.kitecanvas.pixels.testkit.TestPattern
 import io.github.yuroyami.kitecanvas.pixels.testkit.assertSamePixels
 import io.github.yuroyami.kitecanvas.pixels.testkit.checkerboard
+import io.github.yuroyami.kitecanvas.pixels.testkit.largestDifference
 import io.github.yuroyami.kitecanvas.pixels.testkit.sourceOver
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.addressOf
@@ -34,6 +35,7 @@ import platform.CoreGraphics.CGDataProviderCreateWithCFData
 import platform.CoreGraphics.CGDataProviderRelease
 import platform.CoreGraphics.CGImageAlphaInfo
 import platform.CoreGraphics.CGImageCreate
+import platform.CoreGraphics.CGImageCreateWithImageInRect
 import platform.CoreGraphics.CGImageGetAlphaInfo
 import platform.CoreGraphics.CGImageGetBitmapInfo
 import platform.CoreGraphics.CGImageGetBitsPerComponent
@@ -51,7 +53,7 @@ import platform.CoreGraphics.kCGBitmapByteOrderDefault
 import platform.CoreGraphics.kCGBitmapByteOrderMask
 import platform.CoreGraphics.kCGColorSpaceSRGB
 import platform.CoreGraphics.CGColorRenderingIntent
-import kotlin.math.abs
+import platform.CoreGraphics.CGRectMake
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -59,9 +61,6 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class CGImagesTest {
-
-    private fun pairs(): List<Pair<PixelLayout, AlphaKind>> =
-        PixelLayout.entries.flatMap { layout -> AlphaKind.entries.map { layout to it } }
 
     /** Runs [block] with [image] and releases the image after it. */
     private inline fun <T> CGImageRef.use(block: (CGImageRef) -> T): T =
@@ -73,7 +72,7 @@ class CGImagesTest {
 
     @Test
     fun patternSurvivesARoundTripForEveryLayoutAndAlphaKind() {
-        for ((layout, alphaKind) in pairs()) {
+        for ((layout, alphaKind) in TestPattern.formats) {
             val back = TestPattern.create(layout, alphaKind).toCGImage().use { it.toPixelBuffer() }
             assertEquals(alphaKind, back.alphaKind, "$layout $alphaKind")
             // An ArgbInt array holds B, G, R, A in memory on every Apple target.
@@ -85,7 +84,7 @@ class CGImagesTest {
 
     @Test
     fun imageHasTheRightPropertiesForEveryLayoutAndAlphaKind() {
-        for ((layout, alphaKind) in pairs()) {
+        for ((layout, alphaKind) in TestPattern.formats) {
             TestPattern.create(layout, alphaKind).toCGImage().use { image ->
                 val name = "$layout $alphaKind"
                 assertEquals(TestPattern.WIDTH.toLong(), CGImageGetWidth(image).convert<Long>(), name)
@@ -126,15 +125,36 @@ class CGImagesTest {
 
     @Test
     fun offsetAndRowStrideLargerThanTheRowGiveTheRightPixels() {
-        for ((layout, alphaKind) in pairs()) {
-            val buffer = TestPattern.createPadded(layout, alphaKind)
+        for ((layout, alphaKind) in TestPattern.formats) {
             val elementBytes = if (layout == PixelLayout.ArgbInt) 4L else 1L
-            buffer.toCGImage().use { image ->
+            for (buffer in TestPattern.createShapes(layout, alphaKind)) buffer.toCGImage().use { image ->
                 assertEquals(buffer.rowStride * elementBytes, CGImageGetBytesPerRow(image).convert<Long>(), "$layout $alphaKind")
                 val back = image.toPixelBuffer()
                 assertEquals(buffer.rowStride * elementBytes, back.rowStride.toLong(), "$layout $alphaKind")
                 assertSamePixels(TestPattern.create(layout, alphaKind), back, tolerance = 0)
             }
+        }
+    }
+
+    @Test
+    fun croppedImageGivesItsOwnPixels() {
+        val pattern = TestPattern.create(PixelLayout.RgbaBytes, AlphaKind.Premultiplied)
+        pattern.toCGImage().use { whole ->
+            CGImageCreateWithImageInRect(whole, CGRectMake(2.0, 1.0, 3.0, 2.0))!!.use { part ->
+                assertSamePixels(pattern.subBuffer(2, 1, 3, 2), part.toPixelBuffer(), tolerance = 0)
+            }
+        }
+    }
+
+    @Test
+    fun readIntoGivesThePixelsInEveryFormat() {
+        for (kind in AlphaKind.entries) TestPattern.create(PixelLayout.RgbaBytes, kind).toCGImage().use { image ->
+            val copy = image.toPixelBuffer()
+            for ((layout, alphaKind) in TestPattern.formats) for (target in TestPattern.createShapes(layout, alphaKind)) {
+                image.readInto(target)
+                assertSamePixels(copy.converted(layout, alphaKind), target)
+            }
+            assertFailsWith<IllegalArgumentException> { image.readInto(PixelBuffer.allocate(1, 1, PixelLayout.ArgbInt, kind)) }
         }
     }
 
@@ -151,7 +171,7 @@ class CGImagesTest {
 
     @Test
     fun changeToTheArrayAfterToCGImageDoesNotShowInTheImage() {
-        for ((layout, alphaKind) in pairs()) {
+        for ((layout, alphaKind) in TestPattern.formats) {
             val buffer = TestPattern.create(layout, alphaKind)
             buffer.toCGImage().use { image ->
                 if (layout == PixelLayout.ArgbInt) buffer.ints.fill(0) else buffer.bytes.fill(0)
@@ -170,7 +190,7 @@ class CGImagesTest {
         val w = TestPattern.WIDTH
         val h = TestPattern.HEIGHT
         var largest = 0
-        for ((layout, alphaKind) in pairs()) {
+        for ((layout, alphaKind) in TestPattern.formats) {
             val pattern = TestPattern.create(layout, alphaKind)
             val expected = sourceOver(pattern, checkerboard(w, h))
             val bytes = drawInBitmap(w, h, deviceRgb, checkerboard(w, h), pattern)
@@ -224,7 +244,7 @@ class CGImagesTest {
 
     @Test
     fun deviceRgbImageIsCopiedWithNoConversion() {
-        for ((layout, alphaKind) in pairs()) {
+        for ((layout, alphaKind) in TestPattern.formats) {
             val pattern = TestPattern.create(layout, alphaKind)
             deviceRgbImage(pattern).use { image ->
                 val back = image.toPixelBuffer()
@@ -299,20 +319,6 @@ class CGImagesTest {
         )
         CGDataProviderRelease(provider)
         return image!!
-    }
-
-    /** The largest difference of one channel between the two buffers, with the stored alpha for both. */
-    private fun largestDifference(expected: PixelBuffer, actual: PixelBuffer): Int {
-        var largest = 0
-        val opaque = expected.alphaKind == AlphaKind.Opaque
-        for (y in 0..<expected.height) for (x in 0..<expected.width) {
-            val e = expected.converted(PixelLayout.ArgbInt, expected.alphaKind).ints[y * expected.width + x]
-            val a = actual.converted(PixelLayout.ArgbInt, actual.alphaKind).ints[y * actual.width + x]
-            for (shift in listOf(16, 8, 0) + if (opaque) emptyList() else listOf(24)) {
-                largest = maxOf(largest, abs(((e ushr shift) and 0xFF) - ((a ushr shift) and 0xFF)))
-            }
-        }
-        return largest
     }
 
     @Test
