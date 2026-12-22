@@ -56,10 +56,12 @@ final class io.github.yuroyami.kitecanvas.pixels/PixelBuffer { // io.github.yuro
         final fun <get-width>(): kotlin/Int // io.github.yuroyami.kitecanvas.pixels/PixelBuffer.width.<get-width>|<get-width>(){}[0]
 
     final fun argbAt(kotlin/Int, kotlin/Int): kotlin/Int // io.github.yuroyami.kitecanvas.pixels/PixelBuffer.argbAt|argbAt(kotlin.Int;kotlin.Int){}[0]
+    final fun asAlphaKind(io.github.yuroyami.kitecanvas.pixels/AlphaKind): io.github.yuroyami.kitecanvas.pixels/PixelBuffer // io.github.yuroyami.kitecanvas.pixels/PixelBuffer.asAlphaKind|asAlphaKind(io.github.yuroyami.kitecanvas.pixels.AlphaKind){}[0]
     final fun subBuffer(kotlin/Int, kotlin/Int, kotlin/Int, kotlin/Int): io.github.yuroyami.kitecanvas.pixels/PixelBuffer // io.github.yuroyami.kitecanvas.pixels/PixelBuffer.subBuffer|subBuffer(kotlin.Int;kotlin.Int;kotlin.Int;kotlin.Int){}[0]
     final fun toString(): kotlin/String // io.github.yuroyami.kitecanvas.pixels/PixelBuffer.toString|toString(){}[0]
 
     final object Companion { // io.github.yuroyami.kitecanvas.pixels/PixelBuffer.Companion|null[0]
+        final fun allocate(kotlin/Int, kotlin/Int, io.github.yuroyami.kitecanvas.pixels/PixelLayout, io.github.yuroyami.kitecanvas.pixels/AlphaKind): io.github.yuroyami.kitecanvas.pixels/PixelBuffer // io.github.yuroyami.kitecanvas.pixels/PixelBuffer.Companion.allocate|allocate(kotlin.Int;kotlin.Int;io.github.yuroyami.kitecanvas.pixels.PixelLayout;io.github.yuroyami.kitecanvas.pixels.AlphaKind){}[0]
         final fun ofBytes(kotlin/ByteArray, kotlin/Int, kotlin/Int, io.github.yuroyami.kitecanvas.pixels/PixelLayout, io.github.yuroyami.kitecanvas.pixels/AlphaKind, kotlin/Int = ..., kotlin/Int = ...): io.github.yuroyami.kitecanvas.pixels/PixelBuffer // io.github.yuroyami.kitecanvas.pixels/PixelBuffer.Companion.ofBytes|ofBytes(kotlin.ByteArray;kotlin.Int;kotlin.Int;io.github.yuroyami.kitecanvas.pixels.PixelLayout;io.github.yuroyami.kitecanvas.pixels.AlphaKind;kotlin.Int;kotlin.Int){}[0]
         final fun ofInts(kotlin/IntArray, kotlin/Int, kotlin/Int, io.github.yuroyami.kitecanvas.pixels/AlphaKind, kotlin/Int = ..., kotlin/Int = ...): io.github.yuroyami.kitecanvas.pixels/PixelBuffer // io.github.yuroyami.kitecanvas.pixels/PixelBuffer.Companion.ofInts|ofInts(kotlin.IntArray;kotlin.Int;kotlin.Int;io.github.yuroyami.kitecanvas.pixels.AlphaKind;kotlin.Int;kotlin.Int){}[0]
     }
@@ -70,6 +72,9 @@ final fun (io.github.yuroyami.kitecanvas.pixels/PixelBuffer).io.github.yuroyami.
 
 // Targets: [apple]
 final fun (io.github.yuroyami.kitecanvas.pixels/PixelBuffer).io.github.yuroyami.kitecanvas.pixels/toCGImage(kotlin/Boolean = ...): kotlinx.cinterop/CPointer<cnames.structs/CGImage> // io.github.yuroyami.kitecanvas.pixels/toCGImage|toCGImage@io.github.yuroyami.kitecanvas.pixels.PixelBuffer(kotlin.Boolean){}[0]
+
+// Targets: [apple]
+final fun (kotlinx.cinterop/CPointer<cnames.structs/CGImage>).io.github.yuroyami.kitecanvas.pixels/readInto(io.github.yuroyami.kitecanvas.pixels/PixelBuffer) // io.github.yuroyami.kitecanvas.pixels/readInto|readInto@kotlinx.cinterop.CPointer<cnames.structs.CGImage>(io.github.yuroyami.kitecanvas.pixels.PixelBuffer){}[0]
 
 // Targets: [apple]
 final fun (kotlinx.cinterop/CPointer<cnames.structs/CGImage>).io.github.yuroyami.kitecanvas.pixels/toPixelBuffer(): io.github.yuroyami.kitecanvas.pixels/PixelBuffer // io.github.yuroyami.kitecanvas.pixels/toPixelBuffer|toPixelBuffer@kotlinx.cinterop.CPointer<cnames.structs.CGImage>(){}[0]
