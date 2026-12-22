@@ -184,14 +184,14 @@ internal class PreparedColors private constructor(
     private val red: DoubleArray, private val green: DoubleArray, private val blue: DoubleArray, private val alpha: DoubleArray,
 ) {
     /**
-     * Writes the colour at [t] into [out] as premultiplied red, green, blue and alpha. Between two
+     * Writes the colour at [t] into [out] from index [to] as premultiplied red, green, blue and alpha. Between two
      * stops it moves in premultiplied channels, as CSS gradients do, so a clear stop adds no dark
      * fringe. A t outside the stops gives the first or the last colour.
      */
-    fun put(t: Double, out: DoubleArray) {
+    fun put(t: Double, out: DoubleArray, to: Int) {
         val last = red.size - 1
         if (at == null) {
-            put((t.coerceIn(0.0, 1.0) * last + 0.5).toInt(), out)
+            put((t.coerceIn(0.0, 1.0) * last + 0.5).toInt(), out, to)
             return
         }
         // The first stop whose offset is past t; a stop at t itself is behind it.
@@ -202,19 +202,19 @@ internal class PreparedColors private constructor(
             if (at[mid] <= t) next = mid + 1 else end = mid
         }
         if (next == 0 || next > last) {
-            put(if (next == 0) 0 else last, out)
+            put(if (next == 0) 0 else last, out, to)
             return
         }
         val a = next - 1
         val f = (t - at[a]) / (at[next] - at[a])
-        out[0] = red[a] + (red[next] - red[a]) * f
-        out[1] = green[a] + (green[next] - green[a]) * f
-        out[2] = blue[a] + (blue[next] - blue[a]) * f
-        out[3] = alpha[a] + (alpha[next] - alpha[a]) * f
+        out[to] = red[a] + (red[next] - red[a]) * f
+        out[to + 1] = green[a] + (green[next] - green[a]) * f
+        out[to + 2] = blue[a] + (blue[next] - blue[a]) * f
+        out[to + 3] = alpha[a] + (alpha[next] - alpha[a]) * f
     }
 
-    private fun put(i: Int, out: DoubleArray) {
-        out[0] = red[i]; out[1] = green[i]; out[2] = blue[i]; out[3] = alpha[i]
+    private fun put(i: Int, out: DoubleArray, to: Int) {
+        out[to] = red[i]; out[to + 1] = green[i]; out[to + 2] = blue[i]; out[to + 3] = alpha[i]
     }
 
     companion object {

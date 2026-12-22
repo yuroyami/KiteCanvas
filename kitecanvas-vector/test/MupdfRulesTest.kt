@@ -19,11 +19,12 @@ class MupdfRulesTest {
 
     private fun coverage(page: MupdfPage, path: KitePath): Array<DoubleArray> {
         val out = Array(page.height) { DoubleArray(page.width) }
-        val scan = RasterScan(page.width, page.height)
-        scan.add(path, KiteMatrix.IDENTITY)
-        scan.fill(false, 0, 0, page.width, page.height) { y, from, to, cover ->
-            for (x in from..to) out[y][x] = cover[x]
-        }
+        val scan = RasterScan(page.width)
+        scan.start(0, 0, page.width, page.height, KiteMatrix.IDENTITY)
+        scan.add(path)
+        scan.fill(evenOdd = false, object : CoverageSink {
+            override fun run(y: Int, from: Int, to: Int, coverage: Double) = out[y].fill(coverage, from, to)
+        })
         return out
     }
 

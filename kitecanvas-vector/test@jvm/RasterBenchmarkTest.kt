@@ -57,6 +57,8 @@ class RasterBenchmarkTest {
         val small = RasterSurface(256, 256)
         val image = PixelBuffer.ofInts(IntArray(64 * 64) { (0xFF shl 24) or (it * 2654435761L).toInt() and 0xFFFFFF }, 64, 64, AlphaKind.Straight)
         val mask = AlphaMask(0, 0, 256, 256, FloatArray(256 * 256) { (it % 256) / 255f })
+        val bars = KitePath.Builder().apply { for (i in 499 downTo 0) rectangle(i * 3.5, 40.0, 1.7, 1000.0) }.build()
+        val blob = KitePath.Builder().apply { arc(20.0, 20.0, 15.0, 0.0, 360.0); close() }.build()
         val star = denseStar(211, 97, 128.0, 128.0, 120.0)
         return listOf(
             Case("frameFill1000Segments") { frame.fill(path, I, Paint.Solid(0xFF3060C0.toInt())) },
@@ -89,6 +91,16 @@ class RasterBenchmarkTest {
                 small.fill(rect(0.0, 0.0, 256.0, 256.0), I, Paint.Solid(0xFFF02080.toInt()))
                 small.popLayer(mask)
             },
+            Case("frameOpaqueFill") { frame.fill(rect(0.0, 0.0, 1920.0, 1080.0), I, Paint.Solid(0xFF3060C0.toInt())) },
+            Case("frameClippedFill") {
+                frame.pushClip(path, I)
+                frame.fill(rect(0.0, 0.0, 1920.0, 1080.0), I, Paint.Solid(0xFF3060C0.toInt()))
+                frame.popClip()
+            },
+            Case("frame100PageClips") { repeat(100) { frame.pushClip(rect(0.0, 0.0, 1920.0, 1080.0), I); frame.popClip() } },
+            Case("frame100RectangleClips") { repeat(100) { frame.pushClip(rect(10.3, 20.4, 1800.5, 1000.6), I); frame.popClip() } },
+            Case("bars500RightToLeft") { frame.fill(bars, I, Paint.Solid(0xFF3060C0.toInt())) },
+            Case("paths10000RightOfTheSurface") { for (i in 0 until 10_000) small.fill(blob, KiteMatrix.translation(300.0 + i % 100, i % 200.0), gradient) },
             Case("denseCrossings") { small.fill(star, I, Paint.Solid(0xFF000000.toInt()), evenOdd = true) },
         )
     }

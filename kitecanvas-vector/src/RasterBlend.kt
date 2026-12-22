@@ -23,10 +23,10 @@ internal class RasterBlend {
      * [dst] in [mode], and answers the new pixel, premultiplied ARGB.
      */
     fun over(dst: Int, sr: Double, sg: Double, sb: Double, sa: Double, mode: KiteBlendMode): Int {
-        val da = (dst ushr 24) / 255.0
-        val dr = (dst ushr 16 and 255) / 255.0
-        val dg = (dst ushr 8 and 255) / 255.0
-        val db = (dst and 255) / 255.0
+        val da = UNIT[dst ushr 24]
+        val dr = UNIT[dst ushr 16 and 255]
+        val dg = UNIT[dst ushr 8 and 255]
+        val db = UNIT[dst and 255]
         if (mode == KiteBlendMode.Normal || da == 0.0) {
             val k = 1.0 - sa
             return pack(sr + dr * k, sg + dg * k, sb + db * k, sa + da * k)
@@ -42,6 +42,9 @@ internal class RasterBlend {
     }
 
     internal companion object {
+        /** Each byte as a channel from 0 to 1: a table, because a division for each channel is slow. */
+        val UNIT = DoubleArray(256) { it / 255.0 }
+
         /** B(backdrop, source) for each channel into [out], all unpremultiplied. */
         fun blend(mode: KiteBlendMode, br: Double, bg: Double, bb: Double, sr: Double, sg: Double, sb: Double, out: DoubleArray) {
             when (mode) {

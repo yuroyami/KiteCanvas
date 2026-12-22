@@ -23,6 +23,11 @@
   again before the blend, as ISO 32000-1, 11.4.8 asks. Only `KiteBlendMode.Normal` did so before. (#122)
 - A stroke of a tight curve has no spike in the middle of the curve any more. The `join` applies where two segments
   meet, and a turn inside one curve is round. (#123)
+- Fills, clips and strokes are faster, with the same pixels. A path with many edges on one row takes time in proportion to the
+  edges, a path outside the surface or the clip costs almost nothing, and whole runs of pixels fill at once.
+  (#125, #126, #127)
+- `pushClip` keeps no mask for a rectangle on whole pixels, and only the different rows for any other upright rectangle.
+  `stroke` allocates no object for each segment. (#128, #129)
 - `PixelBuffer.allocate` makes a new clear buffer, and `PixelBuffer.asAlphaKind` reads the same array with another alpha
   kind. Every platform image has `readInto(target)`, which reads into a buffer of any layout and alpha kind. (#148)
 - `BufferedImage` pixels in a colour space other than sRGB are converted. They were taken as sRGB. `asPixelBuffer` throws

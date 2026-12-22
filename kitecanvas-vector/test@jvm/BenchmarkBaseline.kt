@@ -5,14 +5,20 @@ package io.github.yuroyami.kitecanvas.vector
 /** The bytes that each case of [RasterBenchmarkTest] allocated when the baseline was taken. */
 internal object BenchmarkBaseline {
     val bytes: Map<String, Long> = mapOf(
-        "frameFill1000Segments" to 42840L,
-        "frameStroke3pxRoundJoins" to 880376L,
-        "frameGradient" to 66208L,
-        "frame50Layers" to 12123520L,
-        "blendModes" to 99480L,
-        "smoothImage" to 22664L,
-        "smallLayers" to 425984L,
-        "mask" to 269040L,
-        "denseCrossings" to 5976L,
+        "frameFill1000Segments" to 128L,
+        "frameStroke3pxRoundJoins" to 400L,
+        "frameGradient" to 544L,
+        "frame50Layers" to 11677600L,
+        "blendModes" to 7448L,
+        "smoothImage" to 16664L,
+        "smallLayers" to 339968L,
+        "mask" to 262848L,
+        "frameOpaqueFill" to 464L,
+        "frameClippedFill" to 3258976L,
+        "frame100PageClips" to 3580800L,
+        "frame100RectangleClips" to 3359200L,
+        "bars500RightToLeft" to 128L,
+        "paths10000RightOfTheSurface" to 960000L,
+        "denseCrossings" to 128L,
     )
 }
