@@ -4,18 +4,27 @@ package io.github.yuroyami.kitecanvas.surface.compose
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
+import io.github.yuroyami.kitecanvas.surface.GlOptions
 import io.github.yuroyami.kitecanvas.surface.GlSurfaceClient
 
-/** Keeps its layout size and draws nothing. The first call prints the reason. */
+/** Keeps its layout size and shows only the [overlay]. The [client] gets [GlSurfaceClient.onContextFailed] once. */
 @Composable
-public actual fun KiteGlSurface(client: GlSurfaceClient, modifier: Modifier) {
-    if (!saidWhy) {
-        saidWhy = true
-        println("KiteGlSurface: the browser has no OpenGL host, so KiteGlSurface draws nothing. Use KiteSurface and a WebGL context on its canvas.")
+public actual fun KiteGlSurface(
+    client: GlSurfaceClient,
+    modifier: Modifier,
+    options: SurfaceOptions,
+    glOptions: GlOptions,
+    overlay: (@Composable () -> Unit)?,
+) {
+    LaunchedEffect(client) {
+        client.onContextFailed(UnsupportedOperationException("KiteGlSurface has no host in a browser. Use KiteSurface and a WebGL context on its canvas."))
     }
-    Box(modifier)
+    Box(modifier) {
+        if (overlay != null) Box(Modifier.matchParentSize()) { overlay() }
+    }
 }
 
-// The browser runs composition on one thread.
-private var saidWhy = false
+/** Always `false`: a browser has WebGL, which a client of [KiteSurface] takes from its canvas. */
+public actual val hasGlSurface: Boolean get() = false

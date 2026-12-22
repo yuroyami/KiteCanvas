@@ -3,8 +3,20 @@
 package io.github.yuroyami.kitecanvas.surface.compose
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalContext
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.awt.ComposeDialog
+import androidx.compose.ui.platform.InterceptPlatformTextInput
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.platform.WindowInfo
 import java.awt.Canvas
+import java.awt.Component
+import java.awt.Container
 import java.awt.Dialog
 import java.awt.GraphicsDevice
 import java.awt.Rectangle
@@ -19,14 +31,17 @@ import java.awt.event.WindowEvent
 import javax.swing.SwingUtilities
 
 /**
- * A borderless, transparent window over [canvas] that shows [content].
+ * A borderless, transparent window over [canvas] that shows Compose content.
  *
  * The window of the canvas owns it, so it stays above that window and hides with it.
  * Every call happens on the AWT event thread.
  */
-internal class OverlayWindow(private val canvas: Canvas, content: @Composable () -> Unit) {
+@OptIn(ExperimentalComposeUiApi::class)
+internal class OverlayWindow(private val canvas: Canvas) {
 
-    private val content = content
+    private var content by mutableStateOf<(@Composable () -> Unit)?>(null)
+    private var ownerInfo by mutableStateOf<WindowInfo?>(null)
+    private var locals: CompositionLocalContext? = null
     private var window: ComposeDialog? = null
     private var owner: Window? = null
 
@@ -50,11 +65,20 @@ internal class OverlayWindow(private val canvas: Canvas, content: @Composable ()
         override fun windowDeiconified(e: WindowEvent) = follow()
     }
 
-    init {
+    /** Shows the window whenever the canvas is on the screen, until [dispose]. */
+    fun show() {
         canvas.addComponentListener(onComponent)
         canvas.addHierarchyListener(onHierarchy)
         canvas.addHierarchyBoundsListener(onAncestor)
         follow()
+    }
+
+    /** Sets the content, the composition locals that it sees, and the state of the window of the canvas. */
+    fun update(content: @Composable () -> Unit, locals: CompositionLocalContext, ownerInfo: WindowInfo) {
+        this.content = content
+        this.ownerInfo = ownerInfo
+        this.locals = locals
+        window?.compositionLocalContext = locals
     }
 
     /** Puts the overlay window on the bounds of the canvas, or hides it when the canvas is not on the screen. */
@@ -76,7 +100,8 @@ internal class OverlayWindow(private val canvas: Canvas, content: @Composable ()
                 isTransparent = nextOwner.graphicsConfiguration.device
                     .isWindowTranslucencySupported(GraphicsDevice.WindowTranslucency.PERPIXEL_TRANSLUCENT)
                 focusableWindowState = false
-                setContent { content() }
+                compositionLocalContext = locals
+                setContent { FocusForText { content?.invoke() } }
             }
         }
         val at = canvas.locationOnScreen
@@ -85,6 +110,42 @@ internal class OverlayWindow(private val canvas: Canvas, content: @Composable ()
         if (shown.bounds != target) shown.bounds = target
         if (!shown.isVisible) shown.isVisible = true
     }
+
+    // A window that takes the focus on each click would take the keyboard from the app. So the window takes it
+    // only while a text field runs an input session, and the window of the canvas gets it back after that.
+    @Composable
+    private fun FocusForText(content: @Composable () -> Unit) {
+        val own = LocalWindowInfo.current
+        val parent = ownerInfo
+        // A text field starts a session only in a focused window.
+        val info = remember(own, parent) {
+            object : WindowInfo by own {
+                override val isWindowFocused: Boolean get() = own.isWindowFocused || parent?.isWindowFocused == true
+            }
+        }
+        CompositionLocalProvider(LocalWindowInfo provides info) {
+            InterceptPlatformTextInput(
+                interceptor = { request, next ->
+                    window?.let {
+                        it.focusableWindowState = true
+                        (keyTarget(it) ?: it).requestFocus()
+                    }
+                    try {
+                        next.startInputMethod(request)
+                    } finally {
+                        window?.focusableWindowState = false
+                        owner?.requestFocus()
+                    }
+                },
+                content = content,
+            )
+        }
+    }
+
+    // A window that asks for the focus keeps the keys itself. Compose reads them in a component deep inside.
+    private fun keyTarget(from: Component): Component? =
+        if (from.keyListeners.isNotEmpty()) from
+        else (from as? Container)?.components?.firstNotNullOfOrNull { keyTarget(it) }
 
     private fun dropWindow() {
         owner?.removeWindowStateListener(onOwnerState)

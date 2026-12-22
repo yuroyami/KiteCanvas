@@ -2,23 +2,33 @@
 
 package io.github.yuroyami.kitecanvas.surface
 
-import java.util.concurrent.CountDownLatch
-import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.ExecutionException
+import java.util.concurrent.FutureTask
+import java.util.concurrent.RejectedExecutionException
+import java.util.concurrent.ScheduledThreadPoolExecutor
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
 
-/** A [RenderThread] on a Java thread. A task that throws prints its error, and the thread goes on. */
-internal class JavaRenderThread(name: String) : RenderThread {
+/**
+ * A [RenderThread] on a Java thread. A task that throws prints its error, and the thread goes on.
+ *
+ * When [runAndWait] waits longer than [slowAfterMs], it prints once what the thread is doing and waits on.
+ */
+internal class JavaRenderThread(private val name: String, private val slowAfterMs: Long = 2_000) : RenderThread {
 
-    private val tasks = LinkedBlockingQueue<() -> Unit>()
-    private val quitTask: () -> Unit = {}
-    private val thread = Thread(::loop, name).apply {
-        isDaemon = true
-        start()
+    @Volatile private var thread: Thread? = null
+    private val executor = ScheduledThreadPoolExecutor(1) { work ->
+        Thread(work, name).apply {
+            isDaemon = true
+            thread = this
+        }
     }
 
-    private fun loop() {
-        while (true) {
-            val task = tasks.take()
-            if (task === quitTask) return
+    /** True on the render thread. */
+    val isCurrent: Boolean get() = Thread.currentThread() === thread
+
+    override fun post(delayMs: Long, task: () -> Unit) {
+        val guarded = Runnable {
             try {
                 task()
             } catch (error: Throwable) {
@@ -26,49 +36,55 @@ internal class JavaRenderThread(name: String) : RenderThread {
                 error.printStackTrace()
             }
         }
-    }
-
-    /** True on the render thread. */
-    val isCurrent: Boolean get() = Thread.currentThread() === thread
-
-    override fun post(task: () -> Unit) {
-        tasks.add(task)
+        try {
+            executor.schedule(guarded, delayMs, TimeUnit.MILLISECONDS)
+        } catch (_: RejectedExecutionException) {
+            // The thread has quit, so there is nothing left to draw.
+        }
     }
 
     override fun runAndWait(task: () -> Unit) {
         if (isCurrent) return task()
-        if (!thread.isAlive) return
-        val done = CountDownLatch(1)
-        var failure: Throwable? = null
-        tasks.add {
-            try {
-                task()
-            } catch (error: Throwable) {
-                failure = error
-            } finally {
-                done.countDown()
-            }
+        val job = FutureTask { task() }
+        try {
+            executor.execute(job)
+        } catch (_: RejectedExecutionException) {
+            return
         }
         // An interrupt must not end the wait: a stop that returned early would free the context under a running client.
         var interrupted = false
+        var slow = false
         while (true) {
             try {
-                done.await()
+                if (slow) job.get() else job.get(slowAfterMs, TimeUnit.MILLISECONDS)
                 break
             } catch (_: InterruptedException) {
                 interrupted = true
+            } catch (_: TimeoutException) {
+                slow = true
+                printWhatItDoes()
+            } catch (failure: ExecutionException) {
+                if (interrupted) Thread.currentThread().interrupt()
+                throw failure.cause ?: failure
             }
         }
         if (interrupted) Thread.currentThread().interrupt()
-        failure?.let { throw it }
+    }
+
+    private fun printWhatItDoes() {
+        val stack = thread?.stackTrace.orEmpty().joinToString("") { "\n\tat $it" }
+        System.err.println(
+            "KiteCanvas: ${Thread.currentThread().name} has waited $slowAfterMs ms for $name. " +
+                "A GlSurfaceClient must not wait for the main thread. The render thread is here:$stack",
+        )
     }
 
     override fun quit() {
-        tasks.add(quitTask)
+        executor.shutdown()
     }
 
     /** Waits until the thread has ended. For tests. */
     fun join() {
-        thread.join()
+        thread?.join()
     }
 }

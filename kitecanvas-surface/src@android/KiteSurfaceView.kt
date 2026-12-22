@@ -3,11 +3,10 @@
 package io.github.yuroyami.kitecanvas.surface
 
 import android.content.Context
+import android.content.res.Configuration
 import android.graphics.PixelFormat
 import android.graphics.Rect
 import android.graphics.SurfaceTexture
-import android.os.Handler
-import android.os.Looper
 import android.view.Surface
 import android.view.SurfaceHolder
 import android.view.SurfaceView
@@ -19,7 +18,7 @@ import android.widget.FrameLayout
  * An Android view that hosts one native [Surface] and reports its life cycle to a [client].
  *
  * The view fills itself with a `SurfaceView` or a `TextureView`, as [kind] selects.
- * Sizes are in pixels.
+ * Sizes are in pixels. The scale is the number of surface pixels in one dp.
  * When the platform destroys the surface, the view calls [SurfaceClient.onSurfaceGone], then
  * releases the `Surface`, and returns to the platform only after that.
  * Use the view on the main thread only.
@@ -30,55 +29,51 @@ public class KiteSurfaceView(
     public val kind: SurfaceKind = SurfaceKind.Overlay,
 ) : FrameLayout(context) {
 
+    private val lifecycle = SurfaceLifecycle()
     private var surface: Surface? = null
     private var widthPx = 0
     private var heightPx = 0
 
-    /** True while the view hides the `SurfaceView` to make a new surface, see [secure]. */
-    private var recreating = false
+    // A canvas drew into the surface. Android then never gives it to OpenGL or to a decoder.
+    private var drawnWithCanvas = false
 
-    /** The child view that owns the surface: a `SurfaceView` or a `TextureView`. */
-    private val child: View = when (kind) {
-        // A SurfaceView asks for RGB 565 by default, which shows banding in video. RGBX 8888 has 8 bits a channel
-        // and stays opaque, so the compositor does not blend it.
-        SurfaceKind.Overlay -> SurfaceView(context).also {
-            it.holder.setFormat(PixelFormat.RGBX_8888)
-            it.holder.addCallback(HolderCallback())
-        }
-        SurfaceKind.Texture -> TextureView(context).also { it.surfaceTextureListener = TextureListener() }
-    }
+    private var bufferWidthPx = 0
+    private var bufferHeightPx = 0
+
+    // The view that owns the surface: a SurfaceView or a TextureView. Null while the FrameLayout constructor runs.
+    private var child: View? = null
 
     /**
      * The client that draws into the surface.
-     * A new client while a surface is ready gives [SurfaceClient.onSurfaceGone] to the old
-     * client, then [SurfaceClient.onSurfaceReady] to the new one.
+     *
+     * A new client while a surface is ready gives [SurfaceClient.onSurfaceGone] to the old client, then
+     * [SurfaceClient.onSurfaceReady] to the new one. When the old client drew with a canvas and the new
+     * one does not, the view makes a new surface, and the new client gets it a little later.
      */
-    public var client: SurfaceClient<Surface>? = null
+    public var client: SurfaceClient?
+        get() = lifecycle.client
         set(value) {
-            val old = field
+            val old = lifecycle.client
             if (old === value) return
-            val current = surface
-            field = value
-            if (current != null) {
-                old?.onSurfaceGone(current)
-                value?.onSurfaceReady(current, widthPx, heightPx)
+            if (surface != null && old != null && old.drawsWithCanvas) drawnWithCanvas = true
+            if (drawnWithCanvas && value != null && !value.drawsWithCanvas) {
+                lifecycle.client = null
+                remakeSurface()
             }
+            lifecycle.client = value
         }
 
-    init {
-        addView(child, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
-    }
-
     /**
-     * Where the surface sits, compared with the window. [SurfaceKind.Overlay] only.
-     * Set it before the view is attached to a window: Android reads it when the surface is made.
+     * Where the surface sits, compared with the window. A change while a surface exists makes a new surface.
+     *
+     * @throws IllegalArgumentException for another value than [SurfaceZOrder.Behind] on a [SurfaceKind.Texture] view.
      */
     public var zOrder: SurfaceZOrder = SurfaceZOrder.Behind
         set(value) {
+            if (value != SurfaceZOrder.Behind) requireOverlay("zOrder")
+            if (field == value) return
             field = value
-            val view = child as? SurfaceView ?: return
-            view.setZOrderOnTop(value == SurfaceZOrder.OnTop)
-            if (value == SurfaceZOrder.MediaOverlay) view.setZOrderMediaOverlay(true)
+            remakeSurface()
         }
 
     /**
@@ -89,45 +84,51 @@ public class KiteSurfaceView(
         set(value) {
             if (field == value) return
             field = value
-            when (val view = child) {
-                is SurfaceView -> view.holder.setFormat(if (value) PixelFormat.RGBX_8888 else PixelFormat.TRANSLUCENT)
-                is TextureView -> view.isOpaque = value
-            }
+            applyOpacity(child ?: return)
         }
 
     /**
      * Keeps the surface out of screenshots, screen recordings and displays that are not secure.
-     * `false` by default. [SurfaceKind.Overlay] only.
+     * `false` by default. A change while a surface exists makes a new surface, because Android reads the
+     * flag only then.
      *
-     * Android reads the flag only when it makes a surface. A change while a surface exists gives
-     * [SurfaceClient.onSurfaceGone], then [SurfaceClient.onSurfaceReady] with a new surface.
+     * @throws IllegalArgumentException for `true` on a [SurfaceKind.Texture] view. Set `FLAG_SECURE` on its window instead.
      */
     public var secure: Boolean = false
         set(value) {
+            if (value) requireOverlay("secure")
             if (field == value) return
             field = value
-            val view = child as? SurfaceView ?: return
-            view.setSecure(value)
-            if (surface != null) {
-                // Hiding the SurfaceView destroys the surface. surfaceDestroyed shows it again.
-                recreating = true
-                view.visibility = INVISIBLE
-            }
+            remakeSurface()
         }
+
+    init {
+        addChild()
+    }
 
     /**
      * Gives the surface buffers of [widthPx] by [heightPx] pixels, whatever the size of the view.
-     * The compositor scales the buffers to the view. [SurfaceKind.Overlay] only.
-     * [clearBufferSize] goes back to buffers of the view size.
+     * The compositor scales the buffers to the view. [clearBufferSize] goes back to buffers of the view size.
+     *
+     * @throws IllegalArgumentException for a side below 1, and on a [SurfaceKind.Texture] view.
      */
     public fun setBufferSize(widthPx: Int, heightPx: Int) {
+        requireOverlay("setBufferSize")
         require(widthPx > 0 && heightPx > 0) { "The buffer size must be positive, not ${widthPx}x$heightPx" }
-        (child as? SurfaceView)?.holder?.setFixedSize(widthPx, heightPx)
+        bufferWidthPx = widthPx
+        bufferHeightPx = heightPx
+        (child as SurfaceView).holder.setFixedSize(widthPx, heightPx)
     }
 
     /** Gives the surface buffers of the view size again, after [setBufferSize]. */
     public fun clearBufferSize() {
+        bufferWidthPx = 0
+        bufferHeightPx = 0
         (child as? SurfaceView)?.holder?.setSizeFromLayout()
+    }
+
+    private fun requireOverlay(option: String) {
+        require(kind == SurfaceKind.Overlay) { "$option works on a SurfaceKind.Overlay view only. A TextureView has no such option." }
     }
 
     /**
@@ -136,69 +137,98 @@ public class KiteSurfaceView(
      */
     override fun setClipBounds(clipBounds: Rect?) {
         super.setClipBounds(clipBounds)
-        // Null while the FrameLayout constructor runs.
-        @Suppress("SENSELESS_COMPARISON", "UNNECESSARY_SAFE_CALL")
-        if (child != null) child.clipBounds = clipBounds
+        child?.clipBounds = clipBounds
     }
 
-    private fun ready(next: Surface, width: Int, height: Int) {
+    /** Reports a resized surface when the density of the display changes. */
+    override fun onConfigurationChanged(newConfig: Configuration?) {
+        super.onConfigurationChanged(newConfig)
+        surface?.let { lifecycle.show(it, currentSize()) }
+    }
+
+    private fun addChild() {
+        val next = when (kind) {
+            SurfaceKind.Overlay -> SurfaceView(context).also { view ->
+                view.setZOrderOnTop(zOrder == SurfaceZOrder.OnTop)
+                if (zOrder == SurfaceZOrder.MediaOverlay) view.setZOrderMediaOverlay(true)
+                view.setSecure(secure)
+                if (bufferWidthPx > 0) view.holder.setFixedSize(bufferWidthPx, bufferHeightPx)
+                view.holder.addCallback(HolderCallback())
+            }
+            SurfaceKind.Texture -> TextureView(context).also { it.surfaceTextureListener = TextureListener() }
+        }
+        applyOpacity(next)
+        next.clipBounds = clipBounds
+        child = next
+        addView(next, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+    }
+
+    // A SurfaceView asks for RGB 565 by default, which shows banding in video. RGBX 8888 has 8 bits a channel
+    // and stays opaque, so the compositor does not blend it.
+    private fun applyOpacity(view: View) {
+        when (view) {
+            is SurfaceView -> view.holder.setFormat(if (isSurfaceOpaque) PixelFormat.RGBX_8888 else PixelFormat.TRANSLUCENT)
+            is TextureView -> view.isOpaque = isSurfaceOpaque
+        }
+    }
+
+    // Android makes a new surface only for a new view. Removing the old one destroys its surface first.
+    private fun remakeSurface() {
+        val old = child ?: return
+        removeView(old)
+        gone()
+        addChild()
+    }
+
+    private fun currentSize(): SurfaceSize? {
+        val density = resources.displayMetrics.density
+        val viewWidth = child?.width ?: 0
+        val scale = if (viewWidth > 0 && viewWidth != widthPx) density * widthPx / viewWidth else density
+        return SurfaceSize.orNull(widthPx, heightPx, scale)
+    }
+
+    private fun show(next: Surface, width: Int, height: Int) {
+        if (surface == null) drawnWithCanvas = false
         surface = next
         widthPx = width
         heightPx = height
-        client?.onSurfaceReady(next, width, height)
+        lifecycle.show(next, currentSize())
     }
 
-    private fun resized(width: Int, height: Int) {
+    // The release frees the renderer of a hardware canvas before the SurfaceView disconnects the surface.
+    // A render thread that still holds a buffer at the disconnect crashes. The SurfaceView gives the same
+    // Surface object a new native surface when it makes one again.
+    private fun gone() {
         val current = surface ?: return
-        if (width == widthPx && height == heightPx) return
-        widthPx = width
-        heightPx = height
-        client?.onSurfaceResized(current, width, height)
-    }
-
-    private fun gone(): Surface? {
-        val current = surface ?: return null
         surface = null
-        client?.onSurfaceGone(current)
-        return current
+        lifecycle.drop { current.release() }
     }
 
-    private inner class HolderCallback : SurfaceHolder.Callback {
+    private inner class HolderCallback : SurfaceHolder.Callback2 {
         override fun surfaceCreated(holder: SurfaceHolder) {
             val frame = holder.surfaceFrame
-            ready(holder.surface, frame.width(), frame.height())
+            show(holder.surface, frame.width(), frame.height())
         }
 
-        override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
-            resized(width, height)
-        }
+        override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int): Unit =
+            show(holder.surface, width, height)
 
-        // The release frees the renderer of a hardware canvas before the SurfaceView disconnects the surface.
-        // A render thread that still holds a buffer at the disconnect crashes. The SurfaceView gives the same
-        // Surface object a new native surface when it makes one again.
-        override fun surfaceDestroyed(holder: SurfaceHolder) {
-            gone()?.release()
-            if (recreating) {
-                recreating = false
-                // On the next turn of the main looper, so that this traversal has finished with the old surface.
-                // View.post would wait for a window when the view has none.
-                Handler(Looper.getMainLooper()).post { child.visibility = VISIBLE }
-            }
-        }
+        override fun surfaceRedrawNeeded(holder: SurfaceHolder): Unit = lifecycle.redraw()
+
+        override fun surfaceDestroyed(holder: SurfaceHolder): Unit = gone()
     }
 
     private inner class TextureListener : TextureView.SurfaceTextureListener {
-        override fun onSurfaceTextureAvailable(texture: SurfaceTexture, width: Int, height: Int) {
-            ready(Surface(texture), width, height)
-        }
+        override fun onSurfaceTextureAvailable(texture: SurfaceTexture, width: Int, height: Int): Unit =
+            show(Surface(texture), width, height)
 
         override fun onSurfaceTextureSizeChanged(texture: SurfaceTexture, width: Int, height: Int) {
-            resized(width, height)
+            surface?.let { show(it, width, height) }
         }
 
         // The Surface of a TextureView belongs to this view, so the view releases it.
         override fun onSurfaceTextureDestroyed(texture: SurfaceTexture): Boolean {
-            gone()?.release()
+            gone()
             return true
         }
 

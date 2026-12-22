@@ -10,6 +10,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.ComposeUIViewController
 import io.github.yuroyami.kitecanvas.surface.SurfaceClient
+import io.github.yuroyami.kitecanvas.surface.SurfaceSize
 import kotlinx.cinterop.ExperimentalForeignApi
 import platform.CoreGraphics.CGRectMake
 import platform.Foundation.NSDate
@@ -25,11 +26,11 @@ import kotlin.test.assertEquals
 @OptIn(ExperimentalForeignApi::class)
 class KiteSurfaceIosTest {
 
-    private class Recording(private val name: String, private val events: MutableList<String>) : SurfaceClient<CALayer> {
-        override fun onSurfaceReady(surface: CALayer, widthPx: Int, heightPx: Int) {
+    private class Recording(private val name: String, private val events: MutableList<String>) : SurfaceClient {
+        override fun onSurfaceReady(surface: CALayer, size: SurfaceSize) {
             events += "$name ready"
         }
-        override fun onSurfaceResized(surface: CALayer, widthPx: Int, heightPx: Int) = Unit
+        override fun onSurfaceResized(surface: CALayer, size: SurfaceSize) = Unit
         override fun onSurfaceGone(surface: CALayer) {
             events += "$name gone"
         }
@@ -46,7 +47,7 @@ class KiteSurfaceIosTest {
         val first = Recording("a", events)
         val second = Recording("b", events)
         var shown by mutableStateOf(true)
-        var client: SurfaceClient<CALayer> by mutableStateOf(first)
+        var client: SurfaceClient by mutableStateOf(first)
         val window = UIWindow(frame = CGRectMake(0.0, 0.0, 320.0, 480.0))
         // A test binary has no Info.plist, so Compose must skip its check of the frame rate entry.
         window.rootViewController = ComposeUIViewController(configure = { enforceStrictPlistSanityCheck = false }) {

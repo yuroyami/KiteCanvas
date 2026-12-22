@@ -27,6 +27,8 @@ import platform.posix.usleep
 import kotlin.concurrent.atomics.AtomicInt
 import kotlin.concurrent.atomics.ExperimentalAtomicApi
 import kotlin.concurrent.atomics.plusAssign
+import kotlin.concurrent.Volatile
+import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -38,12 +40,15 @@ class KiteGlUIViewTest {
     /** Clears each frame to green, reads the middle pixel back, and asks for the next frame. */
     private class Clearing(private val continuous: Boolean) : GlSurfaceClient {
         val ready = AtomicInt(0)
-        val lost = AtomicInt(0)
+        val gone = AtomicInt(0)
+        val goneInBackground = AtomicInt(0)
+        @Volatile var bits = 0 to 0
         val frames = AtomicInt(0)
         val middle = AtomicInt(0)
 
         override fun onContextReady(surface: GlSurface) {
             ready += 1
+            bits = surface.depthBits to surface.stencilBits
             surface.requestFrame()
         }
 
@@ -64,8 +69,9 @@ class KiteGlUIViewTest {
             return true
         }
 
-        override fun onContextLost() {
-            lost += 1
+        override fun onContextGone(surface: GlSurface, isCurrent: Boolean) {
+            gone += 1
+            if (!isCurrent) goneInBackground += 1
         }
     }
 
@@ -77,9 +83,9 @@ class KiteGlUIViewTest {
         assertTrue(condition(), what)
     }
 
-    private fun show(client: GlSurfaceClient): Pair<UIWindow, KiteGlUIView> {
+    private fun show(client: GlSurfaceClient, options: GlOptions = GlOptions()): Pair<UIWindow, KiteGlUIView> {
         val window = UIWindow(frame = CGRectMake(0.0, 0.0, 64.0, 64.0))
-        val view = KiteGlUIView()
+        val view = KiteGlUIView(options)
         view.client = client
         view.setFrame(CGRectMake(0.0, 0.0, 32.0, 32.0))
         window.addSubview(view)
@@ -96,7 +102,7 @@ class KiteGlUIViewTest {
         assertEquals(GlApi.OpenGlEs, view.loopForTest?.api)
         view.removeFromSuperview()
         assertEquals(1, client.ready.load())
-        assertEquals(1, client.lost.load())
+        assertEquals(1, client.gone.load())
     }
 
     @Test
@@ -115,6 +121,51 @@ class KiteGlUIViewTest {
             awaitTrue("no draw in the foreground") { client.frames.load() > stopped }
         }
         view.removeFromSuperview()
-        assertEquals(1, client.lost.load())
+        assertEquals(1, client.gone.load())
+    }
+
+    private val realAnswer = isAppInBackground
+
+    @AfterTest
+    fun putTheRealAnswerBack() {
+        isAppInBackground = realAnswer
+    }
+
+    // iOS stops an app that calls OpenGL in the background.
+    @Test
+    fun aViewThatShowsInTheBackgroundWaitsForTheForeground() {
+        isAppInBackground = { true }
+        val client = Clearing(continuous = true)
+        val (_, view) = show(client)
+        usleep(200_000u)
+        assertEquals(0, client.ready.load(), "a context started in the background")
+        isAppInBackground = { false }
+        NSNotificationCenter.defaultCenter.postNotificationName(UIApplicationWillEnterForegroundNotification, null)
+        awaitTrue("no draw in the foreground") { client.frames.load() > 0 }
+        view.removeFromSuperview()
+        assertEquals(1, client.gone.load())
+    }
+
+    @Test
+    fun aViewThatGoesInTheBackgroundMakesNoGlCall() {
+        val client = Clearing(continuous = true)
+        val (_, view) = show(client)
+        awaitTrue("no frame") { client.frames.load() > 0 }
+        val center = NSNotificationCenter.defaultCenter
+        center.postNotificationName(UIApplicationDidEnterBackgroundNotification, null)
+        view.removeFromSuperview()
+        assertEquals(1, client.gone.load())
+        assertEquals(1, client.goneInBackground.load())
+        center.postNotificationName(UIApplicationWillEnterForegroundNotification, null)
+    }
+
+    @Test
+    fun theFramebufferHasTheDepthAndStencilThatTheClientAsksFor() {
+        val client = Clearing(continuous = false)
+        val (_, view) = show(client, GlOptions(depthBits = 24, stencilBits = 8))
+        awaitTrue("no frame") { client.frames.load() > 0 }
+        assertEquals(24 to 8, client.bits)
+        assertEquals(0x00FF00, client.middle.load())
+        view.removeFromSuperview()
     }
 }

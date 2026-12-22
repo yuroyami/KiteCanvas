@@ -22,8 +22,12 @@
 #define GL_FRAMEBUFFER 0x8D40
 #define GL_RENDERBUFFER 0x8D41
 #define GL_COLOR_ATTACHMENT0 0x8CE0
+#define GL_DEPTH_ATTACHMENT 0x8D00
 #define GL_DEPTH_STENCIL_ATTACHMENT 0x821A
+#define GL_DEPTH_COMPONENT16 0x81A5
+#define GL_DEPTH_COMPONENT24 0x81A6
 #define GL_DEPTH24_STENCIL8 0x88F0
+#define GL_FRAMEBUFFER_COMPLETE 0x8CD5
 #define GL_TEXTURE_RECTANGLE 0x84F5
 #define GL_RGBA 0x1908
 #define GL_BGRA 0x80E1
@@ -55,13 +59,30 @@ typedef struct {
     void (*bindRenderbuffer)(unsigned target, unsigned rb);
     void (*renderbufferStorage)(unsigned target, unsigned format, int w, int h);
     void (*framebufferRenderbuffer)(unsigned target, unsigned attachment, unsigned rbTarget, unsigned rb);
+    unsigned (*checkFramebufferStatus)(unsigned target);
 } GlFunctions;
+
+/*
+ * What the render thread and the main thread share about the frames of one context on macOS. A frame
+ * that waits for the main thread can outlive the context, so both hold a reference.
+ */
+typedef struct {
+#ifndef _WIN32
+    _Atomic int references;
+    /* 1 while a frame waits for the main thread. */
+    _Atomic int waiting;
+    /* The IOSurface in the layer. Only compared, never used. */
+    _Atomic(void *) shown;
+#endif
+    int unused;
+} KcPace;
 
 typedef struct {
     int kind;
     int major, minor;
     unsigned framebuffer;
     int width, height;
+    int depthBits, stencilBits;
     GlFunctions gl;
     /* X11 */
     void *display;
@@ -74,6 +95,11 @@ typedef struct {
     unsigned depth;
     int next;
     void *frameLayer;
+    KcPace *pace;
+    /* 1 while this context keeps the display clock running, and the clock at the newest frame. */
+    int hasClock;
+    long shownTick;
+    double shownAt;
 } KcGl;
 
 #if defined(__linux__) || defined(__APPLE__)
@@ -96,7 +122,7 @@ static int loadGl(GlFunctions *gl, void *(*find)(void *library, const char *name
         "glBindFramebuffer", "glGenFramebuffers", "glDeleteFramebuffers", "glFramebufferTexture2D",
         "glGenTextures", "glDeleteTextures", "glBindTexture",
         "glGenRenderbuffers", "glDeleteRenderbuffers", "glBindRenderbuffer", "glRenderbufferStorage",
-        "glFramebufferRenderbuffer",
+        "glFramebufferRenderbuffer", "glCheckFramebufferStatus",
     };
     for (size_t i = 0; i < sizeof(names) / sizeof(names[0]); i++) {
         slots[i] = find(library, names[i]);
@@ -113,6 +139,8 @@ static _Thread_local KcGl *current;
 #if defined(__linux__)
 
 #define GLX_DOUBLEBUFFER 5
+#define GLX_DEPTH_SIZE 12
+#define GLX_STENCIL_SIZE 13
 #define GLX_DRAWABLE_TYPE 0x8010
 #define GLX_RENDER_TYPE 0x8011
 #define GLX_X_RENDERABLE 0x8012
@@ -134,6 +162,7 @@ static struct {
     void *(*setErrorHandler)(void *handler);
     void **(*chooseFbConfig)(void *display, int screen, const int *attributes, int *count);
     void *(*visualFromFbConfig)(void *display, void *config);
+    int (*fbConfigAttribute)(void *display, void *config, int attribute, int *value);
     void *(*createNewContext)(void *display, void *config, int renderType, void *share, int direct);
     int (*makeContextCurrent)(void *display, unsigned long draw, unsigned long read, void *context);
     void (*destroyContext)(void *display, void *context);
@@ -141,12 +170,34 @@ static struct {
     void *(*getProcAddress)(const char *name);
 } x;
 
+/* The error handler of Xlib is one for the process, so one thread at a time replaces it. */
+static atomic_flag handlerLock = ATOMIC_FLAG_INIT;
+static void *guardedDisplay;
+static int (*handlerBefore)(void *display, void *event);
 static int xErrors;
+
+/* Counts the errors of the guarded display. AWT gets the errors of its own display as before. */
 static int countError(void *display, void *event) {
-    (void)display;
-    (void)event;
+    if (display != guardedDisplay && handlerBefore != NULL) return handlerBefore(display, event);
     xErrors++;
     return 0;
+}
+
+static void guardErrors(void *display) {
+    kcLock(&handlerLock);
+    xErrors = 0;
+    guardedDisplay = display;
+    *(void **)&handlerBefore = x.setErrorHandler((void *)countError);
+}
+
+/* Returns the errors since guardErrors. */
+static int unguardErrors(void *display) {
+    x.sync(display, 0);
+    x.setErrorHandler((void *)handlerBefore);
+    int errors = xErrors;
+    guardedDisplay = NULL;
+    kcUnlock(&handlerLock);
+    return errors;
 }
 
 static void *findGlx(void *library, const char *name) {
@@ -154,7 +205,7 @@ static void *findGlx(void *library, const char *name) {
     return function != NULL ? function : x.getProcAddress(name);
 }
 
-static int loadX11(void) {
+static int findX11(void) {
     if (x.gl != NULL) return KC_OK;
     x.x11 = dlopen("libX11.so.6", RTLD_NOW | RTLD_LOCAL);
     void *gl = dlopen("libGL.so.1", RTLD_NOW | RTLD_LOCAL);
@@ -172,6 +223,7 @@ static int loadX11(void) {
     FIND(setErrorHandler, x.x11, "XSetErrorHandler");
     FIND(chooseFbConfig, gl, "glXChooseFBConfig");
     FIND(visualFromFbConfig, gl, "glXGetVisualFromFBConfig");
+    FIND(fbConfigAttribute, gl, "glXGetFBConfigAttrib");
     FIND(createNewContext, gl, "glXCreateNewContext");
     FIND(makeContextCurrent, gl, "glXMakeContextCurrent");
     FIND(destroyContext, gl, "glXDestroyContext");
@@ -182,8 +234,16 @@ static int loadX11(void) {
     return KC_OK;
 }
 
+static int loadX11(void) {
+    static atomic_flag lock = ATOMIC_FLAG_INIT;
+    kcLock(&lock);
+    int result = findX11();
+    kcUnlock(&lock);
+    return result;
+}
+
 /* A GLX context on [window], whose display connection of AWT is [awtDisplay]. */
-static jlong createX11(unsigned long window, void *awtDisplay, int width, int height) {
+static jlong createX11(unsigned long window, void *awtDisplay, int width, int height, int depthBits, int stencilBits) {
     jint loaded = loadX11();
     if (loaded != KC_OK) return loaded;
     void *display = x.openDisplay(x.displayString(awtDisplay));
@@ -202,25 +262,33 @@ static jlong createX11(unsigned long window, void *awtDisplay, int width, int he
     int count = 0;
     void **configs = x.chooseFbConfig(display, x.defaultScreen(display), configAttributes, &count);
     void *config = NULL;
-    for (int i = 0; configs != NULL && i < count && config == NULL; i++) {
+    int fits = 0, depth = 0, stencil = 0;
+    for (int i = 0; configs != NULL && i < count; i++) {
         void *info = x.visualFromFbConfig(display, configs[i]);
         // XVisualInfo starts with the Visual pointer, then the visual ID.
-        if (info != NULL && ((unsigned long *)info)[1] == wanted) config = configs[i];
+        int sameVisual = info != NULL && ((unsigned long *)info)[1] == wanted;
         if (info != NULL) x.free(info);
+        if (!sameVisual) continue;
+        fits = 1;
+        int d = 0, s = 0;
+        x.fbConfigAttribute(display, configs[i], GLX_DEPTH_SIZE, &d);
+        x.fbConfigAttribute(display, configs[i], GLX_STENCIL_SIZE, &s);
+        // The smallest buffers that are large enough.
+        if (d < depthBits || s < stencilBits || (config != NULL && d + s >= depth + stencil)) continue;
+        config = configs[i];
+        depth = d;
+        stencil = s;
     }
     if (configs != NULL) x.free(configs);
     if (config == NULL) {
         x.closeDisplay(display);
-        return KC_NO_GL;
+        return fits ? KC_NO_DEPTH : KC_NO_GL;
     }
     // A failed context would end the process through the default X error handler, so count errors instead.
-    xErrors = 0;
-    void *previous = x.setErrorHandler((void *)countError);
+    guardErrors(display);
     void *context = x.createNewContext(display, config, GLX_RGBA_TYPE, NULL, 1);
     int madeCurrent = context != NULL && x.makeContextCurrent(display, window, window, context);
-    x.sync(display, 0);
-    x.setErrorHandler(previous);
-    if (!madeCurrent || xErrors != 0) {
+    if (unguardErrors(display) != 0 || !madeCurrent) {
         if (context != NULL) x.destroyContext(display, context);
         x.closeDisplay(display);
         return KC_GL_FAILED;
@@ -240,6 +308,8 @@ static jlong createX11(unsigned long window, void *awtDisplay, int width, int he
     gl->width = width;
     gl->height = height;
     gl->framebuffer = 0;
+    gl->depthBits = depth;
+    gl->stencilBits = stencil;
     readVersion(gl);
     current = gl;
     return (jlong)(intptr_t)gl;
@@ -263,6 +333,7 @@ static struct {
     int (*texImageIoSurface)(void *context, unsigned target, unsigned internalFormat, int w, int h,
                              unsigned format, unsigned type, void *surface, unsigned plane);
     void *(*createSurface)(void *properties);
+    int (*isInUse)(void *surface);
     void **widthKey, **heightKey, **bytesPerElementKey, **pixelFormatKey;
     void *(*createDictionary)(void *allocator, long capacity, const void *keyCallBacks, const void *valueCallBacks);
     void (*setValue)(void *dictionary, const void *key, const void *value);
@@ -275,18 +346,24 @@ static struct {
     void *(*getClass)(const char *name);
     void (*async)(void *queue, void *context, void (*work)(void *context));
     void *mainQueue;
+    int (*createLink)(void **link);
+    int (*setLinkCallback)(void *link, int (*tick)(void *, const void *, const void *, uint64_t, uint64_t *, void *), void *context);
+    int (*startLink)(void *link);
+    int (*stopLink)(void *link);
+    double (*now)(void);
 } m;
 
 static void *findDl(void *library, const char *name) {
     return dlsym(library, name);
 }
 
-static int loadMac(void) {
+static int findMac(void) {
     if (m.gl != NULL) return KC_OK;
     void *gl = dlopen("/System/Library/Frameworks/OpenGL.framework/OpenGL", RTLD_NOW | RTLD_LOCAL);
     m.ioSurface = dlopen("/System/Library/Frameworks/IOSurface.framework/IOSurface", RTLD_NOW | RTLD_LOCAL);
     m.cf = dlopen("/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation", RTLD_NOW | RTLD_LOCAL);
-    if (gl == NULL || m.ioSurface == NULL || m.cf == NULL) return KC_NO_GL;
+    void *coreVideo = dlopen("/System/Library/Frameworks/CoreVideo.framework/CoreVideo", RTLD_NOW | RTLD_LOCAL);
+    if (gl == NULL || m.ioSurface == NULL || m.cf == NULL || coreVideo == NULL) return KC_NO_GL;
 #define FIND(field, library, name) if ((*(void **)&m.field = dlsym(library, name)) == NULL) return KC_NO_GL
     FIND(choosePixelFormat, gl, "CGLChoosePixelFormat");
     FIND(createContext, gl, "CGLCreateContext");
@@ -295,6 +372,7 @@ static int loadMac(void) {
     FIND(destroyContext, gl, "CGLDestroyContext");
     FIND(texImageIoSurface, gl, "CGLTexImageIOSurface2D");
     FIND(createSurface, m.ioSurface, "IOSurfaceCreate");
+    FIND(isInUse, m.ioSurface, "IOSurfaceIsInUse");
     FIND(widthKey, m.ioSurface, "kIOSurfaceWidth");
     FIND(heightKey, m.ioSurface, "kIOSurfaceHeight");
     FIND(bytesPerElementKey, m.ioSurface, "kIOSurfaceBytesPerElement");
@@ -311,9 +389,22 @@ static int loadMac(void) {
     FIND(getClass, RTLD_DEFAULT, "objc_getClass");
     FIND(async, RTLD_DEFAULT, "dispatch_async_f");
     FIND(mainQueue, RTLD_DEFAULT, "_dispatch_main_q");
+    FIND(createLink, coreVideo, "CVDisplayLinkCreateWithActiveCGDisplays");
+    FIND(setLinkCallback, coreVideo, "CVDisplayLinkSetOutputCallback");
+    FIND(startLink, coreVideo, "CVDisplayLinkStart");
+    FIND(stopLink, coreVideo, "CVDisplayLinkStop");
+    FIND(now, m.cf, "CFAbsoluteTimeGetCurrent");
 #undef FIND
     m.gl = gl;
     return KC_OK;
+}
+
+static int loadMac(void) {
+    static atomic_flag lock = ATOMIC_FLAG_INIT;
+    kcLock(&lock);
+    int result = findMac();
+    kcUnlock(&lock);
+    return result;
 }
 
 #define SEND0(receiver, name) ((void *(*)(void *, void *))m.msgSend)(receiver, m.sel(name))
@@ -340,7 +431,7 @@ static void freeSurfaces(KcGl *gl) {
     if (gl->surfaces[0] == NULL) return;
     gl->gl.deleteTextures(KC_BUFFERS, gl->textures);
     for (int i = 0; i < KC_BUFFERS; i++) {
-        if (gl->surfaces[i] != NULL) m.release(gl->surfaces[i]);
+        m.release(gl->surfaces[i]);
         gl->surfaces[i] = NULL;
     }
 }
@@ -350,26 +441,142 @@ static void attachNext(KcGl *gl) {
     gl->gl.framebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_RECTANGLE, gl->textures[gl->next], 0);
 }
 
+/* Gives [gl] buffers of a new size. When the system has no memory for them, the old buffers stay. */
 static int allocate(KcGl *gl, int width, int height) {
+    void *surfaces[KC_BUFFERS];
+    for (int i = 0; i < KC_BUFFERS; i++) {
+        surfaces[i] = newSurface(width, height);
+        if (surfaces[i] != NULL) continue;
+        while (i > 0) m.release(surfaces[--i]);
+        return KC_GL_FAILED;
+    }
     freeSurfaces(gl);
     gl->gl.genTextures(KC_BUFFERS, gl->textures);
     for (int i = 0; i < KC_BUFFERS; i++) {
-        gl->surfaces[i] = newSurface(width, height);
-        if (gl->surfaces[i] == NULL) return KC_GL_FAILED;
+        gl->surfaces[i] = surfaces[i];
         gl->gl.bindTexture(GL_TEXTURE_RECTANGLE, gl->textures[i]);
         m.texImageIoSurface(gl->cgl, GL_TEXTURE_RECTANGLE, GL_RGBA, width, height, GL_BGRA, GL_UNSIGNED_INT_8_8_8_8_REV,
-                            gl->surfaces[i], 0);
+                            surfaces[i], 0);
     }
     gl->gl.bindTexture(GL_TEXTURE_RECTANGLE, 0);
-    gl->gl.bindRenderbuffer(GL_RENDERBUFFER, gl->depth);
-    gl->gl.renderbufferStorage(GL_RENDERBUFFER, GL_DEPTH24_STENCIL8, width, height);
     gl->gl.bindFramebuffer(GL_FRAMEBUFFER, gl->framebuffer);
-    gl->gl.framebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_STENCIL_ATTACHMENT, GL_RENDERBUFFER, gl->depth);
+    if (gl->depthBits != 0) {
+        unsigned format = gl->stencilBits != 0 ? GL_DEPTH24_STENCIL8 : gl->depthBits == 16 ? GL_DEPTH_COMPONENT16 : GL_DEPTH_COMPONENT24;
+        gl->gl.bindRenderbuffer(GL_RENDERBUFFER, gl->depth);
+        gl->gl.renderbufferStorage(GL_RENDERBUFFER, format, width, height);
+        gl->gl.framebufferRenderbuffer(GL_FRAMEBUFFER, gl->stencilBits != 0 ? GL_DEPTH_STENCIL_ATTACHMENT : GL_DEPTH_ATTACHMENT,
+                                       GL_RENDERBUFFER, gl->depth);
+    }
     gl->width = width;
     gl->height = height;
     gl->next = 0;
     attachNext(gl);
-    return KC_OK;
+    return gl->gl.checkFramebufferStatus(GL_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE ? KC_OK : KC_GL_FAILED;
+}
+
+static void releasePace(KcPace *pace) {
+    if (atomic_fetch_sub(&pace->references, 1) == 1) free(pace);
+}
+
+/* With no tick for this long, the display sleeps or is gone. Frames go on slowly. */
+#define KC_CLOCK_LOST_SECONDS 0.1
+
+/* Counts the refreshes of the display, for every context of the process. It runs while a context shows frames. */
+static struct {
+    atomic_flag lock;
+    void *link;
+    int users;
+    _Atomic long ticks;
+} displayClock = { .lock = ATOMIC_FLAG_INIT };
+
+static int onTick(void *link, const void *now, const void *next, uint64_t flags, uint64_t *flagsOut, void *context) {
+    (void)link;
+    (void)now;
+    (void)next;
+    (void)flags;
+    (void)flagsOut;
+    (void)context;
+    atomic_fetch_add(&displayClock.ticks, 1);
+    return 0;
+}
+
+/* Needs the lock of the displayClock. */
+static void startLink(void) {
+    if (m.createLink(&displayClock.link) != 0) displayClock.link = NULL;
+    if (displayClock.link == NULL) return;
+    m.setLinkCallback(displayClock.link, onTick, NULL);
+    m.startLink(displayClock.link);
+}
+
+/* Needs the lock of the displayClock. */
+static void stopLink(void) {
+    if (displayClock.link == NULL) return;
+    m.stopLink(displayClock.link);
+    m.release(displayClock.link);
+    displayClock.link = NULL;
+}
+
+static void useClock(KcGl *gl) {
+    if (gl->hasClock) return;
+    gl->hasClock = 1;
+    kcLock(&displayClock.lock);
+    if (displayClock.users++ == 0) startLink();
+    kcUnlock(&displayClock.lock);
+}
+
+static void leaveClock(KcGl *gl) {
+    if (!gl->hasClock) return;
+    gl->hasClock = 0;
+    kcLock(&displayClock.lock);
+    if (--displayClock.users == 0) stopLink();
+    kcUnlock(&displayClock.lock);
+}
+
+/* Returns 1 when the display had a refresh since the newest frame of [gl]. */
+static int refreshed(KcGl *gl) {
+    if (!gl->hasClock || atomic_load(&displayClock.ticks) != gl->shownTick) return 1;
+    double waited = m.now() - gl->shownAt;
+    if (waited >= 0 && waited < KC_CLOCK_LOST_SECONDS) return 0;
+    // The displays can have changed, so a new link starts for the ones that are there now.
+    kcLock(&displayClock.lock);
+    if (atomic_load(&displayClock.ticks) == gl->shownTick) {
+        stopLink();
+        startLink();
+    }
+    kcUnlock(&displayClock.lock);
+    return 1;
+}
+
+/*
+ * Attaches a buffer that the display does not hold. Returns 0 when there is none now: a frame still waits
+ * for the main thread, the display had no refresh since the newest frame, or the window server still reads
+ * every other buffer.
+ */
+static int takeFreeBuffer(KcGl *gl) {
+    if (atomic_load(&gl->pace->waiting) || !refreshed(gl)) return 0;
+    void *shown = atomic_load(&gl->pace->shown);
+    for (int i = 0; i < KC_BUFFERS; i++) {
+        int candidate = (gl->next + i) % KC_BUFFERS;
+        if (gl->surfaces[candidate] == shown || m.isInUse(gl->surfaces[candidate])) continue;
+        gl->next = candidate;
+        attachNext(gl);
+        return 1;
+    }
+    return 0;
+}
+
+/* Frees the context and everything in [gl]. */
+static void destroyMac(KcGl *gl) {
+    leaveClock(gl);
+    m.setCurrentContext(gl->cgl);
+    freeSurfaces(gl);
+    gl->gl.deleteFramebuffers(1, &gl->framebuffer);
+    if (gl->depth != 0) gl->gl.deleteRenderbuffers(1, &gl->depth);
+    m.setCurrentContext(NULL);
+    m.destroyContext(gl->cgl);
+    m.release(gl->frameLayer);
+    releasePace(gl->pace);
+    free(gl);
 }
 
 static void *newContext(int profile) {
@@ -386,7 +593,7 @@ static void *newContext(int profile) {
 }
 
 /* A CGL context that draws for the layer [frameLayer]. */
-static jlong createMac(void *frameLayer, int width, int height) {
+static jlong createMac(void *frameLayer, int width, int height, int depthBits, int stencilBits) {
     jint loaded = loadMac();
     if (loaded != KC_OK) return loaded;
     void *context = newContext(0x4100 /* GL4 core */);
@@ -394,8 +601,10 @@ static jlong createMac(void *frameLayer, int width, int height) {
     if (context == NULL) return KC_NO_GL;
     m.setCurrentContext(context);
     KcGl *gl = (KcGl *)calloc(1, sizeof(KcGl));
-    if (gl == NULL || !loadGl(&gl->gl, findDl, m.gl)) {
+    KcPace *pace = (KcPace *)calloc(1, sizeof(KcPace));
+    if (gl == NULL || pace == NULL || !loadGl(&gl->gl, findDl, m.gl)) {
         free(gl);
+        free(pace);
         m.setCurrentContext(NULL);
         m.destroyContext(context);
         return KC_NO_GL;
@@ -404,10 +613,18 @@ static jlong createMac(void *frameLayer, int width, int height) {
     gl->cgl = context;
     gl->frameLayer = (void *)m.retain(frameLayer);
     gl->gl.genFramebuffers(1, &gl->framebuffer);
-    gl->gl.genRenderbuffers(1, &gl->depth);
+    // A stencil buffer comes with a depth buffer in one format.
+    gl->depthBits = stencilBits != 0 ? 24 : depthBits;
+    gl->stencilBits = stencilBits != 0 ? 8 : 0;
+    if (gl->depthBits != 0) gl->gl.genRenderbuffers(1, &gl->depth);
+    atomic_store(&pace->references, 1);
+    gl->pace = pace;
     readVersion(gl);
     jint result = allocate(gl, width, height);
-    if (result != KC_OK) return result;
+    if (result != KC_OK) {
+        destroyMac(gl);
+        return result;
+    }
     current = gl;
     return (jlong)(intptr_t)gl;
 }
@@ -416,6 +633,7 @@ static jlong createMac(void *frameLayer, int width, int height) {
 typedef struct {
     void *frameLayer;
     void *surface;
+    KcPace *pace;
 } FrameChange;
 
 static void showFrame(void *context) {
@@ -439,21 +657,28 @@ static void showFrame(void *context) {
     }
     SEND1(change->frameLayer, "setContents:", change->surface);
     SEND0(transaction, "commit");
+    atomic_store(&change->pace->shown, change->surface);
+    atomic_store(&change->pace->waiting, 0);
+    releasePace(change->pace);
     m.release(change->surface);
     m.release(change->frameLayer);
     free(change);
 }
 
-static void presentMac(KcGl *gl) {
+static jint presentMac(KcGl *gl) {
     gl->gl.flush();
     FrameChange *change = (FrameChange *)malloc(sizeof(FrameChange));
-    if (change != NULL) {
-        change->frameLayer = (void *)m.retain(gl->frameLayer);
-        change->surface = (void *)m.retain(gl->surfaces[gl->next]);
-        m.async(m.mainQueue, change, showFrame);
-    }
-    gl->next = (gl->next + 1) % KC_BUFFERS;
-    attachNext(gl);
+    if (change == NULL) return KC_GL_FAILED;
+    change->frameLayer = (void *)m.retain(gl->frameLayer);
+    change->surface = (void *)m.retain(gl->surfaces[gl->next]);
+    change->pace = gl->pace;
+    atomic_fetch_add(&gl->pace->references, 1);
+    atomic_store(&gl->pace->waiting, 1);
+    m.async(m.mainQueue, change, showFrame);
+    useClock(gl);
+    gl->shownTick = atomic_load(&displayClock.ticks);
+    gl->shownAt = m.now();
+    return KC_OK;
 }
 
 #endif
@@ -463,30 +688,38 @@ static void presentMac(KcGl *gl) {
  * [handle] is the frame layer of layerCreate. Returns a context address, or a KC_ code below zero.
  */
 KC_EXPORT jlong KC_CALL Java_io_github_yuroyami_kitecanvas_surface_NativeBridge_glCreate(
-    JNIEnv *env, jclass cls, jlong handle, jlong display, jint width, jint height) {
+    JNIEnv *env, jclass cls, jlong handle, jlong display, jint width, jint height, jint depthBits, jint stencilBits) {
     (void)env;
     (void)cls;
 #if defined(__linux__)
-    return createX11((unsigned long)handle, (void *)(intptr_t)display, width, height);
+    return createX11((unsigned long)handle, (void *)(intptr_t)display, width, height, depthBits, stencilBits);
 #elif defined(__APPLE__)
     (void)display;
-    return createMac((void *)(intptr_t)handle, width, height);
+    return createMac((void *)(intptr_t)handle, width, height, depthBits, stencilBits);
 #else
     (void)handle;
     (void)display;
     (void)width;
     (void)height;
+    (void)depthBits;
+    (void)stencilBits;
     return KC_NO_GL;
 #endif
 }
 
-/* 0: framebuffer, 1: major version, 2: minor version. */
+/* 0: framebuffer, 1: major version, 2: minor version, 3: depth bits, 4: stencil bits. */
 KC_EXPORT jint KC_CALL Java_io_github_yuroyami_kitecanvas_surface_NativeBridge_glInfo(
     JNIEnv *env, jclass cls, jlong address, jint what) {
     (void)env;
     (void)cls;
     KcGl *gl = (KcGl *)(intptr_t)address;
-    return what == 0 ? (jint)gl->framebuffer : what == 1 ? gl->major : gl->minor;
+    switch (what) {
+        case 0: return (jint)gl->framebuffer;
+        case 1: return gl->major;
+        case 2: return gl->minor;
+        case 3: return gl->depthBits;
+        default: return gl->stencilBits;
+    }
 }
 
 KC_EXPORT jint KC_CALL Java_io_github_yuroyami_kitecanvas_surface_NativeBridge_glMakeCurrent(
@@ -520,6 +753,32 @@ KC_EXPORT jint KC_CALL Java_io_github_yuroyami_kitecanvas_surface_NativeBridge_g
 #endif
 }
 
+/* Returns 1 when the client can draw a frame now, and 0 while the display holds every buffer. The context is current. */
+KC_EXPORT jint KC_CALL Java_io_github_yuroyami_kitecanvas_surface_NativeBridge_glCanDraw(
+    JNIEnv *env, jclass cls, jlong address) {
+    (void)env;
+    (void)cls;
+#if defined(__APPLE__)
+    return takeFreeBuffer((KcGl *)(intptr_t)address);
+#else
+    // On X11 the swap waits for the display.
+    (void)address;
+    return 1;
+#endif
+}
+
+/* No frame came for a while. Stops the display clock until the next frame. */
+KC_EXPORT void KC_CALL Java_io_github_yuroyami_kitecanvas_surface_NativeBridge_glRest(
+    JNIEnv *env, jclass cls, jlong address) {
+    (void)env;
+    (void)cls;
+#if defined(__APPLE__)
+    leaveClock((KcGl *)(intptr_t)address);
+#else
+    (void)address;
+#endif
+}
+
 KC_EXPORT jint KC_CALL Java_io_github_yuroyami_kitecanvas_surface_NativeBridge_glPresent(
     JNIEnv *env, jclass cls, jlong address) {
     (void)env;
@@ -529,12 +788,13 @@ KC_EXPORT jint KC_CALL Java_io_github_yuroyami_kitecanvas_surface_NativeBridge_g
     x.swapBuffers(gl->display, gl->window);
     // Without a DRI driver, as on Xvfb, the swap is an X request in the buffer of this connection.
     x.flush(gl->display);
+    return KC_OK;
 #elif defined(__APPLE__)
-    presentMac(gl);
+    return presentMac(gl);
 #else
     (void)gl;
+    return KC_NO_GL;
 #endif
-    return KC_OK;
 }
 
 KC_EXPORT void KC_CALL Java_io_github_yuroyami_kitecanvas_surface_NativeBridge_glDestroy(
@@ -548,16 +808,12 @@ KC_EXPORT void KC_CALL Java_io_github_yuroyami_kitecanvas_surface_NativeBridge_g
     x.makeContextCurrent(gl->display, 0, 0, NULL);
     x.destroyContext(gl->display, gl->context);
     x.closeDisplay(gl->display);
-#elif defined(__APPLE__)
-    m.setCurrentContext(gl->cgl);
-    freeSurfaces(gl);
-    gl->gl.deleteFramebuffers(1, &gl->framebuffer);
-    gl->gl.deleteRenderbuffers(1, &gl->depth);
-    m.setCurrentContext(NULL);
-    m.destroyContext(gl->cgl);
-    m.release(gl->frameLayer);
-#endif
     free(gl);
+#elif defined(__APPLE__)
+    destroyMac(gl);
+#else
+    free(gl);
+#endif
 }
 
 /*

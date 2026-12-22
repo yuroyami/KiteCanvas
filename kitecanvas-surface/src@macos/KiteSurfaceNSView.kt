@@ -48,9 +48,7 @@ public class KiteSurfaceNSView(
         LayerKind.Plain -> CALayer()
         LayerKind.Metal -> CAMetalLayer()
     }
-    private var ready = false
-    private var widthPx = 0
-    private var heightPx = 0
+    private val lifecycle = SurfaceLifecycle()
     private var closeObserver: NSObjectProtocol? = null
 
     // A closed window can stay the window of the view, so the view remembers the close.
@@ -61,16 +59,7 @@ public class KiteSurfaceNSView(
      * A new client while the surface is ready gives [SurfaceClient.onSurfaceGone] to the old
      * client, then [SurfaceClient.onSurfaceReady] to the new one.
      */
-    public var client: SurfaceClient<CALayer>? = null
-        set(value) {
-            val old = field
-            if (old === value) return
-            field = value
-            if (ready) {
-                old?.onSurfaceGone(surfaceLayer)
-                value?.onSurfaceReady(surfaceLayer, widthPx, heightPx)
-            }
-        }
+    public var client: SurfaceClient? by lifecycle::client
 
     init {
         // Setting the layer before wantsLayer makes the view host this exact layer.
@@ -101,7 +90,7 @@ public class KiteSurfaceNSView(
     /** Reports a ready surface in a window, and a gone surface out of it. */
     override fun viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
-        if (window == null) gone() else update()
+        update()
     }
 
     /** Reports a resized surface when the backing scale changes. */
@@ -119,23 +108,13 @@ public class KiteSurfaceNSView(
         surfaceLayer.contentsScale = scale
         (surfaceLayer as? CAMetalLayer)?.drawableSize = CGSizeMake(w.toDouble(), h.toDouble())
         CATransaction.commit()
-        if (window == null || windowClosed || w <= 0 || h <= 0) return
-        if (!ready) {
-            ready = true
-            widthPx = w
-            heightPx = h
-            client?.onSurfaceReady(surfaceLayer, w, h)
-        } else if (w != widthPx || h != heightPx) {
-            widthPx = w
-            heightPx = h
-            client?.onSurfaceResized(surfaceLayer, w, h)
-        }
+        if (window == null || windowClosed) lifecycle.drop() else lifecycle.show(surfaceLayer, SurfaceSize.orNull(w, h, scale.toFloat()))
     }
 
     // The window is about to close: drop the surface and the observer, which would keep the view alive.
     private fun windowWillClose() {
         windowClosed = true
-        gone()
+        lifecycle.drop()
         closeObserver?.let { NSNotificationCenter.defaultCenter.removeObserver(it) }
         closeObserver = null
     }
@@ -143,10 +122,4 @@ public class KiteSurfaceNSView(
     /** True while the view watches its window for a close. For tests. */
     internal val watchesWindowClose: Boolean
         get() = closeObserver != null
-
-    private fun gone() {
-        if (!ready) return
-        ready = false
-        client?.onSurfaceGone(surfaceLayer)
-    }
 }

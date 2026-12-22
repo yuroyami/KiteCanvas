@@ -14,14 +14,14 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import android.graphics.PixelFormat
-import android.os.Looper
 import android.view.TextureView
-import android.view.View
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import org.robolectric.annotation.Config
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
+import kotlin.test.assertNotSame
+import kotlin.test.assertSame
 
 /** The life cycle of the overlay host, driven through Robolectric's fake surface holder. */
 @RunWith(RobolectricTestRunner::class)
@@ -29,7 +29,8 @@ import kotlin.test.assertIs
 class KiteSurfaceViewTest {
 
     private val view = KiteSurfaceView(RuntimeEnvironment.getApplication(), SurfaceKind.Overlay)
-    private val fake = shadowOf(assertIs<SurfaceView>(view.getChildAt(0))).fakeSurfaceHolder
+    // The view makes a new SurfaceView when it needs a new surface.
+    private val fake get() = shadowOf(assertIs<SurfaceView>(view.getChildAt(0))).fakeSurfaceHolder
     private val surface = Surface(SurfaceTexture(false))
     private var frame = Rect()
 
@@ -102,21 +103,86 @@ class KiteSurfaceViewTest {
         view.client = client
         create(40, 20)
         val child = view.getChildAt(0)
+        val old = callbacks()
 
         view.secure = true
-        assertEquals(View.INVISIBLE, child.visibility)
-        destroy()
+        assertNotSame(child, view.getChildAt(0))
+        assertEquals(1, view.childCount)
+        // The old view reports its lost surface late.
+        old.forEach { it.surfaceDestroyed(holder) }
         create(40, 20)
-        shadowOf(Looper.getMainLooper()).idle()
 
-        assertEquals(View.VISIBLE, child.visibility)
         assertEquals(listOf("a ready 40x20", "a gone", "a ready 40x20"), client.events)
     }
 
     @Test
-    fun aSecureChangeWithNoSurfaceKeepsTheChildShown() {
-        view.secure = true
-        assertEquals(View.VISIBLE, view.getChildAt(0).visibility)
+    fun aZOrderChangeWithASurfaceMakesANewSurface() {
+        val client = Recording("a")
+        view.client = client
+        create(40, 20)
+        view.zOrder = SurfaceZOrder.OnTop
+        create(40, 20)
+        assertEquals(listOf("a ready 40x20", "a gone", "a ready 40x20"), client.events)
+    }
+
+    @Test
+    fun anOptionOfAnOverlayIsRefusedOnATexture() {
+        val texture = KiteSurfaceView(RuntimeEnvironment.getApplication(), SurfaceKind.Texture)
+        assertFailsWith<IllegalArgumentException> { texture.zOrder = SurfaceZOrder.OnTop }
+        assertFailsWith<IllegalArgumentException> { texture.secure = true }
+        assertFailsWith<IllegalArgumentException> { texture.setBufferSize(64, 36) }
+        texture.zOrder = SurfaceZOrder.Behind
+        texture.secure = false
+        texture.clearBufferSize()
+    }
+
+    // Android never gives a surface to OpenGL or to a decoder after a canvas drew into it.
+    @Test
+    fun aClientAfterACanvasClientGetsANewSurface() {
+        val events = mutableListOf<String>()
+        view.client = object : SurfaceClient by Recording("canvas", events) {
+            override val drawsWithCanvas: Boolean get() = true
+        }
+        create(40, 20)
+        val child = view.getChildAt(0)
+        view.client = Recording("gl", events)
+        assertNotSame(child, view.getChildAt(0))
+        assertEquals(listOf("canvas ready 40x20", "canvas gone"), events)
+        create(40, 20)
+        assertEquals("gl ready 40x20", events.last())
+    }
+
+    @Test
+    fun aCanvasClientAfterACanvasClientKeepsTheSurface() {
+        val events = mutableListOf<String>()
+        fun canvasClient(name: String) = object : SurfaceClient by Recording(name, events) {
+            override val drawsWithCanvas: Boolean get() = true
+        }
+        view.client = canvasClient("a")
+        create(40, 20)
+        val child = view.getChildAt(0)
+        view.client = canvasClient("b")
+        assertSame(child, view.getChildAt(0))
+        assertEquals(listOf("a ready 40x20", "a gone", "b ready 40x20"), events)
+    }
+
+    @Test
+    fun theSystemAsksTheClientToDrawAgain() {
+        val client = Recording("a")
+        view.client = client
+        create(40, 20)
+        callbacks().filterIsInstance<SurfaceHolder.Callback2>().forEach { it.surfaceRedrawNeeded(holder) }
+        assertEquals(listOf("a ready 40x20", "a redraw"), client.events)
+    }
+
+    @Test
+    fun aClientThatThrowsInGoneDoesNotKeepTheSurface() {
+        view.client = object : SurfaceClient by Recording("a") {
+            override fun onSurfaceGone(surface: Surface) = error("client failed")
+        }
+        create(40, 20)
+        assertFailsWith<IllegalStateException> { destroy() }
+        assertFalse(surface.isValid, "the surface was not released")
     }
 
     @Test
@@ -151,13 +217,17 @@ class KiteSurfaceViewTest {
     private class Recording(
         private val name: String,
         val events: MutableList<String> = mutableListOf(),
-    ) : SurfaceClient<Surface> {
-        override fun onSurfaceReady(surface: Surface, widthPx: Int, heightPx: Int) {
-            events += "$name ready ${widthPx}x$heightPx"
+    ) : SurfaceClient {
+        override fun onSurfaceReady(surface: Surface, size: SurfaceSize) {
+            events += "$name ready ${size.widthPx}x${size.heightPx}"
         }
 
-        override fun onSurfaceResized(surface: Surface, widthPx: Int, heightPx: Int) {
-            events += "$name resized ${widthPx}x$heightPx"
+        override fun onSurfaceResized(surface: Surface, size: SurfaceSize) {
+            events += "$name resized ${size.widthPx}x${size.heightPx}"
+        }
+
+        override fun onSurfaceRedrawNeeded(surface: Surface) {
+            events += "$name redraw"
         }
 
         override fun onSurfaceGone(surface: Surface) {

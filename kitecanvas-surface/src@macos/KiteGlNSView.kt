@@ -34,56 +34,29 @@ import platform.darwin.dispatch_get_main_queue
  * Use the view on the main thread only.
  */
 @OptIn(ExperimentalForeignApi::class)
-public class KiteGlNSView : NSView(frame = CGRectZero.readValue()) {
+public class KiteGlNSView(
+    /** The buffers that the client needs besides colour. */
+    public val options: GlOptions = GlOptions(),
+) : NSView(frame = CGRectZero.readValue()) {
 
+    // The client of the inner view must not hold this view: AppKit holds the inner view, and Kotlin/Native
+    // does not free a cycle that goes through an Objective-C object.
     private val host = KiteSurfaceNSView(LayerKind.Plain)
-
-    // GL rows go from the bottom up and IOSurface rows from the top down, so this layer flips its frames.
-    private val frameLayer = CALayer().apply { setAffineTransform(CGAffineTransformMakeScale(1.0, -1.0)) }
-    private var loop: GlRenderLoop? = null
-    private var hostLayer: CALayer? = null
-    private var widthPx = 0
-    private var heightPx = 0
 
     /**
      * The client that draws with OpenGL. A new client while the surface is ready gives
-     * [GlSurfaceClient.onContextLost] to the old client, and a new context to the new one.
+     * [GlSurfaceClient.onContextGone] to the old client, and a new context to the new one.
      */
     public var client: GlSurfaceClient? = null
         set(value) {
             if (field === value) return
-            stopLoop()
             field = value
-            if (hostLayer != null) startLoop()
+            host.client = value?.let { IoSurfaceGlClient(it, options) }
         }
 
     init {
         host.autoresizingMask = NSViewWidthSizable or NSViewHeightSizable
         addSubview(host)
-        host.client = object : SurfaceClient<CALayer> {
-            override fun onSurfaceReady(surface: CALayer, widthPx: Int, heightPx: Int) {
-                hostLayer = surface
-                this@KiteGlNSView.widthPx = widthPx
-                this@KiteGlNSView.heightPx = heightPx
-                surface.addSublayer(frameLayer)
-                placeFrameLayer()
-                startLoop()
-            }
-
-            override fun onSurfaceResized(surface: CALayer, widthPx: Int, heightPx: Int) {
-                this@KiteGlNSView.widthPx = widthPx
-                this@KiteGlNSView.heightPx = heightPx
-                placeFrameLayer()
-                loop?.resize(widthPx, heightPx)
-            }
-
-            override fun onSurfaceGone(surface: CALayer) {
-                stopLoop()
-                frameLayer.removeFromSuperlayer()
-                frameLayer.contents = null
-                hostLayer = null
-            }
-        }
     }
 
     /** Resizes the view and the host view in it. */
@@ -92,38 +65,63 @@ public class KiteGlNSView : NSView(frame = CGRectZero.readValue()) {
         host.setFrame(bounds)
     }
 
-    private fun placeFrameLayer() {
-        val layer = hostLayer ?: return
-        CATransaction.begin()
-        CATransaction.setDisableActions(true)
-        layer.bounds.useContents {
+    /** The layer that shows the frames. For tests. */
+    internal val frameLayerForTest: CALayer? get() = (host.client as? IoSurfaceGlClient)?.frameLayer
+}
+
+/** Gives a [GlSurfaceClient] a context with no window, and shows its frames in a sublayer of the surface. */
+@OptIn(ExperimentalForeignApi::class)
+internal class IoSurfaceGlClient(private val client: GlSurfaceClient, private val options: GlOptions) : SurfaceClient {
+
+    // GL rows go from the bottom up and IOSurface rows from the top down, so this layer flips its frames.
+    val frameLayer = CALayer().apply { setAffineTransform(CGAffineTransformMakeScale(1.0, -1.0)) }
+    private val loops = GlLoopOwner()
+
+    override fun onSurfaceReady(surface: CALayer, size: SurfaceSize) {
+        surface.addSublayer(frameLayer)
+        place(surface)
+        loops.ready(surface, size) {
+            lateinit var loop: GlRenderLoop
+            val backend = IoSurfaceGlBackend(options) { frame, onShown ->
+                val image = interpretObjCPointer<Any>(frame.rawValue)
+                dispatch_async(dispatch_get_main_queue()) {
+                    // A frame of a loop that stopped comes too late.
+                    if (loops.loop === loop) show(image)
+                    onShown()
+                }
+            }
+            GlRenderLoop(client, WorkerRenderThread("KiteGlNSView"), backend).also { loop = it }
+        }
+    }
+
+    override fun onSurfaceResized(surface: CALayer, size: SurfaceSize) {
+        place(surface)
+        loops.resized(surface, size)
+    }
+
+    override fun onSurfaceGone(surface: CALayer) {
+        try {
+            loops.gone(surface)
+        } finally {
+            frameLayer.removeFromSuperlayer()
+            frameLayer.contents = null
+        }
+    }
+
+    private fun place(surface: CALayer) = withoutAnimation {
+        surface.bounds.useContents {
             frameLayer.bounds = CGRectMake(0.0, 0.0, size.width, size.height)
             frameLayer.position = CGPointMake(size.width / 2, size.height / 2)
         }
-        frameLayer.contentsScale = layer.contentsScale
+        frameLayer.contentsScale = surface.contentsScale
+    }
+
+    private fun show(image: Any) = withoutAnimation { frameLayer.contents = image }
+
+    private inline fun withoutAnimation(change: () -> Unit) {
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        change()
         CATransaction.commit()
     }
-
-    private fun startLoop() {
-        val client = client ?: return
-        val backend = IoSurfaceGlBackend { surface ->
-            val image = interpretObjCPointer<Any>(surface.rawValue)
-            dispatch_async(dispatch_get_main_queue()) {
-                if (loop == null) return@dispatch_async
-                CATransaction.begin()
-                CATransaction.setDisableActions(true)
-                frameLayer.contents = image
-                CATransaction.commit()
-            }
-        }
-        loop = GlRenderLoop(client, WorkerRenderThread("KiteGlNSView"), backend).also { it.start(widthPx, heightPx) }
-    }
-
-    private fun stopLoop() {
-        loop?.stop()
-        loop = null
-    }
-
-    /** The layer that shows the frames. For tests. */
-    internal val frameLayerForTest: CALayer get() = frameLayer
 }

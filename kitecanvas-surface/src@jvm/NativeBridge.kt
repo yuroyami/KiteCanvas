@@ -4,8 +4,11 @@ package io.github.yuroyami.kitecanvas.surface
 
 import java.awt.Component
 import java.io.File
+import java.io.IOException
 import java.nio.file.Files
+import java.nio.file.Path
 import java.nio.file.StandardCopyOption
+import java.security.MessageDigest
 
 /**
  * The JNI library of KiteCanvas, from the `kitecanvas-surface-natives-<platform>` artifact.
@@ -48,22 +51,68 @@ internal object NativeBridge {
             else -> "libkitecanvas.so"
         }
         val resource = "io/github/yuroyami/kitecanvas/natives/$platform/$fileName"
-        val stream = NativeBridge::class.java.classLoader.getResourceAsStream(resource)
+        val library = NativeBridge::class.java.classLoader.getResourceAsStream(resource)?.use { it.readBytes() }
             ?: error(
                 "The native library of KiteCanvas for $platform is missing. " +
                     "Add io.github.yuroyami:kitecanvas-surface-natives-$platform to the runtime dependencies.",
             )
-        val folder = Files.createTempDirectory("kitecanvas-natives").toFile().apply { deleteOnExit() }
-        val file = File(folder, fileName).apply { deleteOnExit() }
-        stream.use { Files.copy(it, file.toPath(), StandardCopyOption.REPLACE_EXISTING) }
-        System.load(file.absolutePath)
-
-        // The JDK's libjawt also loads libawt. Java loads it, so the native side finds the same copy.
-        System.loadLibrary("jawt")
-        val jawt = File(System.getProperty("java.home"), if (platform.startsWith("windows")) "bin/jawt.dll" else "lib/${System.mapLibraryName("jawt")}")
-        check(jawt.isFile) { "This JDK has no AWT native interface at $jawt." }
+        try {
+            System.load(unpack(library, fileName, cacheFolder(platform)).toString())
+            val version = abiVersion()
+            check(version == ABI_VERSION) { "it has version $version, and this KiteCanvas needs $ABI_VERSION" }
+            // The JDK's libjawt also loads libawt. Java loads it, so the native side finds the same copy.
+            System.loadLibrary("jawt")
+        } catch (failure: Throwable) {
+            throw IllegalStateException(
+                "The native library of KiteCanvas for $platform does not load. " +
+                    "Use the same version of every KiteCanvas artifact. The reason: ${failure.message}",
+                failure,
+            )
+        }
+        // Windows finds the loaded library by its name, and the other systems by its path.
+        val jawt = File(System.getProperty("java.home"), "lib/${System.mapLibraryName("jawt")}")
         val result = loadJawt(jawt.absolutePath)
         check(result == OK) { "KiteCanvas could not find JAWT_GetAWT in $jawt (${message(result)})." }
+    }
+
+    // The folder that the system keeps for data that an app can make again.
+    private fun cacheFolder(platform: String): Path? {
+        val home = System.getProperty("user.home").orEmpty()
+        val folder = when {
+            platform.startsWith("macos") -> "$home/Library/Caches"
+            platform.startsWith("windows") -> System.getenv("LOCALAPPDATA").orEmpty()
+            else -> System.getenv("XDG_CACHE_HOME").orEmpty().ifEmpty { "$home/.cache" }
+        }
+        return folder.takeIf { File(it).isAbsolute }?.let { Path.of(it, "KiteCanvas") }
+    }
+
+    /**
+     * Writes [library] to a folder in [cache] that has the name of its content, and gives the file. A file that
+     * is there already is used again, so each version of the library is on the disk once. Without a cache folder
+     * that works, the file goes to a new temporary folder.
+     */
+    internal fun unpack(library: ByteArray, fileName: String, cache: Path?): Path {
+        val name = MessageDigest.getInstance("SHA-256").digest(library).take(16).joinToString("") { "%02x".format(it) }
+        if (cache != null) {
+            try {
+                val file = cache.resolve(name).resolve(fileName)
+                if (Files.isRegularFile(file) && Files.readAllBytes(file).contentEquals(library)) return file
+                Files.createDirectories(file.parent)
+                // Another process can load the file while this one writes it, so the file appears in one step.
+                val part = Files.createTempFile(file.parent, fileName, ".part")
+                try {
+                    Files.write(part, library)
+                    Files.move(part, file, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+                } finally {
+                    Files.deleteIfExists(part)
+                }
+                return file
+            } catch (_: IOException) {
+                // For example a read-only home folder.
+            }
+        }
+        val folder = Files.createTempDirectory("kitecanvas-natives").also { it.toFile().deleteOnExit() }
+        return Files.write(folder.resolve(fileName), library).also { it.toFile().deleteOnExit() }
     }
 
     /** Throws [IllegalStateException] for a code below zero. */
@@ -82,7 +131,8 @@ internal object NativeBridge {
         NOT_LOADED -> "the AWT native interface is not loaded"
         NO_OBJC -> "the Objective-C runtime is not there"
         NO_GL -> "this system has no OpenGL context for an AWT canvas. Linux needs libGL with GLX, and Windows has none"
-        GL_FAILED -> "the OpenGL context could not be created or made current"
+        GL_FAILED -> "the OpenGL context or its buffers could not be created or made current"
+        NO_DEPTH -> "the window of the canvas has no depth or stencil buffer of the size that GlOptions asks for"
         else -> "code $code"
     }
 
@@ -97,32 +147,45 @@ internal object NativeBridge {
     const val NO_OBJC = -8
     const val NO_GL = -9
     const val GL_FAILED = -10
+    const val NO_DEPTH = -11
+
+    /** The version of the functions below, as in `native/kitecanvas.h`. */
+    const val ABI_VERSION = 2
 
     @JvmStatic external fun loadJawt(path: String): Int
 
-    /** Returns 1. Shows that the library is loaded. */
-    @JvmStatic external fun ping(): Int
+    /** The version of the JNI functions that the library has. */
+    @JvmStatic external fun abiVersion(): Int
 
     /** Field [index] of the platform info: on Windows 0 is the HWND, on X11 0 is the window and 1 the display. */
     @JvmStatic external fun windowHandle(component: Component, index: Int): Long
 
-    /** Shows the CALayer at [layer] over [component] on macOS. 0 removes it. */
-    @JvmStatic external fun setLayer(component: Component, layer: Long): Int
+    /**
+     * macOS only. With [setsLayer], shows the CALayer at [layer] over [component], or removes the layer for 0.
+     * The layer goes to ([x], [y]) in the content of the window.
+     */
+    @JvmStatic external fun setLayer(component: Component, setsLayer: Boolean, layer: Long, x: Int, y: Int, width: Int, height: Int): Int
 
     /** Fills [component] with [rgb] through its native window. For tests and samples. */
     @JvmStatic external fun fillForTest(component: Component, rgb: Int): Int
 
     /** Creates a GL context: on Linux for the X11 [handle] of AWT's [display], on macOS for the frame layer [handle]. */
-    @JvmStatic external fun glCreate(handle: Long, display: Long, width: Int, height: Int): Long
+    @JvmStatic external fun glCreate(handle: Long, display: Long, width: Int, height: Int, depthBits: Int, stencilBits: Int): Long
 
-    /** 0: the framebuffer, 1: the major version, 2: the minor version. */
+    /** 0: the framebuffer, 1: the major version, 2: the minor version, 3: the depth bits, 4: the stencil bits. */
     @JvmStatic external fun glInfo(gl: Long, what: Int): Int
 
     @JvmStatic external fun glMakeCurrent(gl: Long): Int
 
     @JvmStatic external fun glResize(gl: Long, width: Int, height: Int): Int
 
+    /** 1 when the client can draw a frame now, 0 while the display has not taken the newest frame. */
+    @JvmStatic external fun glCanDraw(gl: Long): Int
+
     @JvmStatic external fun glPresent(gl: Long): Int
+
+    /** Stops what runs between frames, until the next frame. */
+    @JvmStatic external fun glRest(gl: Long)
 
     @JvmStatic external fun glDestroy(gl: Long)
 

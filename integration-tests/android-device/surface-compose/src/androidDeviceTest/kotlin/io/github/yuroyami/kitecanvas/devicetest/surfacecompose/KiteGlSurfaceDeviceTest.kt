@@ -37,8 +37,8 @@ class KiteGlSurfaceDeviceTest {
         }
         override fun onSurfaceResized(surface: GlSurface) = Unit
         override fun onDrawFrame(surface: GlSurface): Boolean = false
-        override fun onContextLost() {
-            events += "lost"
+        override fun onContextGone(surface: GlSurface, isCurrent: Boolean) {
+            events += "gone"
         }
     }
 
@@ -51,7 +51,7 @@ class KiteGlSurfaceDeviceTest {
     }
 
     @Test
-    fun addingAndRemovingGiveOneReadyAndOneLost() {
+    fun addingAndRemovingGiveOneReadyAndOneGone() {
         val events = Collections.synchronizedList(mutableListOf<String>())
         val client = Recording(events)
         var shown by mutableStateOf(true)
@@ -65,7 +65,7 @@ class KiteGlSurfaceDeviceTest {
 
             scenario.onActivity { shown = false }
             awaitEvents(events, 2)
-            assertEquals(listOf("ready", "lost"), events.toList())
+            assertEquals(listOf("ready", "gone"), events.toList())
         } finally {
             scenario.close()
         }

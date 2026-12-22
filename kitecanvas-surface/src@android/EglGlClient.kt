@@ -19,79 +19,83 @@ import android.view.Surface
  * with `eglGetProcAddress` or in `libGLESv2.so`.
  *
  * [onSurfaceGone] frees the EGL surface before it returns, so the view can destroy its `Surface`.
+ * Use one `EglGlClient` for one view. When a second view gets it, the first view loses the context.
  */
-public class EglGlClient(private val client: GlSurfaceClient) : SurfaceClient<Surface> {
+public class EglGlClient(
+    private val client: GlSurfaceClient,
+    private val options: GlOptions = GlOptions(),
+) : SurfaceClient {
 
-    // One loop per surface: a client that two views share can get a new surface before the old one goes.
-    private val loops = HashMap<Surface, GlRenderLoop>()
+    private val loops = GlLoopOwner()
 
-    override fun onSurfaceReady(surface: Surface, widthPx: Int, heightPx: Int) {
-        loops.remove(surface)?.stop()
-        loops[surface] = GlRenderLoop(client, JavaRenderThread("KiteCanvas GL"), EglGlBackend(surface))
-            .also { it.start(widthPx, heightPx) }
+    /** Stops the context of an earlier surface, then starts one for [surface]. */
+    override fun onSurfaceReady(surface: Surface, size: SurfaceSize): Unit = loops.ready(surface, size) {
+        GlRenderLoop(client, JavaRenderThread("KiteCanvas GL"), EglGlBackend(surface, options))
     }
 
-    override fun onSurfaceResized(surface: Surface, widthPx: Int, heightPx: Int) {
-        loops[surface]?.resize(widthPx, heightPx)
-    }
+    override fun onSurfaceResized(surface: Surface, size: SurfaceSize): Unit = loops.resized(surface, size)
+
+    /** Asks the client for one frame. */
+    override fun onSurfaceRedrawNeeded(surface: Surface): Unit = loops.redrawNeeded(surface)
 
     /** Waits until the client has freed its GL objects, then frees the EGL surface and the context. */
-    override fun onSurfaceGone(surface: Surface) {
-        loops.remove(surface)?.stop()
-    }
+    override fun onSurfaceGone(surface: Surface): Unit = loops.gone(surface)
 
     /**
-     * Moves the context of [old] to [next] of [widthPx] by [heightPx] pixels, with no new context.
+     * Moves the context of [old] to [next] of [size], with no new context.
      * The client keeps its GL objects and gets [GlSurfaceClient.onSurfaceResized].
      *
      * The call does not wait. [oldIsFree] runs on the render thread once the EGL surface of [old] is
      * gone, and [old] can be released from then on. It runs at once when [old] has no context.
      */
-    public fun onSurfaceReplaced(old: Surface, next: Surface, widthPx: Int, heightPx: Int, oldIsFree: () -> Unit) {
+    public fun onSurfaceReplaced(old: Surface, next: Surface, size: SurfaceSize, oldIsFree: () -> Unit) {
         if (old === next) {
-            onSurfaceResized(next, widthPx, heightPx)
+            onSurfaceResized(next, size)
             oldIsFree()
             return
         }
-        val loop = loops.remove(old) ?: return oldIsFree()
-        loops.remove(next)?.stop()
-        loops[next] = loop
-        loop.replaceWindow(next, widthPx, heightPx, oldIsFree)
+        if (!loops.move(old, next)) return oldIsFree()
+        loops.loop?.replaceWindow(next, size, oldIsFree)
     }
 }
 
 /**
  * Drives a [GlSurfaceClient] with an OpenGL ES context and no window. The client draws into
- * framebuffer 0, which is an EGL pbuffer of [widthPx] by [heightPx] pixels.
+ * framebuffer 0, which is an EGL pbuffer.
  *
- * Use it to render frames that are read back or shared, not shown. [close] waits until the client
- * has freed its GL objects.
+ * Use it to render frames that are read back or shared, not shown. No display paces the draws, so a
+ * client that asks for a frame in each draw runs without a limit.
+ *
+ * @throws IllegalArgumentException when a side of the size is below 1.
  */
-public class EglOffscreenGl(client: GlSurfaceClient, widthPx: Int, heightPx: Int) : AutoCloseable {
+public class EglOffscreenGl(
+    client: GlSurfaceClient,
+    widthPx: Int,
+    heightPx: Int,
+    options: GlOptions = GlOptions(),
+) : AutoCloseable {
 
-    private val loop = GlRenderLoop(client, JavaRenderThread("KiteCanvas GL"), EglGlBackend(null))
-
-    init {
-        require(widthPx > 0 && heightPx > 0) { "The size must be positive, not $widthPx x $heightPx" }
-        loop.start(widthPx, heightPx)
-    }
+    // The size is checked before the thread exists, so a wrong size leaves no thread behind.
+    private val firstSize = SurfaceSize(widthPx, heightPx)
+    private val loop = GlRenderLoop(client, JavaRenderThread("KiteCanvas GL"), EglGlBackend(null, options))
+        .also { it.start(firstSize) }
 
     /** The surface that the client gets. [GlSurface.requestFrame] works on any thread. */
     public val surface: GlSurface get() = loop
 
-    /** Gives the pbuffer a new size. The client gets [GlSurfaceClient.onSurfaceResized]. */
+    /** Gives the pbuffer a new size. The client gets [GlSurfaceClient.onSurfaceResized]. Does nothing after [close]. */
     public fun resize(widthPx: Int, heightPx: Int) {
-        require(widthPx > 0 && heightPx > 0) { "The size must be positive, not $widthPx x $heightPx" }
-        loop.resize(widthPx, heightPx)
+        loop.resize(SurfaceSize(widthPx, heightPx))
     }
 
+    /** Waits until the client has freed its GL objects, then frees the context. A second call returns at once. */
     override fun close() {
         loop.stop()
     }
 }
 
 /** A [GlBackend] with EGL14. It draws into [window], or into a pbuffer when [window] is null. */
-internal class EglGlBackend(private var window: Surface?) : GlBackend {
+internal class EglGlBackend(private var window: Surface?, private val options: GlOptions) : GlBackend {
 
     private var display: EGLDisplay = EGL14.EGL_NO_DISPLAY
     private var context: EGLContext = EGL14.EGL_NO_CONTEXT
@@ -104,6 +108,10 @@ internal class EglGlBackend(private var window: Surface?) : GlBackend {
     override var minorVersion: Int = 0
         private set
     override val framebuffer: Int = 0
+    override var depthBits: Int = 0
+        private set
+    override var stencilBits: Int = 0
+        private set
 
     override fun create(widthPx: Int, heightPx: Int) {
         display = EGL14.eglGetDisplay(EGL14.EGL_DEFAULT_DISPLAY)
@@ -114,7 +122,9 @@ internal class EglGlBackend(private var window: Surface?) : GlBackend {
             // ES 3 first. The ES 2 config is the fallback.
             val es3 = chooseConfig(EGL_OPENGL_ES3_BIT)
             config = es3 ?: chooseConfig(EGL14.EGL_OPENGL_ES2_BIT)
-                ?: error("No EGL config with RGBA 8888 for ${if (window != null) "a window" else "a pbuffer"}")
+                ?: error("No EGL config with RGBA 8888 and $options for ${if (window != null) "a window" else "a pbuffer"}")
+            depthBits = attribute(EGL14.EGL_DEPTH_SIZE)
+            stencilBits = attribute(EGL14.EGL_STENCIL_SIZE)
             val clientVersion = if (es3 != null) 3 else 2
             context = EGL14.eglCreateContext(
                 display, config, EGL14.EGL_NO_CONTEXT,
@@ -146,8 +156,8 @@ internal class EglGlBackend(private var window: Surface?) : GlBackend {
             EGL14.EGL_GREEN_SIZE, 8,
             EGL14.EGL_BLUE_SIZE, 8,
             EGL14.EGL_ALPHA_SIZE, 8,
-            EGL14.EGL_DEPTH_SIZE, 0,
-            EGL14.EGL_STENCIL_SIZE, 0,
+            EGL14.EGL_DEPTH_SIZE, options.depthBits,
+            EGL14.EGL_STENCIL_SIZE, options.stencilBits,
             EGL14.EGL_RENDERABLE_TYPE, renderable,
             EGL14.EGL_SURFACE_TYPE, surfaceType,
             EGL14.EGL_NONE,
@@ -156,6 +166,11 @@ internal class EglGlBackend(private var window: Surface?) : GlBackend {
         val count = IntArray(1)
         if (!EGL14.eglChooseConfig(display, attributes, 0, configs, 0, 1, count, 0)) return null
         return if (count[0] > 0) configs[0] else null
+    }
+
+    private fun attribute(name: Int): Int {
+        val value = IntArray(1)
+        return if (EGL14.eglGetConfigAttrib(display, config, name, value, 0)) value[0] else 0
     }
 
     private fun createSurface(widthPx: Int, heightPx: Int) {
@@ -170,42 +185,48 @@ internal class EglGlBackend(private var window: Surface?) : GlBackend {
         check(surface != EGL14.EGL_NO_SURFACE) { "Creating the EGL surface failed: ${error()}" }
     }
 
-    // A window surface follows the size of its Surface by itself. A pbuffer is made again.
+    // EGL gives a window surface its new size only by the next swap, so the next frame could have the old
+    // size. A new EGL surface has the new size from its first frame.
     override fun resize(widthPx: Int, heightPx: Int) {
-        if (window != null) return
-        EGL14.eglMakeCurrent(display, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_CONTEXT)
-        EGL14.eglDestroySurface(display, surface)
-        surface = EGL14.EGL_NO_SURFACE
+        freeSurface()
         createSurface(widthPx, heightPx)
         makeCurrent()
     }
 
     override fun replaceWindow(window: Any) {
         check(this.window != null) { "A pbuffer has no window to replace" }
-        EGL14.eglMakeCurrent(display, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_CONTEXT)
-        EGL14.eglDestroySurface(display, surface)
-        surface = EGL14.EGL_NO_SURFACE
         this.window = window as Surface
+        if (context == EGL14.EGL_NO_CONTEXT) return
+        freeSurface()
         createSurface(0, 0)
         makeCurrent()
+    }
+
+    private fun freeSurface() {
+        EGL14.eglMakeCurrent(display, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_CONTEXT)
+        if (surface != EGL14.EGL_NO_SURFACE) EGL14.eglDestroySurface(display, surface)
+        surface = EGL14.EGL_NO_SURFACE
     }
 
     override fun makeCurrent() {
         check(EGL14.eglMakeCurrent(display, surface, surface, context)) { "eglMakeCurrent failed: ${error()}" }
     }
 
-    override fun present() {
-        if (window != null) EGL14.eglSwapBuffers(display, surface)
+    override fun present(): Boolean {
+        if (window == null || EGL14.eglSwapBuffers(display, surface)) return true
+        val code = EGL14.eglGetError()
+        check(code != EGL14.EGL_CONTEXT_LOST) { "The OpenGL ES context is lost" }
+        // The window went before the view heard of it. The view stops this context soon.
+        System.err.println("KiteCanvas: eglSwapBuffers failed: 0x${Integer.toHexString(code)}")
+        return false
     }
 
     override fun destroy() {
         if (display == EGL14.EGL_NO_DISPLAY) return
-        EGL14.eglMakeCurrent(display, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_CONTEXT)
-        if (surface != EGL14.EGL_NO_SURFACE) EGL14.eglDestroySurface(display, surface)
+        freeSurface()
         if (context != EGL14.EGL_NO_CONTEXT) EGL14.eglDestroyContext(display, context)
         // No eglTerminate: the display is shared with the rest of the process.
         EGL14.eglReleaseThread()
-        surface = EGL14.EGL_NO_SURFACE
         context = EGL14.EGL_NO_CONTEXT
         display = EGL14.EGL_NO_DISPLAY
     }

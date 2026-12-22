@@ -74,6 +74,55 @@ class FrameStoreTest {
     }
 
     @Test
+    fun aRedrawShowsTheNewestFrameAgain() {
+        store.redraw()
+        store.ready("a")
+        store.redraw()
+        store.write(pixels)
+        store.redraw()
+        store.gone("a")
+        store.redraw()
+        assertEquals(listOf("a:0", "a:0"), drawn)
+    }
+
+    @Test
+    fun aConvertThatThrowsKeepsTheSpareFrame() {
+        var fails = false
+        val store = FrameStore<String, Frame>(
+            convert = { _, reuse -> if (fails) error("no memory") else reuse ?: Frame(next++) },
+            draw = { _, _ -> },
+            free = { freed += it.id },
+        )
+        repeat(2) { store.write(pixels) }
+        fails = true
+        assertFailsWith<IllegalStateException> { store.write(pixels) }
+        fails = false
+        repeat(4) { store.write(pixels) }
+        assertEquals(2, next, "the store made a new frame")
+        assertEquals(emptyList(), freed)
+        store.close()
+        assertEquals(setOf(0, 1), freed.toSet())
+    }
+
+    @Test
+    fun aStoreWithNoSpareFreesTheOldFrameAtOnce() {
+        val store = FrameStore<String, Frame>({ _, _ -> Frame(next++) }, { _, _ -> }, { freed += it.id }, keepsSpare = false)
+        repeat(3) { store.write(pixels) }
+        assertEquals(listOf(0, 1), freed)
+    }
+
+    @Test
+    fun aSecondSurfaceDetachesTheFirst() {
+        val calls = mutableListOf<String>()
+        val store = FrameStore<String, Frame>({ _, _ -> Frame(next++) }, { _, _ -> }, {}, { calls += "attach $it" }, { calls += "detach $it" })
+        store.ready("a")
+        store.ready("b")
+        store.gone("a")
+        store.gone("b")
+        assertEquals(listOf("attach a", "detach a", "attach b", "detach b"), calls)
+    }
+
+    @Test
     fun fitKeepsTheWholeFrameAndFillCoversTheSurface() {
         val fit = placeFrame(160, 90, 400.0, 400.0, FrameScale.Fit)
         assertEquals(listOf(0.0, 87.5, 400.0, 225.0), listOf(fit.left, fit.top, fit.width, fit.height))

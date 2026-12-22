@@ -1,5 +1,5 @@
 // The device tests of the Android part of kitecanvas-surface-compose.
-// The surface modules are not published yet, so this module compiles their sources directly.
+// They use internal code of the modules, so this module compiles their sources directly.
 // Those sources use expect and actual, so this is a multiplatform module with one Android target.
 plugins {
     alias(libs.plugins.kotlin.multiplatform)

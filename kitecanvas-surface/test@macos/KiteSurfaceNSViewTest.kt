@@ -34,15 +34,15 @@ import kotlin.test.assertTrue
 @OptIn(ExperimentalForeignApi::class)
 class KiteSurfaceNSViewTest {
 
-    private class Recording : SurfaceClient<CALayer> {
+    private class Recording : SurfaceClient {
         val events = mutableListOf<String>()
         var layer: CALayer? = null
-        override fun onSurfaceReady(surface: CALayer, widthPx: Int, heightPx: Int) {
+        override fun onSurfaceReady(surface: CALayer, size: SurfaceSize) {
             layer = surface
-            events += "ready ${widthPx}x$heightPx"
+            events += "ready ${size.widthPx}x${size.heightPx}"
         }
-        override fun onSurfaceResized(surface: CALayer, widthPx: Int, heightPx: Int) {
-            events += "resized ${widthPx}x$heightPx"
+        override fun onSurfaceResized(surface: CALayer, size: SurfaceSize) {
+            events += "resized ${size.widthPx}x${size.heightPx}"
         }
         override fun onSurfaceGone(surface: CALayer) {
             events += "gone"
@@ -99,12 +99,12 @@ class KiteSurfaceNSViewTest {
         val window = offscreenWindow()
         val view = KiteSurfaceNSView(LayerKind.Plain)
         var reported = 0 to 0
-        view.client = object : SurfaceClient<CALayer> {
-            override fun onSurfaceReady(surface: CALayer, widthPx: Int, heightPx: Int) {
-                reported = widthPx to heightPx
+        view.client = object : SurfaceClient {
+            override fun onSurfaceReady(surface: CALayer, size: SurfaceSize) {
+                reported = size.widthPx to size.heightPx
                 surface.backgroundColor = CGColorCreateSRGB(0.0, 1.0, 0.0, 1.0)
             }
-            override fun onSurfaceResized(surface: CALayer, widthPx: Int, heightPx: Int) = Unit
+            override fun onSurfaceResized(surface: CALayer, size: SurfaceSize) = Unit
             override fun onSurfaceGone(surface: CALayer) = Unit
         }
         window.contentView = view

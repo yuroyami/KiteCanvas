@@ -1,17 +1,20 @@
 public final class io/github/yuroyami/kitecanvas/surface/AwtGlClient : io/github/yuroyami/kitecanvas/surface/SurfaceClient {
 	public static final field Companion Lio/github/yuroyami/kitecanvas/surface/AwtGlClient$Companion;
-	public fun <init> (Lio/github/yuroyami/kitecanvas/surface/GlSurfaceClient;)V
+	public fun <init> (Lio/github/yuroyami/kitecanvas/surface/GlSurfaceClient;Lio/github/yuroyami/kitecanvas/surface/GlOptions;)V
+	public synthetic fun <init> (Lio/github/yuroyami/kitecanvas/surface/GlSurfaceClient;Lio/github/yuroyami/kitecanvas/surface/GlOptions;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun getDrawsWithCanvas ()Z
 	public static final fun isSupported ()Z
 	public fun onSurfaceGone (Ljava/awt/Canvas;)V
-	public synthetic fun onSurfaceGone (Ljava/lang/Object;)V
-	public fun onSurfaceReady (Ljava/awt/Canvas;II)V
-	public synthetic fun onSurfaceReady (Ljava/lang/Object;II)V
-	public fun onSurfaceResized (Ljava/awt/Canvas;II)V
-	public synthetic fun onSurfaceResized (Ljava/lang/Object;II)V
+	public fun onSurfaceReady (Ljava/awt/Canvas;Lio/github/yuroyami/kitecanvas/surface/SurfaceSize;)V
+	public fun onSurfaceRedrawNeeded (Ljava/awt/Canvas;)V
+	public fun onSurfaceResized (Ljava/awt/Canvas;Lio/github/yuroyami/kitecanvas/surface/SurfaceSize;)V
 }
 
 public final class io/github/yuroyami/kitecanvas/surface/AwtGlClient$Companion {
 	public final fun isSupported ()Z
+}
+
+public abstract interface annotation class io/github/yuroyami/kitecanvas/surface/ExperimentalSurfaceApi : java/lang/annotation/Annotation {
 }
 
 public final class io/github/yuroyami/kitecanvas/surface/GlApi : java/lang/Enum {
@@ -22,32 +25,46 @@ public final class io/github/yuroyami/kitecanvas/surface/GlApi : java/lang/Enum 
 	public static fun values ()[Lio/github/yuroyami/kitecanvas/surface/GlApi;
 }
 
+public final class io/github/yuroyami/kitecanvas/surface/GlOptions {
+	public fun <init> ()V
+	public fun <init> (II)V
+	public synthetic fun <init> (IIILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getDepthBits ()I
+	public final fun getStencilBits ()I
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
 public abstract interface class io/github/yuroyami/kitecanvas/surface/GlSurface {
 	public abstract fun getApi ()Lio/github/yuroyami/kitecanvas/surface/GlApi;
+	public abstract fun getDepthBits ()I
 	public abstract fun getFramebuffer ()I
 	public abstract fun getHeightPx ()I
 	public abstract fun getMajorVersion ()I
 	public abstract fun getMinorVersion ()I
+	public abstract fun getScale ()F
+	public abstract fun getStencilBits ()I
 	public abstract fun getWidthPx ()I
 	public abstract fun requestFrame ()V
 }
 
 public abstract interface class io/github/yuroyami/kitecanvas/surface/GlSurfaceClient {
-	public abstract fun onContextLost ()V
+	public fun onContextFailed (Ljava/lang/Throwable;)V
+	public abstract fun onContextGone (Lio/github/yuroyami/kitecanvas/surface/GlSurface;Z)V
 	public abstract fun onContextReady (Lio/github/yuroyami/kitecanvas/surface/GlSurface;)V
 	public abstract fun onDrawFrame (Lio/github/yuroyami/kitecanvas/surface/GlSurface;)Z
 	public abstract fun onSurfaceResized (Lio/github/yuroyami/kitecanvas/surface/GlSurface;)V
 }
 
-public class io/github/yuroyami/kitecanvas/surface/KiteSurfaceCanvas : java/awt/Canvas {
+public final class io/github/yuroyami/kitecanvas/surface/GlSurfaceClient$DefaultImpls {
+	public static fun onContextFailed (Lio/github/yuroyami/kitecanvas/surface/GlSurfaceClient;Ljava/lang/Throwable;)V
+}
+
+public final class io/github/yuroyami/kitecanvas/surface/KiteSurfaceCanvas : io/github/yuroyami/kitecanvas/surface/SurfaceCanvas {
 	public fun <init> ()V
-	public fun addNotify ()V
 	public final fun getClient ()Lio/github/yuroyami/kitecanvas/surface/SurfaceClient;
-	public fun paint (Ljava/awt/Graphics;)V
-	public fun release ()V
-	public fun removeNotify ()V
 	public final fun setClient (Lio/github/yuroyami/kitecanvas/surface/SurfaceClient;)V
-	public fun update (Ljava/awt/Graphics;)V
 }
 
 public abstract class io/github/yuroyami/kitecanvas/surface/NativeWindowHandle {
@@ -74,29 +91,39 @@ public final class io/github/yuroyami/kitecanvas/surface/NativeWindowHandles {
 	public static final fun nativeWindowHandle (Ljava/awt/Canvas;)Lio/github/yuroyami/kitecanvas/surface/NativeWindowHandle;
 }
 
-public final class io/github/yuroyami/kitecanvas/surface/SurfaceBinding {
-	public fun <init> (Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function1;ZLkotlin/jvm/functions/Function1;)V
-	public synthetic fun <init> (Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function1;ZLkotlin/jvm/functions/Function1;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
-	public final fun configurationChanged ()V
-	public final fun getActiveSession ()Ljava/lang/Object;
-	public final fun setOwner (Ljava/lang/Object;)V
-	public final fun surfaceGone ()V
-	public final fun surfaceGone (Ljava/lang/Object;)V
-	public final fun surfaceReady ()V
-	public final fun surfaceReady (Ljava/lang/Object;)V
+public abstract class io/github/yuroyami/kitecanvas/surface/SurfaceCanvas : java/awt/Canvas {
+	public fun <init> ()V
+	public fun addNotify ()V
+	protected abstract fun onSurfaceGone ()V
+	protected abstract fun onSurfaceReady (Lio/github/yuroyami/kitecanvas/surface/SurfaceSize;)V
+	protected abstract fun onSurfaceRedrawNeeded ()V
+	protected abstract fun onSurfaceResized (Lio/github/yuroyami/kitecanvas/surface/SurfaceSize;)V
+	public fun paint (Ljava/awt/Graphics;)V
+	public fun removeNotify ()V
+	public fun update (Ljava/awt/Graphics;)V
 }
 
 public abstract interface class io/github/yuroyami/kitecanvas/surface/SurfaceClient {
-	public abstract fun onSurfaceGone (Ljava/lang/Object;)V
-	public abstract fun onSurfaceReady (Ljava/lang/Object;II)V
-	public abstract fun onSurfaceResized (Ljava/lang/Object;II)V
+	public fun getDrawsWithCanvas ()Z
+	public abstract fun onSurfaceGone (Ljava/awt/Canvas;)V
+	public abstract fun onSurfaceReady (Ljava/awt/Canvas;Lio/github/yuroyami/kitecanvas/surface/SurfaceSize;)V
+	public fun onSurfaceRedrawNeeded (Ljava/awt/Canvas;)V
+	public abstract fun onSurfaceResized (Ljava/awt/Canvas;Lio/github/yuroyami/kitecanvas/surface/SurfaceSize;)V
 }
 
-public final class io/github/yuroyami/kitecanvas/surface/SurfaceKind : java/lang/Enum {
-	public static final field Overlay Lio/github/yuroyami/kitecanvas/surface/SurfaceKind;
-	public static final field Texture Lio/github/yuroyami/kitecanvas/surface/SurfaceKind;
-	public static fun getEntries ()Lkotlin/enums/EnumEntries;
-	public static fun valueOf (Ljava/lang/String;)Lio/github/yuroyami/kitecanvas/surface/SurfaceKind;
-	public static fun values ()[Lio/github/yuroyami/kitecanvas/surface/SurfaceKind;
+public final class io/github/yuroyami/kitecanvas/surface/SurfaceClient$DefaultImpls {
+	public static fun getDrawsWithCanvas (Lio/github/yuroyami/kitecanvas/surface/SurfaceClient;)Z
+	public static fun onSurfaceRedrawNeeded (Lio/github/yuroyami/kitecanvas/surface/SurfaceClient;Ljava/awt/Canvas;)V
+}
+
+public final class io/github/yuroyami/kitecanvas/surface/SurfaceSize {
+	public fun <init> (IIF)V
+	public synthetic fun <init> (IIFILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getHeightPx ()I
+	public final fun getScale ()F
+	public final fun getWidthPx ()I
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
 }
 

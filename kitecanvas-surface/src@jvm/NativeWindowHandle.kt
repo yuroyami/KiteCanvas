@@ -5,6 +5,11 @@
 package io.github.yuroyami.kitecanvas.surface
 
 import java.awt.Canvas
+import java.awt.event.ComponentAdapter
+import java.awt.event.ComponentEvent
+import java.awt.event.HierarchyBoundsListener
+import java.awt.event.HierarchyEvent
+import javax.swing.SwingUtilities
 
 /**
  * The native window of a heavyweight AWT [Canvas], for a renderer that draws into the window by itself.
@@ -30,9 +35,21 @@ public sealed class NativeWindowHandle {
 
     /**
      * macOS gives no view for a canvas. AWT shows one `CALayer` of the client over the canvas instead.
-     * The layer follows the bounds of the canvas.
+     * From [setLayer] to [removeLayer], this object keeps the layer over the canvas when the canvas moves
+     * or changes its size.
      */
     public class MacLayerHost internal constructor(private val canvas: Canvas) : NativeWindowHandle() {
+
+        private var follows = false
+
+        // AWT counts the place of a layer from the bottom of the window and changes it only with the bounds of
+        // the canvas. So a new window height or a parent that moves needs a new place.
+        private val follower = object : ComponentAdapter(), HierarchyBoundsListener {
+            override fun componentMoved(e: ComponentEvent) = place()
+            override fun componentResized(e: ComponentEvent) = place()
+            override fun ancestorMoved(e: HierarchyEvent) = place()
+            override fun ancestorResized(e: HierarchyEvent) = place()
+        }
 
         /**
          * Shows the `CALayer` at the address [layer] over the canvas. AWT retains the layer.
@@ -41,13 +58,37 @@ public sealed class NativeWindowHandle {
         public fun setLayer(layer: Long) {
             require(layer != 0L) { "The layer address is 0. Use removeLayer to remove the layer." }
             canvas.requireNativeWindow()
-            NativeBridge.check(NativeBridge.setLayer(canvas, layer).toLong(), "Setting the layer")
+            change(setsLayer = true, layer)
+            if (follows) return
+            follows = true
+            canvas.addComponentListener(follower)
+            canvas.addHierarchyBoundsListener(follower)
         }
 
-        /** Removes the layer of [setLayer] from the canvas. Call it on the AWT event thread. */
+        /**
+         * Removes the layer of [setLayer] from the canvas. It does nothing when the canvas has no native
+         * window any more. Call it on the AWT event thread.
+         */
         public fun removeLayer() {
-            canvas.requireNativeWindow()
-            NativeBridge.check(NativeBridge.setLayer(canvas, 0).toLong(), "Removing the layer")
+            canvas.removeComponentListener(follower)
+            canvas.removeHierarchyBoundsListener(follower)
+            follows = false
+            if (canvas.isDisplayable) change(setsLayer = true, 0)
+        }
+
+        private fun place() {
+            if (canvas.isDisplayable) change(setsLayer = false, 0)
+        }
+
+        // AWT wants the place of the canvas in the content of its window, without the title bar.
+        private fun change(setsLayer: Boolean, layer: Long) {
+            val window = SwingUtilities.getWindowAncestor(canvas) ?: return
+            val at = SwingUtilities.convertPoint(canvas, 0, 0, window)
+            val insets = window.insets
+            val result = NativeBridge.setLayer(
+                canvas, setsLayer, layer, at.x - insets.left, at.y - insets.top, canvas.width, canvas.height,
+            )
+            NativeBridge.check(result.toLong(), "Changing the layer")
         }
 
         override fun toString(): String = "MacLayerHost"

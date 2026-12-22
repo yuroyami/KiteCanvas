@@ -33,14 +33,14 @@ class KiteGlSurfaceIosTest {
     // The render thread calls the client, so the counts are atomic.
     private class Recording : GlSurfaceClient {
         val ready = AtomicInt(0)
-        val lost = AtomicInt(0)
+        val gone = AtomicInt(0)
         override fun onContextReady(surface: GlSurface) {
             ready += 1
         }
         override fun onSurfaceResized(surface: GlSurface) = Unit
         override fun onDrawFrame(surface: GlSurface): Boolean = false
-        override fun onContextLost() {
-            lost += 1
+        override fun onContextGone(surface: GlSurface, isCurrent: Boolean) {
+            gone += 1
         }
     }
 
@@ -57,7 +57,7 @@ class KiteGlSurfaceIosTest {
     }
 
     @Test
-    fun addingAndRemovingGiveOneReadyAndOneLost() {
+    fun addingAndRemovingGiveOneReadyAndOneGone() {
         val client = Recording()
         var shown by mutableStateOf(true)
         val window = UIWindow(frame = CGRectMake(0.0, 0.0, 320.0, 480.0))
@@ -69,13 +69,13 @@ class KiteGlSurfaceIosTest {
         runUntil { client.ready.load() >= 1 }
         settle()
         assertEquals(1, client.ready.load())
-        assertEquals(0, client.lost.load())
+        assertEquals(0, client.gone.load())
 
         shown = false
-        runUntil { client.lost.load() >= 1 }
+        runUntil { client.gone.load() >= 1 }
         settle()
         assertEquals(1, client.ready.load())
-        assertEquals(1, client.lost.load())
+        assertEquals(1, client.gone.load())
         window.hidden = true
     }
 }

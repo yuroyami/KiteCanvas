@@ -10,6 +10,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.awt.ComposePanel
 import androidx.compose.ui.unit.dp
 import io.github.yuroyami.kitecanvas.surface.SurfaceClient
+import io.github.yuroyami.kitecanvas.surface.SurfaceSize
 import java.awt.Canvas
 import java.awt.EventQueue
 import java.awt.GraphicsEnvironment
@@ -24,11 +25,11 @@ import org.junit.jupiter.api.extension.ExtendWith
 @ExtendWith(ScreenLock::class)
 class KiteSurfaceTest {
 
-    private class Recording(private val name: String, private val events: MutableList<String>) : SurfaceClient<Canvas> {
-        override fun onSurfaceReady(surface: Canvas, widthPx: Int, heightPx: Int) {
+    private class Recording(private val name: String, private val events: MutableList<String>) : SurfaceClient {
+        override fun onSurfaceReady(surface: Canvas, size: SurfaceSize) {
             events += "$name ready"
         }
-        override fun onSurfaceResized(surface: Canvas, widthPx: Int, heightPx: Int) = Unit
+        override fun onSurfaceResized(surface: Canvas, size: SurfaceSize) = Unit
         override fun onSurfaceGone(surface: Canvas) {
             events += "$name gone"
         }
@@ -49,7 +50,7 @@ class KiteSurfaceTest {
         val first = Recording("a", events)
         val second = Recording("b", events)
         var shown by mutableStateOf(true)
-        var client: SurfaceClient<Canvas> by mutableStateOf(first)
+        var client: SurfaceClient by mutableStateOf(first)
         lateinit var frame: JFrame
         EventQueue.invokeAndWait {
             frame = JFrame("KiteSurfaceTest").apply {

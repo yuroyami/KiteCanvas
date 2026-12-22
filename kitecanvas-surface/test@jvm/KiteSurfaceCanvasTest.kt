@@ -9,9 +9,10 @@ import java.awt.Frame
 import java.awt.GraphicsEnvironment
 import java.awt.Robot
 import org.junit.jupiter.api.Assumptions.assumeFalse
-import kotlin.math.roundToInt
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import org.junit.jupiter.api.extension.ExtendWith
 
@@ -48,11 +49,11 @@ class KiteSurfaceCanvasTest {
         }
         settle()
         val scale = onEdt { canvas.graphicsConfiguration.defaultTransform.scaleX }
-        val first = onEdt { "ready ${(canvas.width * scale).roundToInt()}x${(canvas.height * scale).roundToInt()}" }
+        val first = onEdt { "ready ${windowPixels(canvas.width, scale)}x${windowPixels(canvas.height, scale)}" }
 
         onEdt { frame.setSize(300, 150) }
         settle()
-        val second = onEdt { "resized ${(canvas.width * scale).roundToInt()}x${(canvas.height * scale).roundToInt()}" }
+        val second = onEdt { "resized ${windowPixels(canvas.width, scale)}x${windowPixels(canvas.height, scale)}" }
 
         onEdt { frame.dispose() }
         settle()
@@ -64,14 +65,14 @@ class KiteSurfaceCanvasTest {
     fun aClientFillShowsOnScreenAtTheReportedSize() {
         assumeFalse(GraphicsEnvironment.isHeadless(), "no display")
         val fill = Color(0x20, 0xC0, 0x60)
-        var reported = 0 to 0
-        val client = object : SurfaceClient<Canvas> {
-            override fun onSurfaceReady(surface: Canvas, widthPx: Int, heightPx: Int) {
-                reported = widthPx to heightPx
+        var reported = SurfaceSize(1, 1)
+        val client = object : SurfaceClient {
+            override fun onSurfaceReady(surface: Canvas, size: SurfaceSize) {
+                reported = size
                 paint(surface)
             }
-            override fun onSurfaceResized(surface: Canvas, widthPx: Int, heightPx: Int) {
-                reported = widthPx to heightPx
+            override fun onSurfaceResized(surface: Canvas, size: SurfaceSize) {
+                reported = size
                 paint(surface)
             }
             override fun onSurfaceGone(surface: Canvas) = Unit
@@ -94,12 +95,12 @@ class KiteSurfaceCanvasTest {
         try {
             settle()
             // Paint once more after the window shows, as a client does on each frame.
-            onEdt { client.onSurfaceResized(canvas, reported.first, reported.second) }
+            onEdt { client.onSurfaceResized(canvas, reported) }
             settle()
             val (scale, origin, size) = onEdt {
                 Triple(canvas.graphicsConfiguration.defaultTransform.scaleX, canvas.locationOnScreen, canvas.size)
             }
-            assertEquals((size.width * scale).roundToInt() to (size.height * scale).roundToInt(), reported)
+            assertEquals(SurfaceSize(windowPixels(size.width, scale), windowPixels(size.height, scale), scale.toFloat()), reported)
             val shot = Robot().createScreenCapture(java.awt.Rectangle(origin.x, origin.y, size.width, size.height))
             val center = Color(shot.getRGB(shot.width / 2, shot.height / 2))
             assertTrue(
@@ -114,16 +115,110 @@ class KiteSurfaceCanvasTest {
     private fun Color.distanceTo(other: Color): Int =
         maxOf(kotlin.math.abs(red - other.red), kotlin.math.abs(green - other.green), kotlin.math.abs(blue - other.blue))
 
-    private class Recording : SurfaceClient<Canvas> {
+    private class Recording : SurfaceClient {
         val events = mutableListOf<String>()
-        override fun onSurfaceReady(surface: Canvas, widthPx: Int, heightPx: Int) {
-            events += "ready ${widthPx}x$heightPx"
+        var redraws = 0
+        override fun onSurfaceReady(surface: Canvas, size: SurfaceSize) {
+            events += "ready ${size.widthPx}x${size.heightPx}"
         }
-        override fun onSurfaceResized(surface: Canvas, widthPx: Int, heightPx: Int) {
-            events += "resized ${widthPx}x$heightPx"
+        override fun onSurfaceResized(surface: Canvas, size: SurfaceSize) {
+            events += "resized ${size.widthPx}x${size.heightPx}"
+        }
+        override fun onSurfaceRedrawNeeded(surface: Canvas) {
+            redraws++
         }
         override fun onSurfaceGone(surface: Canvas) {
             events += "gone"
         }
+    }
+
+    @Test
+    fun theSizeInPixelsFollowsTheRuleOfAwt() {
+        assertEquals(151, windowPixels(101, 1.5))
+        assertEquals(150, windowPixels(100, 1.5))
+        assertEquals(126, windowPixels(101, 1.25))
+        assertEquals(202, windowPixels(101, 2.0))
+        assertEquals(0, windowPixels(0, 1.5))
+    }
+
+    @Test
+    fun aPaintOfTheCanvasAsksTheClientToDrawAgain() {
+        assumeFalse(GraphicsEnvironment.isHeadless(), "no display")
+        val client = Recording()
+        val canvas = onEdt { KiteSurfaceCanvas().also { it.client = client } }
+        val frame = onEdt {
+            Frame("KiteSurfaceCanvasTest").apply {
+                isUndecorated = true
+                add(canvas)
+                setSize(200, 100)
+                isVisible = true
+            }
+        }
+        try {
+            settle()
+            val before = client.redraws
+            onEdt { canvas.update(canvas.graphics) }
+            assertEquals(before + 1, client.redraws)
+        } finally {
+            onEdt { frame.dispose() }
+        }
+    }
+
+    @Test
+    fun aClientThatThrowsInGoneDoesNotKeepTheNativeWindow() {
+        assumeFalse(GraphicsEnvironment.isHeadless(), "no display")
+        val canvas = onEdt {
+            KiteSurfaceCanvas().also {
+                it.client = object : SurfaceClient {
+                    override fun onSurfaceReady(surface: Canvas, size: SurfaceSize) = Unit
+                    override fun onSurfaceResized(surface: Canvas, size: SurfaceSize) = Unit
+                    override fun onSurfaceGone(surface: Canvas) = error("client failed")
+                }
+            }
+        }
+        val frame = onEdt {
+            Frame("KiteSurfaceCanvasTest").apply {
+                isUndecorated = true
+                add(canvas)
+                setSize(200, 100)
+                isVisible = true
+            }
+        }
+        try {
+            settle()
+            assertFailsWith<IllegalStateException> { onEdt { frame.remove(canvas) } }
+            assertFalse(canvas.isDisplayable, "the canvas kept its native window")
+        } finally {
+            onEdt { frame.dispose() }
+        }
+    }
+
+    @Test
+    fun aSubclassOfSurfaceCanvasGetsEachEvent() {
+        assumeFalse(GraphicsEnvironment.isHeadless(), "no display")
+        val events = mutableListOf<String>()
+        val canvas = onEdt {
+            object : SurfaceCanvas() {
+                override fun onSurfaceReady(size: SurfaceSize) { events += "ready" }
+                override fun onSurfaceResized(size: SurfaceSize) { events += "resized" }
+                override fun onSurfaceRedrawNeeded() { events += "redraw" }
+                override fun onSurfaceGone() { events += "gone $isDisplayable" }
+            }
+        }
+        val frame = onEdt {
+            Frame("KiteSurfaceCanvasTest").apply {
+                isUndecorated = true
+                add(canvas)
+                setSize(200, 100)
+                isVisible = true
+            }
+        }
+        settle()
+        onEdt { frame.setSize(300, 150) }
+        settle()
+        onEdt { canvas.update(canvas.graphics) }
+        onEdt { frame.dispose() }
+        assertEquals(listOf("ready", "resized", "gone true"), events.filter { it != "redraw" })
+        assertTrue("redraw" in events)
     }
 }

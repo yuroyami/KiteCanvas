@@ -32,8 +32,8 @@ class KiteGlSurfaceTest {
         }
         override fun onSurfaceResized(surface: GlSurface) = Unit
         override fun onDrawFrame(surface: GlSurface): Boolean = false
-        override fun onContextLost() {
-            events += "lost"
+        override fun onContextGone(surface: GlSurface, isCurrent: Boolean) {
+            events += "gone"
         }
     }
 
@@ -45,7 +45,7 @@ class KiteGlSurfaceTest {
     }
 
     @Test
-    fun addingAndRemovingGiveOneReadyAndOneLost() {
+    fun addingAndRemovingGiveOneReadyAndOneGone() {
         assumeTrue(AwtGlClient.isSupported(), "no OpenGL host on this JVM")
         val events = Collections.synchronizedList(mutableListOf<String>())
         val client = Recording(events)
@@ -68,10 +68,15 @@ class KiteGlSurfaceTest {
             assertEquals(listOf("ready"), events.toList())
             EventQueue.invokeAndWait { shown = false }
             settle()
-            assertEquals(listOf("ready", "lost"), events.toList())
+            assertEquals(listOf("ready", "gone"), events.toList())
         } finally {
             EventQueue.invokeAndWait { frame.dispose() }
         }
-        assertEquals(listOf("ready", "lost"), events.toList())
+        assertEquals(listOf("ready", "gone"), events.toList())
+    }
+
+    @Test
+    fun theHostTellsWhetherItHasOpenGl() {
+        assertEquals(AwtGlClient.isSupported(), hasGlSurface)
     }
 }

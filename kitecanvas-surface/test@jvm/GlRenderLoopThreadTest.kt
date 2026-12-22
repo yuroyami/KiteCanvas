@@ -32,12 +32,12 @@ class GlRenderLoopThreadTest {
                 lastDrawStart.set(events.incrementAndGet())
                 return true
             }
-            override fun onContextLost() {
+            override fun onContextGone(surface: GlSurface, isCurrent: Boolean) {
                 threads += Thread.currentThread()
             }
         }
         val loop = GlRenderLoop(client, renderThread, RecordingBackend(Collections.synchronizedList(mutableListOf())))
-        loop.start(64, 64)
+        loop.start(SurfaceSize(64, 64))
         assertTrue(ready.await(5, TimeUnit.SECONDS))
 
         var lastRequest = 0

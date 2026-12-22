@@ -3,8 +3,7 @@
 package io.github.yuroyami.kitecanvas.surface
 
 import java.awt.Canvas
-import java.awt.event.ComponentAdapter
-import java.awt.event.ComponentEvent
+import java.awt.Toolkit
 
 /**
  * Hosts a [GlSurfaceClient] on a [KiteSurfaceCanvas] of the desktop JVM: set it as the client of the
@@ -17,66 +16,75 @@ import java.awt.event.ComponentEvent
  *   draws into a framebuffer whose colour image is an IOSurface, and AWT shows each frame in a
  *   layer over the canvas. Native code of a client finds the GL functions with `dlsym` in
  *   `/System/Library/Frameworks/OpenGL.framework/OpenGL`.
- * - Windows has no context here. A renderer draws into the window by itself through
- *   [nativeWindowHandle]. Check [isSupported] first and use pixel frames where it is `false`.
+ * - Windows has no context here, so the client gets [GlSurfaceClient.onContextFailed]. A renderer draws
+ *   into the window by itself through [nativeWindowHandle]. Check [isSupported] first and use pixel frames
+ *   where it is `false`.
  *
- * It needs the JNI library of KiteCanvas: add `kitecanvas-surface-natives-<platform>`.
+ * It needs the JNI library of KiteCanvas: add `kitecanvas-surface-natives-<platform>`. Without it, the
+ * client gets [GlSurfaceClient.onContextFailed] on the event thread.
+ * Use one `AwtGlClient` for one canvas. When a second canvas gets it, the first canvas loses the context.
  */
-public class AwtGlClient(private val client: GlSurfaceClient) : SurfaceClient<Canvas> {
+public class AwtGlClient(
+    private val client: GlSurfaceClient,
+    private val options: GlOptions = GlOptions(),
+) : SurfaceClient {
 
-    private var loop: GlRenderLoop? = null
-    private var layerHost: NativeWindowHandle.MacLayerHost? = null
-    private var container = 0L
+    private val loops = GlLoopOwner()
+    private var canvas: Canvas? = null
+    private var layer: FrameLayer? = null
 
-    // AWT does not move or resize the layer of a canvas, so the client gives it the bounds again.
-    private val followBounds = object : ComponentAdapter() {
-        override fun componentMoved(e: ComponentEvent) = placeLayer()
-        override fun componentResized(e: ComponentEvent) = placeLayer()
-    }
-
-    private fun placeLayer() {
-        if (container != 0L) layerHost?.setLayer(container)
-    }
-
-    override fun onSurfaceReady(surface: Canvas, widthPx: Int, heightPx: Int) {
-        val backend = when (val handle = surface.nativeWindowHandle()) {
-            is NativeWindowHandle.X11 -> JawtGlBackend(handle.window, handle.display)
-            is NativeWindowHandle.MacLayerHost -> {
-                container = NativeBridge.check(NativeBridge.layerCreate(), "Creating the layer")
-                layerHost = handle
-                handle.setLayer(container)
-                surface.addComponentListener(followBounds)
-                JawtGlBackend(NativeBridge.layerFrame(container), 0)
-            }
-            is NativeWindowHandle.Win32 -> {
-                System.err.println("KiteCanvas: AwtGlClient has no OpenGL context on Windows. Use pixel frames there.")
-                return
-            }
+    /** Stops the context of an earlier canvas, then starts one for [surface]. */
+    override fun onSurfaceReady(surface: Canvas, size: SurfaceSize) {
+        canvas?.let { onSurfaceGone(it) }
+        canvas = surface
+        val backend = try {
+            newBackend(surface)
+        } catch (cause: IllegalStateException) {
+            return client.onContextFailed(cause)
         }
-        val started = GlRenderLoop(client, JavaRenderThread("KiteCanvas GL"), backend).also { it.start(widthPx, heightPx) }
-        loop = started
-        // On X11 the first frame can come before the window shows, and an expose clears the window.
-        // The context has its own X connection, so AWT sends its clear first, then the frame draws.
-        (surface as? KiteSurfaceCanvas)?.onPaint = {
-            java.awt.Toolkit.getDefaultToolkit().sync()
-            started.requestFrame()
-        }
+        loops.ready(surface, size) { GlRenderLoop(client, JavaRenderThread("KiteCanvas GL"), backend) }
     }
 
-    override fun onSurfaceResized(surface: Canvas, widthPx: Int, heightPx: Int) {
-        loop?.resize(widthPx, heightPx)
+    private fun newBackend(surface: Canvas): GlBackend = when (val handle = surface.nativeWindowHandle()) {
+        is NativeWindowHandle.X11 -> JawtGlBackend(handle.window, handle.display, options)
+        is NativeWindowHandle.MacLayerHost -> JawtGlBackend(FrameLayer(handle).also { layer = it }.frame, 0, options)
+        is NativeWindowHandle.Win32 -> error("AwtGlClient has no OpenGL context on Windows. Use pixel frames there.")
+    }
+
+    override fun onSurfaceResized(surface: Canvas, size: SurfaceSize): Unit = loops.resized(surface, size)
+
+    /** Asks the client for one frame. */
+    override fun onSurfaceRedrawNeeded(surface: Canvas) {
+        // On X11 the context has an X connection of its own. AWT sends its clear first, then the frame draws.
+        Toolkit.getDefaultToolkit().sync()
+        loops.redrawNeeded(surface)
     }
 
     /** Waits until the client has freed its GL objects, then frees the context. */
     override fun onSurfaceGone(surface: Canvas) {
-        surface.removeComponentListener(followBounds)
-        (surface as? KiteSurfaceCanvas)?.onPaint = null
-        loop?.stop()
-        loop = null
-        layerHost?.removeLayer()
-        layerHost = null
-        if (container != 0L) NativeBridge.layerRelease(container)
-        container = 0L
+        if (surface !== canvas) return
+        canvas = null
+        try {
+            loops.gone(surface)
+        } finally {
+            layer?.close()
+            layer = null
+        }
+    }
+
+    /** The layer that shows the frames on macOS: a container that AWT places over the canvas, with the frame layer in it. */
+    private class FrameLayer(private val host: NativeWindowHandle.MacLayerHost) : AutoCloseable {
+        private val container = NativeBridge.check(NativeBridge.layerCreate(), "Creating the layer")
+        val frame: Long = NativeBridge.layerFrame(container)
+
+        init {
+            host.setLayer(container)
+        }
+
+        override fun close() {
+            host.removeLayer()
+            NativeBridge.layerRelease(container)
+        }
     }
 
     public companion object {
@@ -84,21 +92,25 @@ public class AwtGlClient(private val client: GlSurfaceClient) : SurfaceClient<Ca
          * `true` when this JVM can give a GL context to a canvas: on Linux with X11 and on macOS,
          * with the JNI library of KiteCanvas on the class path. The context can still fail later:
          * on Linux when libGL has no GLX config for the window of the canvas, and on a macOS
-         * virtual machine with no OpenGL. The render thread then prints the error and draws nothing.
+         * virtual machine with no OpenGL. The client then gets [GlSurfaceClient.onContextFailed].
          */
         @JvmStatic
         public fun isSupported(): Boolean {
             val platform = NativeBridge.platform ?: return false
             if (platform.startsWith("windows")) return false
             if (java.awt.GraphicsEnvironment.isHeadless()) return false
-            if (java.awt.Toolkit.getDefaultToolkit().javaClass.name.contains("WLToolkit")) return false
+            if (Toolkit.getDefaultToolkit().javaClass.name.contains("WLToolkit")) return false
             return runCatching { NativeBridge.load() }.isSuccess
         }
     }
 }
 
 /** The [GlBackend] of [AwtGlClient], in the JNI library. */
-internal class JawtGlBackend(private val handle: Long, private val display: Long) : GlBackend {
+internal class JawtGlBackend(
+    private val handle: Long,
+    private val display: Long,
+    private val options: GlOptions,
+) : GlBackend {
 
     private var gl = 0L
 
@@ -110,11 +122,19 @@ internal class JawtGlBackend(private val handle: Long, private val display: Long
     override var framebuffer: Int = 0
         private set
 
+    override var depthBits: Int = 0
+        private set
+    override var stencilBits: Int = 0
+        private set
+
     override fun create(widthPx: Int, heightPx: Int) {
-        gl = NativeBridge.check(NativeBridge.glCreate(handle, display, widthPx, heightPx), "Creating the OpenGL context")
+        val created = NativeBridge.glCreate(handle, display, widthPx, heightPx, options.depthBits, options.stencilBits)
+        gl = NativeBridge.check(created, "Creating the OpenGL context")
         framebuffer = NativeBridge.glInfo(gl, 0)
         majorVersion = NativeBridge.glInfo(gl, 1)
         minorVersion = NativeBridge.glInfo(gl, 2)
+        depthBits = NativeBridge.glInfo(gl, 3)
+        stencilBits = NativeBridge.glInfo(gl, 4)
     }
 
     override fun resize(widthPx: Int, heightPx: Int) {
@@ -125,8 +145,17 @@ internal class JawtGlBackend(private val handle: Long, private val display: Long
         NativeBridge.check(NativeBridge.glMakeCurrent(gl).toLong(), "Making the OpenGL context current")
     }
 
-    override fun present() {
-        NativeBridge.glPresent(gl)
+    override fun canDraw(): Boolean = NativeBridge.glCanDraw(gl) != 0
+
+    override fun present(): Boolean {
+        NativeBridge.check(NativeBridge.glPresent(gl).toLong(), "Showing the frame")
+        return true
+    }
+
+    override val rests: Boolean = display == 0L
+
+    override fun rest() {
+        if (gl != 0L) NativeBridge.glRest(gl)
     }
 
     override fun destroy() {

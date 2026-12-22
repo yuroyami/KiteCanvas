@@ -34,22 +34,23 @@ class NativeWindowHandleTest {
     }
 
     /** Gets the handle in each onSurfaceReady and fills the window through it. */
-    private class Filling(private val rgb: Int) : SurfaceClient<Canvas> {
+    private class Filling(private val rgb: Int) : SurfaceClient {
         val events = mutableListOf<String>()
         val handles = mutableListOf<NativeWindowHandle>()
-        override fun onSurfaceReady(surface: Canvas, widthPx: Int, heightPx: Int) {
+        override fun onSurfaceReady(surface: Canvas, size: SurfaceSize) {
             events += "ready"
             handles += surface.nativeWindowHandle()
             assertEquals(NativeBridge.OK, NativeBridge.fillForTest(surface, rgb))
-            // Like a real renderer, fill again after each paint: on X11 and Windows a paint clears the window.
-            (surface as KiteSurfaceCanvas).onPaint = { NativeBridge.fillForTest(surface, rgb) }
         }
-        override fun onSurfaceResized(surface: Canvas, widthPx: Int, heightPx: Int) {
+        // On X11 and Windows a paint clears the window.
+        override fun onSurfaceRedrawNeeded(surface: Canvas) {
+            assertEquals(NativeBridge.OK, NativeBridge.fillForTest(surface, rgb))
+        }
+        override fun onSurfaceResized(surface: Canvas, size: SurfaceSize) {
             assertEquals(NativeBridge.OK, NativeBridge.fillForTest(surface, rgb))
         }
         override fun onSurfaceGone(surface: Canvas) {
             events += "gone"
-            (surface as KiteSurfaceCanvas).onPaint = null
         }
     }
 
@@ -65,7 +66,7 @@ class NativeWindowHandleTest {
     @Test
     fun theLibraryOfThisSystemLoadsAndAnswers() {
         NativeBridge.load()
-        assertEquals(1, NativeBridge.ping())
+        assertEquals(NativeBridge.ABI_VERSION, NativeBridge.abiVersion())
     }
 
     @Test
@@ -141,7 +142,7 @@ class NativeWindowHandleTest {
     fun aCanvasWithNoNativeWindowGivesAClearError() {
         assumeFalse(GraphicsEnvironment.isHeadless(), "no display")
         val canvas = Canvas()
-        val error = runCatching { onEdt { canvas.nativeWindowHandle().also { if (it is NativeWindowHandle.MacLayerHost) it.removeLayer() } } }
+        val error = runCatching { onEdt { canvas.nativeWindowHandle() } }
             .exceptionOrNull()
         assertIs<IllegalStateException>(error)
         assertTrue("drawing surface" in error.message.orEmpty(), error.message)

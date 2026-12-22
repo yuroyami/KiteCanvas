@@ -5,6 +5,8 @@
 package io.github.yuroyami.kitecanvas.surface.pixels
 
 import io.github.yuroyami.kitecanvas.pixels.browser.toPixelBuffer
+import io.github.yuroyami.kitecanvas.surface.PlatformSurface
+import io.github.yuroyami.kitecanvas.surface.SurfaceSize
 import kotlinx.browser.document
 import org.w3c.dom.CanvasRenderingContext2D
 import org.w3c.dom.HTMLCanvasElement
@@ -29,7 +31,7 @@ class PixelSurfaceClientWebTest {
         val surface = canvas(FramePattern.WIDTH, FramePattern.HEIGHT)
         val client = PixelSurfaceClient()
         client.write(FramePattern.create())
-        client.onSurfaceReady(surface, surface.width, surface.height)
+        client.onSurfaceReady(PlatformSurface(surface), SurfaceSize(surface.width, surface.height))
         val pixels = read(surface)
         val bad = FramePattern.mismatches(surface.width, surface.height, tolerance = 0) { x, y -> pixels.argbAt(x, y) }
         client.close()
@@ -41,7 +43,7 @@ class PixelSurfaceClientWebTest {
     fun fillCutsTheSidesOfAWideFrame() {
         val surface = canvas(FramePattern.HEIGHT, FramePattern.HEIGHT)
         val client = PixelSurfaceClient(FrameScale.Fill)
-        client.onSurfaceReady(surface, surface.width, surface.height)
+        client.onSurfaceReady(PlatformSurface(surface), SurfaceSize(surface.width, surface.height))
         client.write(FramePattern.create())
         val pixels = read(surface)
         // The middle column of the surface shows the middle of the frame.
@@ -53,12 +55,13 @@ class PixelSurfaceClientWebTest {
 
     @Test
     fun aSurfaceThatComesAndGoesTwentyTimesGetsOnlyTheDrawsOfItsReadyTimes() {
-        val surface = canvas(40, 30)
+        val element = canvas(40, 30)
+        val surface = PlatformSurface(element)
         val client = PixelSurfaceClient()
         val pixels = FramePattern.create()
         repeat(20) {
             client.write(pixels)
-            client.onSurfaceReady(surface, 40, 30)
+            client.onSurfaceReady(surface, SurfaceSize(40, 30))
             client.write(pixels)
             client.onSurfaceGone(surface)
             client.write(pixels)
@@ -66,6 +69,6 @@ class PixelSurfaceClientWebTest {
         // Two draws in each round: one at ready and one for the write while ready.
         assertEquals(40, client.draws)
         client.close()
-        surface.remove()
+        element.remove()
     }
 }

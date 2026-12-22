@@ -7,15 +7,25 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.awt.ComposeDialog
 import androidx.compose.ui.awt.ComposePanel
+import androidx.compose.ui.focus.FocusManager
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.unit.dp
 import io.github.yuroyami.kitecanvas.surface.SurfaceClient
+import io.github.yuroyami.kitecanvas.surface.SurfaceSize
 import java.awt.Canvas
 import java.awt.EventQueue
 import java.awt.GraphicsEnvironment
@@ -24,12 +34,15 @@ import java.awt.Rectangle
 import java.awt.Robot
 import java.awt.Window
 import java.awt.event.InputEvent
+import java.awt.event.KeyEvent
 import java.util.concurrent.atomic.AtomicInteger
 import javax.swing.JFrame
 import javax.swing.WindowConstants
 import org.junit.jupiter.api.Assumptions.assumeFalse
+import org.junit.jupiter.api.Assumptions.assumeTrue
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 import org.junit.jupiter.api.extension.ExtendWith
@@ -39,11 +52,11 @@ import org.junit.jupiter.api.extension.ExtendWith
 class KiteSurfaceOverlayTest {
 
     /** Fills the canvas with red from a thread of its own and counts the frames. */
-    private class RedClient : SurfaceClient<Canvas> {
+    private class RedClient : SurfaceClient {
         val frames = AtomicInteger()
         @Volatile var canvas: Canvas? = null
         private var drawer: Thread? = null
-        override fun onSurfaceReady(surface: Canvas, widthPx: Int, heightPx: Int) {
+        override fun onSurfaceReady(surface: Canvas, size: SurfaceSize) {
             canvas = surface
             drawer = Thread {
                 while (canvas === surface) {
@@ -57,7 +70,7 @@ class KiteSurfaceOverlayTest {
                 }
             }.also { it.start() }
         }
-        override fun onSurfaceResized(surface: Canvas, widthPx: Int, heightPx: Int) = Unit
+        override fun onSurfaceResized(surface: Canvas, size: SurfaceSize) = Unit
         override fun onSurfaceGone(surface: Canvas) {
             canvas = null
             drawer?.join()
@@ -146,6 +159,81 @@ class KiteSurfaceOverlayTest {
         }
         settle()
         assertEquals(0, Window.getWindows().count { it is ComposeDialog && it.isDisplayable }, "the overlay window is gone")
+    }
+
+    private fun show(content: @Composable () -> Unit): JFrame {
+        lateinit var frame: JFrame
+        EventQueue.invokeAndWait {
+            frame = JFrame("KiteSurfaceOverlayTest").apply {
+                defaultCloseOperation = WindowConstants.DISPOSE_ON_CLOSE
+                isUndecorated = true
+                contentPane.add(ComposePanel().also { it.setContent { content() } })
+                setBounds(150, 150, 320, 200)
+                isVisible = true
+            }
+        }
+        settle()
+        return frame
+    }
+
+    @Test
+    fun theOverlaySeesTheCompositionLocalsOfTheCaller() {
+        assumeFalse(GraphicsEnvironment.isHeadless(), "no display")
+        val local = compositionLocalOf { "default" }
+        var value by mutableStateOf("first")
+        var seen = ""
+        val frame = show {
+            CompositionLocalProvider(local provides value) {
+                KiteSurface(remember { RedClient() }, Modifier.fillMaxSize()) { seen = local.current }
+            }
+        }
+        try {
+            assertEquals("first", seen)
+            EventQueue.invokeAndWait { value = "second" }
+            settle()
+            assertEquals("second", seen)
+        } finally {
+            EventQueue.invokeAndWait { frame.dispose() }
+        }
+    }
+
+    // The events go to the focus owner of the overlay window only, never to the screen.
+    @Test
+    fun aTextFieldInTheOverlayGetsTypedTextAndGivesTheFocusBack() {
+        assumeFalse(GraphicsEnvironment.isHeadless(), "no display")
+        val text = mutableStateOf("")
+        val focus = FocusRequester()
+        lateinit var manager: FocusManager
+        val frame = show {
+            KiteSurface(remember { RedClient() }, Modifier.fillMaxSize()) {
+                manager = LocalFocusManager.current
+                BasicTextField(text.value, { text.value = it }, Modifier.size(200.dp, 40.dp).focusRequester(focus))
+            }
+        }
+        try {
+            EventQueue.invokeAndWait { frame.toFront(); frame.requestFocus() }
+            settle()
+            assumeTrue(frame.isFocused, "the system gives no focus to this test")
+            val overlay = assertNotNull(overlayWindow(frame))
+            assertFalse(overlay.isFocusableWindow)
+            EventQueue.invokeAndWait { focus.requestFocus() }
+            settle()
+            assertTrue(overlay.isFocused, "the overlay window has no focus while a text field has it")
+            EventQueue.invokeAndWait {
+                val target = overlay.focusOwner
+                for (letter in "ok") {
+                    target.dispatchEvent(KeyEvent(target, KeyEvent.KEY_TYPED, System.currentTimeMillis(), 0, KeyEvent.VK_UNDEFINED, letter))
+                }
+            }
+            settle()
+            assertEquals("ok", text.value)
+            EventQueue.invokeAndWait { manager.clearFocus() }
+            settle()
+            assertFalse(overlay.isFocusableWindow)
+            assertTrue(frame.isFocused, "the window of the canvas did not get the focus back")
+        } finally {
+            EventQueue.invokeAndWait { frame.dispose() }
+        }
     }
 
     @Test

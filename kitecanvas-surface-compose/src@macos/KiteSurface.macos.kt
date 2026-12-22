@@ -6,23 +6,22 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import io.github.yuroyami.kitecanvas.surface.SurfaceClient
-import io.github.yuroyami.kitecanvas.surface.SurfaceKind
 
-/** A placeholder: native macOS Compose has no surface host, so no surface of this type exists. */
-public actual class PlatformSurface private constructor()
-
-/** Keeps its layout size and draws nothing. The first call prints the reason. */
+/** Keeps its layout size and shows only the [overlay]. The first call prints the reason. */
 @Composable
 public actual fun KiteSurface(
-    client: SurfaceClient<PlatformSurface>,
+    client: SurfaceClient,
     modifier: Modifier,
-    kind: SurfaceKind,
+    options: SurfaceOptions,
+    overlay: (@Composable () -> Unit)?,
 ) {
     if (!saidWhy) {
         saidWhy = true
-        println("KiteSurface: native macOS Compose cannot host an AppKit view, so KiteSurface draws nothing. Use KiteSurfaceNSView in an AppKit app.")
+        println("KiteSurface: native macOS Compose cannot host an AppKit view, so KiteSurface shows no surface. Use KiteSurfaceNSView in an AppKit app.")
     }
-    Box(modifier)
+    Box(modifier) {
+        if (overlay != null) Box(Modifier.matchParentSize()) { overlay() }
+    }
 }
 
 // Read and written on the main thread only, where composition runs.

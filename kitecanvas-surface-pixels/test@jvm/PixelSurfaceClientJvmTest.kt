@@ -54,15 +54,21 @@ class PixelSurfaceClientJvmTest {
         val canvas = onEdt { KiteSurfaceCanvas().also { it.client = client } }
         val frame = window(canvas, FramePattern.WIDTH, FramePattern.HEIGHT)
         settle()
-        // The window system can clear the canvas when it first shows it, so write again.
-        client.write(FramePattern.create())
-        settle()
         val origin = onEdt { canvas.locationOnScreen }
         val shot = Robot().createScreenCapture(java.awt.Rectangle(origin.x, origin.y, canvas.width, canvas.height))
         val bad = FramePattern.mismatches(canvas.width, canvas.height, tolerance = 3) { x, y -> shot.getRGB(x, y) }
+        // A paint of the window system clears the canvas, and the client draws the frame again.
+        onEdt {
+            canvas.graphics.run { clearRect(0, 0, canvas.width, canvas.height); dispose() }
+            canvas.update(canvas.graphics)
+        }
+        settle()
+        val again = Robot().createScreenCapture(java.awt.Rectangle(origin.x, origin.y, canvas.width, canvas.height))
+        val badAgain = FramePattern.mismatches(canvas.width, canvas.height, tolerance = 3) { x, y -> again.getRGB(x, y) }
         onEdt { frame.dispose() }
         client.close()
         assertEquals(emptyList(), bad)
+        assertEquals(emptyList(), badAgain, "after a paint")
     }
 
     @Test

@@ -1,33 +1,46 @@
 public final class io/github/yuroyami/kitecanvas/surface/compose/GpuImage : java/lang/AutoCloseable {
 	public static final field $stable I
-	public static final field Companion Lio/github/yuroyami/kitecanvas/surface/compose/GpuImage$Companion;
-	public fun <init> (IILio/github/yuroyami/kitecanvas/surface/GlSurfaceClient;)V
+	public fun <init> (IILio/github/yuroyami/kitecanvas/surface/GlSurfaceClient;Lio/github/yuroyami/kitecanvas/surface/GlOptions;)V
+	public synthetic fun <init> (IILio/github/yuroyami/kitecanvas/surface/GlSurfaceClient;Lio/github/yuroyami/kitecanvas/surface/GlOptions;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public fun close ()V
 	public final fun getHeightPx ()I
 	public final fun getStaysOnGpu ()Z
 	public final fun getWidthPx ()I
-	public static final fun isSupported ()Z
-	public final fun newestFrame (J)Landroidx/compose/ui/graphics/ImageBitmap;
 	public final fun requestFrame ()V
 	public final fun resize (II)V
 }
 
-public final class io/github/yuroyami/kitecanvas/surface/compose/GpuImage$Companion {
-	public final fun isSupported ()Z
-}
-
 public final class io/github/yuroyami/kitecanvas/surface/compose/GpuImage_androidKt {
-	public static final fun GpuImageView (Lio/github/yuroyami/kitecanvas/surface/compose/GpuImage;Landroidx/compose/ui/Modifier;Landroidx/compose/runtime/Composer;II)V
-	public static final fun GpuImageView-DJqXB-Q (Lio/github/yuroyami/kitecanvas/surface/compose/GpuImage;Landroidx/compose/ui/Modifier;Landroidx/compose/ui/layout/ContentScale;ILandroidx/compose/runtime/Composer;II)V
-	public static final fun ReleaseGpuImageFrames (Lio/github/yuroyami/kitecanvas/surface/compose/GpuImage;Landroidx/compose/runtime/Composer;I)V
+	public static final fun rememberGpuImage (IILio/github/yuroyami/kitecanvas/surface/GlSurfaceClient;Lio/github/yuroyami/kitecanvas/surface/GlOptions;Landroidx/compose/runtime/Composer;II)Lio/github/yuroyami/kitecanvas/surface/compose/GpuImage;
+	public static final fun rememberGpuImagePainter-8BXIMaA (Lio/github/yuroyami/kitecanvas/surface/compose/GpuImage;ILandroidx/compose/runtime/Composer;II)Landroidx/compose/ui/graphics/painter/Painter;
 }
 
 public final class io/github/yuroyami/kitecanvas/surface/compose/KiteGlSurface_androidKt {
-	public static final fun KiteGlSurface (Lio/github/yuroyami/kitecanvas/surface/GlSurfaceClient;Landroidx/compose/ui/Modifier;Landroidx/compose/runtime/Composer;II)V
+	public static final fun KiteGlSurface (Lio/github/yuroyami/kitecanvas/surface/GlSurfaceClient;Landroidx/compose/ui/Modifier;Lio/github/yuroyami/kitecanvas/surface/compose/SurfaceOptions;Lio/github/yuroyami/kitecanvas/surface/GlOptions;Lkotlin/jvm/functions/Function2;Landroidx/compose/runtime/Composer;II)V
+	public static final fun getHasGlSurface ()Z
 }
 
 public final class io/github/yuroyami/kitecanvas/surface/compose/KiteSurface_androidKt {
-	public static final fun KiteSurface (Lio/github/yuroyami/kitecanvas/surface/SurfaceClient;Landroidx/compose/ui/Modifier;Lio/github/yuroyami/kitecanvas/surface/SurfaceKind;Landroidx/compose/runtime/Composer;II)V
-	public static final fun KiteSurface (Lio/github/yuroyami/kitecanvas/surface/SurfaceClient;Lio/github/yuroyami/kitecanvas/surface/SurfaceZOrder;Landroidx/compose/ui/Modifier;Lio/github/yuroyami/kitecanvas/surface/SurfaceKind;ZLandroidx/compose/runtime/Composer;II)V
+	public static final fun KiteSurface (Lio/github/yuroyami/kitecanvas/surface/SurfaceClient;Landroidx/compose/ui/Modifier;Lio/github/yuroyami/kitecanvas/surface/compose/SurfaceOptions;Lkotlin/jvm/functions/Function2;Landroidx/compose/runtime/Composer;II)V
+}
+
+public final class io/github/yuroyami/kitecanvas/surface/compose/SurfaceOptions {
+	public static final field $stable I
+	public static final field Companion Lio/github/yuroyami/kitecanvas/surface/compose/SurfaceOptions$Companion;
+	public fun <init> ()V
+	public synthetic fun <init> (Lio/github/yuroyami/kitecanvas/surface/SurfaceKind;Lio/github/yuroyami/kitecanvas/surface/SurfaceZOrder;ZZLandroidx/compose/ui/unit/IntSize;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Lio/github/yuroyami/kitecanvas/surface/SurfaceKind;Lio/github/yuroyami/kitecanvas/surface/SurfaceZOrder;ZZLandroidx/compose/ui/unit/IntSize;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getBufferSize-bOM6tXw ()Landroidx/compose/ui/unit/IntSize;
+	public final fun getKind ()Lio/github/yuroyami/kitecanvas/surface/SurfaceKind;
+	public final fun getSecure ()Z
+	public final fun getZOrder ()Lio/github/yuroyami/kitecanvas/surface/SurfaceZOrder;
+	public fun hashCode ()I
+	public final fun isOpaque ()Z
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/yuroyami/kitecanvas/surface/compose/SurfaceOptions$Companion {
+	public final fun getDefault ()Lio/github/yuroyami/kitecanvas/surface/compose/SurfaceOptions;
 }
 

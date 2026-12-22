@@ -15,6 +15,8 @@
 #define KC_CALL __stdcall
 #else
 #include <dlfcn.h>
+#include <sched.h>
+#include <stdatomic.h>
 #define KC_EXPORT __attribute__((visibility("default")))
 #define KC_CALL
 #endif
@@ -42,5 +44,23 @@ typedef void JNIEnv;
 #define KC_NO_OBJC -8
 #define KC_NO_GL -9
 #define KC_GL_FAILED -10
+#define KC_NO_DEPTH -11
+
+/*
+ * The version of the JNI functions. NativeBridge.kt checks it when it loads the library, so raise both
+ * when a function changes.
+ */
+#define KC_ABI_VERSION 2
+
+#ifndef _WIN32
+/* A short lock for the whole process. A holder does a few calls, so a waiter gives its time away and asks again. */
+static inline void kcLock(atomic_flag *lock) {
+    while (atomic_flag_test_and_set_explicit(lock, memory_order_acquire)) sched_yield();
+}
+
+static inline void kcUnlock(atomic_flag *lock) {
+    atomic_flag_clear_explicit(lock, memory_order_release);
+}
+#endif
 
 #endif

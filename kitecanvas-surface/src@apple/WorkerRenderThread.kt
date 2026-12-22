@@ -1,9 +1,11 @@
 /* Copyright 2026 yuroyami. Apache License, Version 2.0 (see LICENSE). */
 
-@file:OptIn(ObsoleteWorkersApi::class)
+@file:OptIn(ObsoleteWorkersApi::class, ExperimentalAtomicApi::class)
 
 package io.github.yuroyami.kitecanvas.surface
 
+import kotlin.concurrent.atomics.AtomicBoolean
+import kotlin.concurrent.atomics.ExperimentalAtomicApi
 import kotlin.native.concurrent.ObsoleteWorkersApi
 import kotlin.native.concurrent.TransferMode
 import kotlin.native.concurrent.Worker
@@ -12,22 +14,27 @@ import kotlin.native.concurrent.Worker
 internal class WorkerRenderThread(name: String) : RenderThread {
 
     private val worker = Worker.start(name = name)
+    private val hasQuit = AtomicBoolean(false)
 
-    private fun guarded(task: () -> Unit) {
+    override fun post(delayMs: Long, task: () -> Unit) {
+        if (hasQuit.load()) return
         try {
-            task()
-        } catch (error: Throwable) {
-            println("KiteCanvas: a task on the GL render thread failed")
-            error.printStackTrace()
+            worker.executeAfter(delayMs * 1_000) {
+                try {
+                    task()
+                } catch (error: Throwable) {
+                    println("KiteCanvas: a task on the GL render thread failed")
+                    error.printStackTrace()
+                }
+            }
+        } catch (_: IllegalStateException) {
+            // The worker ended between the check and the call, so there is nothing left to draw.
         }
-    }
-
-    override fun post(task: () -> Unit) {
-        worker.executeAfter(0L) { guarded(task) }
     }
 
     override fun runAndWait(task: () -> Unit) {
         if (Worker.current == worker) return task()
+        if (hasQuit.load()) return
         val failure = worker.execute(TransferMode.SAFE, { task }) { job ->
             try {
                 job()
@@ -40,6 +47,7 @@ internal class WorkerRenderThread(name: String) : RenderThread {
     }
 
     override fun quit() {
+        if (!hasQuit.compareAndSet(expectedValue = false, newValue = true)) return
         val _ = worker.requestTermination(processScheduledJobs = true)
     }
 }

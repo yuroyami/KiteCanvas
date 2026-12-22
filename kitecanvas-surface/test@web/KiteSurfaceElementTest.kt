@@ -1,5 +1,7 @@
 /* Copyright 2026 yuroyami. Apache License, Version 2.0 (see LICENSE). */
 
+@file:OptIn(ExperimentalWasmJsInterop::class)
+
 package io.github.yuroyami.kitecanvas.surface
 
 import kotlinx.browser.document
@@ -7,9 +9,14 @@ import kotlinx.browser.window
 import org.w3c.dom.HTMLCanvasElement
 import org.w3c.dom.HTMLElement
 import org.w3c.dom.events.Event
+import kotlin.js.ExperimentalWasmJsInterop
+import kotlin.js.JsAny
+import kotlin.js.Promise
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNotSame
 import kotlin.test.assertNull
 import kotlin.test.assertSame
 
@@ -30,43 +37,86 @@ class KiteSurfaceElementTest {
         setPixelRatio(browserRatio)
     }
 
-    private class Recording : SurfaceClient<HTMLCanvasElement> {
+    private class Recording : SurfaceClient {
         val events = mutableListOf<String>()
         var canvas: HTMLCanvasElement? = null
-        override fun onSurfaceReady(surface: HTMLCanvasElement, widthPx: Int, heightPx: Int) {
-            canvas = surface
-            events += "ready ${widthPx}x$heightPx ${surface.width}x${surface.height}"
+        override fun onSurfaceReady(surface: PlatformSurface, size: SurfaceSize) {
+            canvas = surface.canvas
+            events += "ready ${size.widthPx}x${size.heightPx} ${surface.canvas.width}x${surface.canvas.height}"
         }
-        override fun onSurfaceResized(surface: HTMLCanvasElement, widthPx: Int, heightPx: Int) {
-            events += "resized ${widthPx}x$heightPx ${surface.width}x${surface.height}"
+        override fun onSurfaceResized(surface: PlatformSurface, size: SurfaceSize) {
+            events += "resized ${size.widthPx}x${size.heightPx} ${surface.canvas.width}x${surface.canvas.height}"
         }
-        override fun onSurfaceGone(surface: HTMLCanvasElement) {
+        override fun onSurfaceGone(surface: PlatformSurface) {
             events += "gone"
         }
     }
 
+    /** Waits until [done] is true, or two seconds, then runs [check]. The test returns the promise. */
+    private fun later(done: () -> Boolean, check: () -> Unit): Promise<JsAny?> = Promise<JsAny?> { resolve, _ ->
+        var tries = 0
+        lateinit var step: () -> Unit
+        step = {
+            if (done() || tries++ == 100) {
+                resolve(null)
+            } else {
+                window.setTimeout({ step(); null }, 20)
+            }
+        }
+        step()
+    }.then {
+        check()
+        null
+    }
+
     @Test
-    fun aParentOf200By100AtRatio2GivesReadyResizedAndGone() {
+    fun aParentOf200By100AtRatio2GivesReadyResizedAndGone(): Promise<JsAny?> {
         setPixelRatio(2.0)
         val element = KiteSurfaceElement(parent)
         val client = Recording()
         element.client = client
         val canvas = client.canvas!!
         assertSame(parent, canvas.parentElement)
+        assertEquals("ready 400x200 400x200", client.events.first())
 
         parent.style.width = "300px"
-        element.update()
-        element.update()
-        setPixelRatio(3.0)
-        element.update()
-        element.dispose()
-        element.dispose()
+        return later({ client.events.last().startsWith("resized") }) {
+            element.dispose()
+            element.dispose()
+            // The browser reports the size in its own device pixels, so only the ratio of the sides is known here.
+            val resized = client.events[1].substringAfter("resized ").substringBefore(' ').split('x').map { it.toInt() }
+            assertEquals(resized[0], resized[1] * 3)
+            assertEquals("gone", client.events.last())
+            assertEquals(1, client.events.count { it == "gone" })
+            assertNull(canvas.parentElement)
+        }
+    }
 
-        assertEquals(
-            listOf("ready 400x200 400x200", "resized 600x200 600x200", "resized 900x300 900x300", "gone"),
-            client.events,
-        )
-        assertNull(canvas.parentElement)
+    // A canvas keeps the kind of its first context for life.
+    @Test
+    fun eachClientGetsACanvasOfItsOwn() {
+        val element = KiteSurfaceElement(parent)
+        val first = Recording()
+        val second = Recording()
+        element.client = first
+        assertNotNull(first.canvas!!.getContext("2d"))
+        element.client = second
+        assertNotSame(first.canvas, second.canvas)
+        assertNotNull(second.canvas!!.getContext("webgl") ?: second.canvas!!.getContext("2d"))
+        assertNull(first.canvas!!.parentElement)
+        assertEquals(1, parent.childElementCount)
+        element.dispose()
+    }
+
+    @Test
+    fun aTransformOfAParentDoesNotChangeTheSize() {
+        setPixelRatio(1.0)
+        parent.style.transform = "scale(0.5)"
+        val element = KiteSurfaceElement(parent)
+        val client = Recording()
+        element.client = client
+        element.dispose()
+        assertEquals("ready 200x100 200x100", client.events.first())
     }
 
     @Test
@@ -148,10 +198,10 @@ class KiteSurfaceElementNaNTest {
         try {
             val element = KiteSurfaceElement(parent)
             val events = mutableListOf<String>()
-            element.client = object : SurfaceClient<HTMLCanvasElement> {
-                override fun onSurfaceReady(surface: HTMLCanvasElement, widthPx: Int, heightPx: Int) { events += "ready" }
-                override fun onSurfaceResized(surface: HTMLCanvasElement, widthPx: Int, heightPx: Int) { events += "resized" }
-                override fun onSurfaceGone(surface: HTMLCanvasElement) { events += "gone" }
+            element.client = object : SurfaceClient {
+                override fun onSurfaceReady(surface: PlatformSurface, size: SurfaceSize) { events += "ready" }
+                override fun onSurfaceResized(surface: PlatformSurface, size: SurfaceSize) { events += "resized" }
+                override fun onSurfaceGone(surface: PlatformSurface) { events += "gone" }
             }
             element.dispose()
             assertEquals(emptyList(), events)

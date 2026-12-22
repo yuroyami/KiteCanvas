@@ -4,54 +4,34 @@ package io.github.yuroyami.kitecanvas.surface.compose
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.currentCompositionLocalContext
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.awt.SwingPanel
+import androidx.compose.ui.platform.LocalWindowInfo
 import io.github.yuroyami.kitecanvas.surface.KiteSurfaceCanvas
 import io.github.yuroyami.kitecanvas.surface.SurfaceClient
-import io.github.yuroyami.kitecanvas.surface.SurfaceKind
-import java.awt.Canvas
-
-/** A `java.awt.Canvas`. */
-public actual typealias PlatformSurface = Canvas
-
-/** Hosts a [KiteSurfaceCanvas] in a `SwingPanel`. */
-@Composable
-public actual fun KiteSurface(
-    client: SurfaceClient<PlatformSurface>,
-    modifier: Modifier,
-    kind: SurfaceKind,
-) {
-    CanvasHost(client, modifier, overlay = null)
-}
 
 /**
- * Hosts a [KiteSurfaceCanvas] in a `SwingPanel` and shows [overlay] over it.
+ * Hosts a [KiteSurfaceCanvas] in a `SwingPanel`.
  *
- * Compose content in the same window cannot draw over the heavyweight canvas and get clicks.
+ * Compose content in the same window cannot draw over the heavyweight canvas or get its clicks.
  * So [overlay] shows in a borderless, transparent window that the window of the canvas owns.
  * That window always has the bounds of the canvas on the screen, and it follows the canvas when the
  * canvas moves or changes size. Its transparent parts show the canvas.
  *
- * [overlay] runs in a composition of its own, so it does not see the composition locals of the
- * caller, for example the theme. Provide them again inside [overlay].
+ * The [overlay] sees the composition locals of the caller. Its window takes the keyboard focus only while a
+ * text field in it has the focus, so a click on a button leaves the keyboard to the window of the canvas.
  * The canvas, not the overlay window, decides the size of the surface.
- *
- * @param kind Ignored on the JVM, as in the other `KiteSurface`.
  */
 @Composable
-public fun KiteSurface(
-    client: SurfaceClient<PlatformSurface>,
-    modifier: Modifier = Modifier,
-    kind: SurfaceKind = SurfaceKind.Overlay,
-    overlay: @Composable () -> Unit,
+public actual fun KiteSurface(
+    client: SurfaceClient,
+    modifier: Modifier,
+    options: SurfaceOptions,
+    overlay: (@Composable () -> Unit)?,
 ) {
-    CanvasHost(client, modifier, overlay)
-}
-
-@Composable
-private fun CanvasHost(client: SurfaceClient<Canvas>, modifier: Modifier, overlay: (@Composable () -> Unit)?) {
     val canvas = remember { KiteSurfaceCanvas() }
     SwingPanel(
         factory = { canvas },
@@ -59,14 +39,17 @@ private fun CanvasHost(client: SurfaceClient<Canvas>, modifier: Modifier, overla
         update = { it.client = client },
     )
     if (overlay != null) {
-        val content = rememberUpdatedState(overlay)
-        DisposableEffect(canvas) {
-            val window = OverlayWindow(canvas) { content.value() }
+        val window = remember(canvas) { OverlayWindow(canvas) }
+        val locals = currentCompositionLocalContext
+        val ownerInfo = LocalWindowInfo.current
+        DisposableEffect(window) {
+            window.show()
             onDispose { window.dispose() }
         }
+        SideEffect { window.update(overlay, locals, ownerInfo) }
     }
-    // Releases before SwingPanel removes the canvas, so the client stops while the peer exists.
+    // The client stops before SwingPanel removes the canvas, while the native window exists.
     DisposableEffect(canvas) {
-        onDispose { canvas.release() }
+        onDispose { canvas.client = null }
     }
 }

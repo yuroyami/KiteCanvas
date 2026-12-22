@@ -4,7 +4,7 @@ package io.github.yuroyami.kitecanvas.surface
 
 /**
  * Where the surface of a [SurfaceKind.Overlay] host sits, compared with its window.
- * A [SurfaceKind.Texture] host is a normal view, so it ignores this.
+ * A [SurfaceKind.Texture] host is a normal view, so it takes [Behind] only.
  */
 public enum class SurfaceZOrder {
     /** Behind the window. The window cuts a hole where the surface shows. */

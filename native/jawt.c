@@ -82,7 +82,8 @@ KC_EXPORT jint KC_CALL Java_io_github_yuroyami_kitecanvas_surface_NativeBridge_l
     const char *chars = ((GetStringUtfChars)table[KC_GET_STRING_UTF_CHARS])(env, path, NULL);
     if (chars == NULL) return KC_NO_JAWT_LIBRARY;
 #ifdef _WIN32
-    HMODULE library = LoadLibraryA(chars);
+    // Java has loaded the library, so its name finds it. The path can hold letters that the code page has not.
+    HMODULE library = GetModuleHandleW(L"jawt.dll");
 #else
     void *library = dlopen(chars, RTLD_NOW | RTLD_LOCAL);
 #endif
@@ -96,20 +97,19 @@ KC_EXPORT jint KC_CALL Java_io_github_yuroyami_kitecanvas_surface_NativeBridge_l
     return getAwt == NULL ? KC_NO_GET_AWT : KC_OK;
 }
 
-/* Returns 1. The CI job and the tests call it to show that the library loads. */
-KC_EXPORT jint KC_CALL Java_io_github_yuroyami_kitecanvas_surface_NativeBridge_ping(JNIEnv *env, jclass cls) {
+KC_EXPORT jint KC_CALL Java_io_github_yuroyami_kitecanvas_surface_NativeBridge_abiVersion(JNIEnv *env, jclass cls) {
     (void)env;
     (void)cls;
-    return 1;
+    return KC_ABI_VERSION;
 }
 
 /*
  * Locks the drawing surface of [component], gives its platform info to [use], and unlocks it again.
  * Returns a KC_ code.
  */
-typedef jint (*UseInfo)(JawtDrawingSurfaceInfo *info, jlong *out, jlong arg);
+typedef jint (*UseInfo)(JawtDrawingSurfaceInfo *info, void *arg);
 
-static jint withSurfaceInfo(JNIEnv *env, jobject component, UseInfo use, jlong *out, jlong arg) {
+static jint withSurfaceInfo(JNIEnv *env, jobject component, UseInfo use, void *arg) {
     Jawt awt;
     jint result = awtOf(env, &awt);
     if (result != KC_OK) return result;
@@ -127,7 +127,7 @@ static jint withSurfaceInfo(JNIEnv *env, jobject component, UseInfo use, jlong *
         awt.FreeDrawingSurface(ds);
         return KC_NO_SURFACE_INFO;
     }
-    result = use(info, out, arg);
+    result = use(info, arg);
     ds->FreeDrawingSurfaceInfo(info);
     ds->Unlock(ds);
     awt.FreeDrawingSurface(ds);
@@ -138,8 +138,8 @@ static jint withSurfaceInfo(JNIEnv *env, jobject component, UseInfo use, jlong *
  * The first two pointer-size fields of the platform info. On Windows the first is the HWND. On X11
  * the first is the window (an XID) and the second is the Display pointer.
  */
-static jint readHandles(JawtDrawingSurfaceInfo *info, jlong *out, jlong arg) {
-    (void)arg;
+static jint readHandles(JawtDrawingSurfaceInfo *info, void *arg) {
+    jlong *out = (jlong *)arg;
     uintptr_t *fields = (uintptr_t *)info->platformInfo;
     out[0] = (jlong)fields[0];
     out[1] = (jlong)fields[1];
@@ -155,7 +155,7 @@ KC_EXPORT jlong KC_CALL Java_io_github_yuroyami_kitecanvas_surface_NativeBridge_
     JNIEnv *env, jclass cls, jobject component, jint index) {
     (void)cls;
     jlong handles[2] = { 0, 0 };
-    jint result = withSurfaceInfo(env, component, readHandles, handles, 0);
+    jint result = withSurfaceInfo(env, component, readHandles, handles);
     if (result != KC_OK) return result;
     return handles[index == 1 ? 1 : 0];
 }
@@ -172,56 +172,77 @@ typedef void *(*CreateColor)(double red, double green, double blue, double alpha
 
 static void *objcMsgSend;
 static RegisterSelector sel;
+static GetClass getClass;
+static DispatchAsync dispatchAsync;
+static void *mainQueue;
 
 static jint findObjc(void) {
-    if (objcMsgSend == NULL) objcMsgSend = dlsym(RTLD_DEFAULT, "objc_msgSend");
-    if (sel == NULL) sel = (RegisterSelector)dlsym(RTLD_DEFAULT, "sel_registerName");
-    return objcMsgSend != NULL && sel != NULL ? KC_OK : KC_NO_OBJC;
+    static atomic_flag lock = ATOMIC_FLAG_INIT;
+    kcLock(&lock);
+    if (objcMsgSend == NULL) {
+        sel = (RegisterSelector)dlsym(RTLD_DEFAULT, "sel_registerName");
+        getClass = (GetClass)dlsym(RTLD_DEFAULT, "objc_getClass");
+        dispatchAsync = (DispatchAsync)dlsym(RTLD_DEFAULT, "dispatch_async_f");
+        mainQueue = dlsym(RTLD_DEFAULT, "_dispatch_main_q");
+        objcMsgSend = dlsym(RTLD_DEFAULT, "objc_msgSend");
+    }
+    kcUnlock(&lock);
+    return objcMsgSend != NULL && sel != NULL && getClass != NULL && dispatchAsync != NULL && mainQueue != NULL ? KC_OK : KC_NO_OBJC;
 }
+
+static void *newLayer(void) {
+    return ((MsgSend0)objcMsgSend)(((MsgSend0)objcMsgSend)(getClass("CALayer"), sel("alloc")), sel("init"));
+}
+
+/* What to do with the layer of a component, and where the component is in the content of its window. */
+typedef struct {
+    int setsLayer;
+    void *layer;
+    KcRect bounds;
+} LayerRequest;
 
 /* A layer change that runs on the main thread. AWT reads its window layer there too. */
 typedef struct {
     void *surfaceLayers;
-    void *layer;
-    KcRect bounds;
+    LayerRequest request;
 } LayerChange;
 
 static void applyLayerChange(void *context) {
     LayerChange *change = (LayerChange *)context;
-    ((MsgSend1)objcMsgSend)(change->surfaceLayers, sel("setLayer:"), change->layer);
-    // AWTSurfaceLayers turns the bounds into the coordinates of the window layer.
-    if (change->layer != NULL) ((MsgSendRect)objcMsgSend)(change->surfaceLayers, sel("setBounds:"), change->bounds);
-    if (change->layer != NULL) ((MsgSend0)objcMsgSend)(change->layer, sel("release"));
+    if (change->request.setsLayer) ((MsgSend1)objcMsgSend)(change->surfaceLayers, sel("setLayer:"), change->request.layer);
+    // AWTSurfaceLayers counts y from the top of the window content and turns it into layer coordinates.
+    ((MsgSendRect)objcMsgSend)(change->surfaceLayers, sel("setBounds:"), change->request.bounds);
+    if (change->request.layer != NULL) ((MsgSend0)objcMsgSend)(change->request.layer, sel("release"));
     ((MsgSend0)objcMsgSend)(change->surfaceLayers, sel("release"));
     free(change);
 }
 
 /*
- * Sets the layer of the JAWT_SurfaceLayers object and gives it the bounds of the component.
- * The change runs on the main thread, and this thread does not wait for it. Both objects are
- * retained until then.
+ * Sets the layer of the JAWT_SurfaceLayers object, or only its place. The change runs on the main
+ * thread, and this thread does not wait for it. Both objects are retained until then.
+ *
+ * No layer means a new empty one: after setLayer:nil the JDK keeps a pointer to the layer that it
+ * released, and its next setBounds or setLayer crashes.
  */
-static jint setLayer(JawtDrawingSurfaceInfo *info, jlong *out, jlong layer) {
-    (void)out;
+static jint changeLayer(JawtDrawingSurfaceInfo *info, void *arg) {
     if (findObjc() != KC_OK) return KC_NO_OBJC;
-    DispatchAsync async = (DispatchAsync)dlsym(RTLD_DEFAULT, "dispatch_async_f");
-    void *mainQueue = dlsym(RTLD_DEFAULT, "_dispatch_main_q");
-    if (async == NULL || mainQueue == NULL) return KC_NO_OBJC;
     LayerChange *change = (LayerChange *)malloc(sizeof(LayerChange));
     if (change == NULL) return KC_NO_OBJC;
+    change->request = *(LayerRequest *)arg;
     change->surfaceLayers = ((MsgSend0)objcMsgSend)(info->platformInfo, sel("retain"));
-    change->layer = layer == 0 ? NULL : ((MsgSend0)objcMsgSend)((void *)(intptr_t)layer, sel("retain"));
-    change->bounds = (KcRect){ info->bounds.x, info->bounds.y, info->bounds.width, info->bounds.height };
-    async(mainQueue, change, applyLayerChange);
+    if (change->request.setsLayer) {
+        void *layer = change->request.layer;
+        change->request.layer = layer == NULL ? newLayer() : ((MsgSend0)objcMsgSend)(layer, sel("retain"));
+    }
+    dispatchAsync(mainQueue, change, applyLayerChange);
     return KC_OK;
 }
 
 /* A new CALayer filled with [rgb]. The caller owns it. */
 static void *colorLayer(jint rgb) {
-    GetClass getClass = (GetClass)dlsym(RTLD_DEFAULT, "objc_getClass");
     CreateColor createColor = (CreateColor)dlsym(RTLD_DEFAULT, "CGColorCreateSRGB");
-    if (getClass == NULL || createColor == NULL || findObjc() != KC_OK) return NULL;
-    void *layer = ((MsgSend0)objcMsgSend)(((MsgSend0)objcMsgSend)(getClass("CALayer"), sel("alloc")), sel("init"));
+    if (createColor == NULL || findObjc() != KC_OK) return NULL;
+    void *layer = newLayer();
     void *color = createColor(((rgb >> 16) & 0xFF) / 255.0, ((rgb >> 8) & 0xFF) / 255.0, (rgb & 0xFF) / 255.0, 1.0);
     ((MsgSend1)objcMsgSend)(layer, sel("setBackgroundColor:"), color);
     void (*release)(void *) = (void (*)(void *))dlsym(RTLD_DEFAULT, "CGColorRelease");
@@ -231,19 +252,24 @@ static void *colorLayer(jint rgb) {
 #endif
 
 /*
- * Shows the CALayer at [layer] over [component], or removes the layer when [layer] is 0.
- * macOS only.
+ * macOS only. With [setsLayer], shows the CALayer at [layer] over [component], or removes the layer when
+ * [layer] is 0. The layer goes to ([x], [y]) in the content of the window, counted from its top left.
  */
 KC_EXPORT jint KC_CALL Java_io_github_yuroyami_kitecanvas_surface_NativeBridge_setLayer(
-    JNIEnv *env, jclass cls, jobject component, jlong layer) {
+    JNIEnv *env, jclass cls, jobject component, jboolean setsLayer, jlong layer, jint x, jint y, jint width, jint height) {
     (void)cls;
 #ifdef __APPLE__
-    jlong unused[2];
-    return withSurfaceInfo(env, component, setLayer, unused, layer);
+    LayerRequest request = { setsLayer, (void *)(intptr_t)layer, { x, y, width, height } };
+    return withSurfaceInfo(env, component, changeLayer, &request);
 #else
     (void)env;
     (void)component;
+    (void)setsLayer;
     (void)layer;
+    (void)x;
+    (void)y;
+    (void)width;
+    (void)height;
     return KC_NO_OBJC;
 #endif
 }
@@ -257,8 +283,8 @@ typedef int (*XSyncFunction)(void *display, int discard);
 #endif
 
 /* Fills the window of the component with [rgb] through its native handle. */
-static jint fill(JawtDrawingSurfaceInfo *info, jlong *out, jlong rgb) {
-    (void)out;
+static jint fill(JawtDrawingSurfaceInfo *info, void *arg) {
+    jint rgb = *(jint *)arg;
 #if defined(_WIN32)
     HWND window = *(HWND *)info->platformInfo;
     RECT rect;
@@ -270,9 +296,11 @@ static jint fill(JawtDrawingSurfaceInfo *info, jlong *out, jlong rgb) {
     ReleaseDC(window, dc);
     return KC_OK;
 #elif defined(__APPLE__)
-    void *layer = colorLayer((jint)rgb);
+    void *layer = colorLayer(rgb);
     if (layer == NULL) return KC_NO_OBJC;
-    jint result = setLayer(info, out, (jlong)(intptr_t)layer);
+    // The tests fill a component that is a direct child of a window with no title bar.
+    LayerRequest request = { 1, layer, { info->bounds.x, info->bounds.y, info->bounds.width, info->bounds.height } };
+    jint result = changeLayer(info, &request);
     ((MsgSend0)objcMsgSend)(layer, sel("release"));
     return result;
 #else
@@ -304,6 +332,5 @@ static jint fill(JawtDrawingSurfaceInfo *info, jlong *out, jlong rgb) {
 KC_EXPORT jint KC_CALL Java_io_github_yuroyami_kitecanvas_surface_NativeBridge_fillForTest(
     JNIEnv *env, jclass cls, jobject component, jint rgb) {
     (void)cls;
-    jlong unused[2];
-    return withSurfaceInfo(env, component, fill, unused, rgb);
+    return withSurfaceInfo(env, component, fill, &rgb);
 }

@@ -27,13 +27,13 @@ import kotlin.test.assertTrue
 @OptIn(ExperimentalForeignApi::class)
 class KiteSurfaceUIViewTest {
 
-    private class Recording : SurfaceClient<CALayer> {
+    private class Recording : SurfaceClient {
         val events = mutableListOf<String>()
-        override fun onSurfaceReady(surface: CALayer, widthPx: Int, heightPx: Int) {
-            events += "ready ${widthPx}x$heightPx"
+        override fun onSurfaceReady(surface: CALayer, size: SurfaceSize) {
+            events += "ready ${size.widthPx}x${size.heightPx}"
         }
-        override fun onSurfaceResized(surface: CALayer, widthPx: Int, heightPx: Int) {
-            events += "resized ${widthPx}x$heightPx"
+        override fun onSurfaceResized(surface: CALayer, size: SurfaceSize) {
+            events += "resized ${size.widthPx}x${size.heightPx}"
         }
         override fun onSurfaceGone(surface: CALayer) {
             events += "gone"
@@ -67,11 +67,11 @@ class KiteSurfaceUIViewTest {
     fun aClientColourShowsInASnapshot() {
         val window = UIWindow(frame = CGRectMake(0.0, 0.0, 64.0, 64.0))
         val view = KiteSurfaceUIView(LayerKind.Plain)
-        view.client = object : SurfaceClient<CALayer> {
-            override fun onSurfaceReady(surface: CALayer, widthPx: Int, heightPx: Int) {
+        view.client = object : SurfaceClient {
+            override fun onSurfaceReady(surface: CALayer, size: SurfaceSize) {
                 surface.backgroundColor = UIColor(red = 0.0, green = 1.0, blue = 0.0, alpha = 1.0).CGColor
             }
-            override fun onSurfaceResized(surface: CALayer, widthPx: Int, heightPx: Int) = Unit
+            override fun onSurfaceResized(surface: CALayer, size: SurfaceSize) = Unit
             override fun onSurfaceGone(surface: CALayer) = Unit
         }
         view.setFrame(CGRectMake(0.0, 0.0, 32.0, 32.0))

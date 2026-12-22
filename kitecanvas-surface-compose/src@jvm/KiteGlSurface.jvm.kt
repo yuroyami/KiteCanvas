@@ -6,21 +6,20 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import io.github.yuroyami.kitecanvas.surface.AwtGlClient
+import io.github.yuroyami.kitecanvas.surface.GlOptions
 import io.github.yuroyami.kitecanvas.surface.GlSurfaceClient
 
 /** Hosts a [io.github.yuroyami.kitecanvas.surface.KiteSurfaceCanvas] whose client is an [AwtGlClient]. */
 @Composable
-public actual fun KiteGlSurface(client: GlSurfaceClient, modifier: Modifier) {
-    val host = remember(client) { AwtGlClient(client) }
-    KiteSurface(host, modifier)
+public actual fun KiteGlSurface(
+    client: GlSurfaceClient,
+    modifier: Modifier,
+    options: SurfaceOptions,
+    glOptions: GlOptions,
+    overlay: (@Composable () -> Unit)?,
+) {
+    KiteSurface(remember(client, glOptions) { AwtGlClient(client, glOptions) }, modifier, options, overlay)
 }
 
-/**
- * Hosts an OpenGL [client] and shows [overlay] over it, as the `KiteSurface` overload with an
- * `overlay` parameter does.
- */
-@Composable
-public fun KiteGlSurface(client: GlSurfaceClient, modifier: Modifier = Modifier, overlay: @Composable () -> Unit) {
-    val host = remember(client) { AwtGlClient(client) }
-    KiteSurface(host, modifier, overlay = overlay)
-}
+/** The answer of [AwtGlClient.isSupported]. */
+public actual val hasGlSurface: Boolean get() = AwtGlClient.isSupported()

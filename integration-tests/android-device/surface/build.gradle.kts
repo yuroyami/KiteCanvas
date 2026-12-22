@@ -1,33 +1,31 @@
 // The device tests of the Android host of kitecanvas-surface.
-// The surface modules are not published yet, so this module compiles their sources directly.
+// They use internal code of the module, so this module compiles its sources directly.
+// Those sources use expect and actual, so this is a multiplatform module with one Android target.
 plugins {
-    alias(libs.plugins.android.library)
+    alias(libs.plugins.kotlin.multiplatform)
+    alias(libs.plugins.android.kotlin.multiplatform.library)
 }
 
-android {
-    namespace = "io.github.yuroyami.kitecanvas.devicetest.surface"
-    compileSdk { version = release(37) { minorApiLevel = 2 } }
-    defaultConfig {
+kotlin {
+    android {
+        namespace = "io.github.yuroyami.kitecanvas.devicetest.surface"
+        compileSdk { version = release(37) { minorApiLevel = 2 } }
         // PixelCopy from a Surface needs API 24.
         minSdk = 24
-        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        withDeviceTestBuilder { sourceSetTreeName = "test" }.configure {
+            instrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        }
     }
-    testOptions { targetSdk = 37 }
-    compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_11
-        targetCompatibility = JavaVersion.VERSION_11
+    compilerOptions { freeCompilerArgs.add("-Xexpect-actual-classes") }
+    sourceSets {
+        commonMain { kotlin.srcDir("../../../kitecanvas-surface/src") }
+        androidMain { kotlin.srcDirs("../../../kitecanvas-surface/src@android", "../../../kitecanvas-surface/src@jvmAndAndroid") }
+        getByName("androidDeviceTest").dependencies {
+            implementation(libs.androidx.activity)
+            implementation(libs.kotlin.test)
+            implementation(libs.androidx.test.core)
+            implementation(libs.androidx.test.runner)
+            implementation(libs.androidx.test.ext.junit)
+        }
     }
-    sourceSets.getByName("main").kotlin.srcDirs(
-        "../../../kitecanvas-surface/src",
-        "../../../kitecanvas-surface/src@android",
-        "../../../kitecanvas-surface/src@jvmAndAndroid",
-    )
-}
-
-dependencies {
-    androidTestImplementation(libs.androidx.activity)
-    androidTestImplementation(libs.kotlin.test)
-    androidTestImplementation(libs.androidx.test.core)
-    androidTestImplementation(libs.androidx.test.runner)
-    androidTestImplementation(libs.androidx.test.ext.junit)
 }

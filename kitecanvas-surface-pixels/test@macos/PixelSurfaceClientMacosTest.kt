@@ -17,6 +17,7 @@ import platform.Foundation.NSDate
 import platform.Foundation.NSRunLoop
 import platform.Foundation.dateWithTimeIntervalSinceNow
 import platform.Foundation.runUntilDate
+import platform.QuartzCore.CALayer
 import kotlin.concurrent.atomics.AtomicInt
 import kotlin.concurrent.atomics.incrementAndFetch
 import kotlin.native.concurrent.TransferMode
@@ -90,6 +91,22 @@ class PixelSurfaceClientMacosTest {
         client.close()
         assertEquals(null, failure)
         assertTrue(writes.load() > 0)
+    }
+
+    // Each write used to put its own image on the main queue.
+    @Test
+    fun writesDuringABusyMainThreadKeepFewFrames() {
+        val screen = LayerScreen(FrameScale.Fit)
+        val host = CALayer()
+        screen.store.ready(host)
+        val worker = Worker.start()
+        val pixels = FramePattern.create()
+        worker.execute(TransferMode.SAFE, { screen to pixels }) { (screen, pixels) -> repeat(120) { screen.store.write(pixels) } }.result
+        val held = screen.images.arrays
+        spin(0.1)
+        worker.requestTermination().result
+        screen.store.close()
+        assertTrue(held <= 3, "$held frames in memory")
     }
 
     @Test

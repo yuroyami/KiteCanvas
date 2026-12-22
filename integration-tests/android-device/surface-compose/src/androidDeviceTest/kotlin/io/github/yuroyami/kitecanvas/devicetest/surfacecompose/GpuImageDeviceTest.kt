@@ -8,20 +8,28 @@ import android.os.Build
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.Popup
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import io.github.yuroyami.kitecanvas.surface.ExperimentalSurfaceApi
 import io.github.yuroyami.kitecanvas.surface.GlSurface
 import io.github.yuroyami.kitecanvas.surface.GlSurfaceClient
 import io.github.yuroyami.kitecanvas.surface.compose.GpuImage
-import io.github.yuroyami.kitecanvas.surface.compose.GpuImageView
-import io.github.yuroyami.kitecanvas.surface.compose.ReleaseGpuImageFrames
+import io.github.yuroyami.kitecanvas.surface.compose.rememberGpuImage
+import io.github.yuroyami.kitecanvas.surface.compose.rememberGpuImagePainter
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
+import kotlin.concurrent.thread
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Rule
@@ -30,6 +38,7 @@ import org.junit.rules.Timeout
 import org.junit.runner.RunWith
 
 /** GpuImage in a Compose activity on a real device: frames on the GPU from API 31, copied to CPU memory below. */
+@OptIn(ExperimentalSurfaceApi::class)
 @RunWith(AndroidJUnit4::class)
 class GpuImageDeviceTest {
     // A stuck test fails with the stack of the stuck thread, not by running into the CI job's time limit.
@@ -40,6 +49,7 @@ class GpuImageDeviceTest {
     private class Alternating : GlSurfaceClient {
         val frames = AtomicInteger()
         val contexts = AtomicInteger()
+        val gone = AtomicInteger()
         @Volatile var drawnSize = ""
         override fun onContextReady(surface: GlSurface) {
             contexts.incrementAndGet()
@@ -56,12 +66,14 @@ class GpuImageDeviceTest {
             surface.requestFrame()
             return true
         }
-        override fun onContextLost() = Unit
+        override fun onContextGone(surface: GlSurface, isCurrent: Boolean) {
+            gone.incrementAndGet()
+        }
     }
 
     private fun show(image: GpuImage): ActivityScenario<ComponentActivity> {
         val scenario = ActivityScenario.launch(ComponentActivity::class.java)
-        scenario.onActivity { it.setContent { GpuImageView(image, Modifier.size(200.dp)) } }
+        scenario.onActivity { it.setContent { Image(rememberGpuImagePainter(image), null, Modifier.size(200.dp), contentScale = ContentScale.FillBounds) } }
         return scenario
     }
 
@@ -134,33 +146,78 @@ class GpuImageDeviceTest {
         }
     }
 
-    // A composable that draws newestFrame itself must keep getting frames once every buffer has been on screen.
-    @Test
-    fun anOwnDrawWithNewestFrameKeepsGettingFrames() {
+    /** Shows [content] and checks that the image inside keeps drawing after every buffer has been on screen. */
+    private fun keepsDrawing(content: @Composable (Alternating, AtomicInteger) -> Unit) {
         val client = Alternating()
-        val image = GpuImage(64, 64, client)
         val drawn = AtomicInteger()
         val scenario = ActivityScenario.launch(ComponentActivity::class.java)
-        scenario.onActivity {
-            it.setContent {
-                val view = LocalView.current
-                ReleaseGpuImageFrames(image)
-                Canvas(Modifier.size(100.dp)) {
-                    val frame = image.newestFrame(view.drawingTime) ?: return@Canvas
-                    drawImage(frame)
-                    drawn.incrementAndGet()
-                }
-            }
-        }
+        scenario.onActivity { it.setContent { content(client, drawn) } }
         try {
             waitFor("200 frames") { client.frames.get() >= 200 }
             waitFor("100 draws") { drawn.get() >= 100 }
         } finally {
             scenario.close()
-            image.close()
         }
-        InstrumentationRegistry.getInstrumentation().runOnMainSync {
-            assertTrue(image.newestFrame(0L) == null, "a closed image still gives a frame")
+        waitFor("closed context") { client.gone.get() == client.contexts.get() }
+    }
+
+    @Composable
+    private fun Counted(client: GlSurfaceClient, drawn: AtomicInteger) {
+        val painter = rememberGpuImagePainter(rememberGpuImage(64, 64, client))
+        Canvas(Modifier.size(100.dp)) {
+            with(painter) { draw(size) }
+            drawn.incrementAndGet()
+        }
+    }
+
+    @Test
+    fun anOwnDrawKeepsGettingFrames() = keepsDrawing { client, drawn -> Counted(client, drawn) }
+
+    // A dialog and a popup have windows of their own. The frame metrics of the activity never prove their draws.
+    @Test
+    fun aDialogKeepsGettingFrames() = keepsDrawing { client, drawn -> Dialog({}) { Counted(client, drawn) } }
+
+    @Test
+    fun aPopupKeepsGettingFrames() = keepsDrawing { client, drawn -> Popup { Counted(client, drawn) } }
+
+    @Test
+    fun aRequestBeforeTheContextIsReadyGivesAFrame() {
+        val frames = AtomicInteger()
+        val client = object : GlSurfaceClient {
+            override fun onContextReady(surface: GlSurface) = Thread.sleep(100)
+            override fun onSurfaceResized(surface: GlSurface) = Unit
+            override fun onDrawFrame(surface: GlSurface): Boolean {
+                frames.incrementAndGet()
+                return true
+            }
+            override fun onContextGone(surface: GlSurface, isCurrent: Boolean) = Unit
+        }
+        GpuImage(16, 16, client).use { image ->
+            image.requestFrame()
+            waitFor("frame") { frames.get() > 0 }
+        }
+    }
+
+    @Test
+    fun aSizeWithNoPixelsLeavesNoThread() {
+        val before = Thread.getAllStackTraces().keys.count { "GpuImage" in it.name }
+        repeat(5) { assertFailsWith<IllegalArgumentException> { GpuImage(0, 10, Alternating()) } }
+        assertEquals(before, Thread.getAllStackTraces().keys.count { "GpuImage" in it.name })
+    }
+
+    // The two calls used to deadlock, or to leave a context behind.
+    @Test
+    fun aCloseDuringResizesReturnsAndFreesTheContext() {
+        repeat(20) { round ->
+            val client = Alternating()
+            val image = GpuImage(32, 32, client)
+            val resizer = thread { repeat(30) { image.resize(32 + it % 5, 32) } }
+            Thread.sleep(round.toLong())
+            val closer = thread { image.close() }
+            resizer.join(20_000)
+            closer.join(20_000)
+            assertTrue(!resizer.isAlive && !closer.isAlive, "round $round is stuck")
+            assertEquals(client.contexts.get(), client.gone.get(), "round $round left a context")
         }
     }
 

@@ -2,19 +2,11 @@
 
 package io.github.yuroyami.kitecanvas.surface.compose
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import io.github.yuroyami.kitecanvas.surface.SurfaceClient
-import io.github.yuroyami.kitecanvas.surface.SurfaceKind
-
-/**
- * The native surface type of the platform: `android.view.Surface` on Android, `CALayer` on
- * iOS and `java.awt.Canvas` on the JVM.
- * In the browser it is a small class that holds the `HTMLCanvasElement`, because an abstract
- * browser type cannot be the actual type of this class.
- * Native macOS has no host, so the type there is a placeholder that no surface has.
- */
-public expect class PlatformSurface
 
 /**
  * Hosts a native surface in Compose and reports its life cycle to [client].
@@ -28,17 +20,28 @@ public expect class PlatformSurface
  * Limits:
  * - The surface is not Compose content. Compose clip, alpha, rotation and shaders do not apply
  *   to it.
- * - On the JVM the surface is a heavyweight AWT component. Compose content drawn over it does not
- *   show and does not get mouse input. The JVM overload with an `overlay` parameter shows controls
- *   over the surface.
+ * - On the JVM and in the browser, other Compose content cannot draw over the surface. Use [overlay] there.
  * - On native macOS, Compose cannot host an AppKit view. The composable keeps its layout size,
- *   draws nothing and prints the reason once.
+ *   shows only the [overlay] and prints the reason once.
  *
- * @param kind the kind of surface on Android. Other platforms ignore it.
+ * @param options What this platform lets you choose about the surface.
+ * @param overlay Content over the surface, for example the controls of a player. It has the size of the surface.
+ *   On the JVM it shows in a transparent window that follows the surface, so it cannot draw outside of it.
  */
 @Composable
 public expect fun KiteSurface(
-    client: SurfaceClient<PlatformSurface>,
+    client: SurfaceClient,
     modifier: Modifier = Modifier,
-    kind: SurfaceKind = SurfaceKind.Overlay,
+    options: SurfaceOptions = SurfaceOptions.Default,
+    overlay: (@Composable () -> Unit)? = null,
 )
+
+/** Shows [surface], and [overlay] on top of it, for the platforms where Compose content can cover a native view. */
+@Composable
+internal fun SurfaceWithOverlay(modifier: Modifier, overlay: (@Composable () -> Unit)?, surface: @Composable (Modifier) -> Unit) {
+    if (overlay == null) return surface(modifier)
+    Box(modifier) {
+        surface(Modifier.fillMaxSize())
+        Box(Modifier.matchParentSize()) { overlay() }
+    }
+}

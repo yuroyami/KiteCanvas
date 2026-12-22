@@ -60,9 +60,56 @@
 - On Android, `toAndroidBitmap` hands premultiplied ints over with no conversion. (#147)
 - `LiveImage` has no fixed size: `LiveImage(opaque)` takes a frame of any size on each `write`. `write` can run on any
   thread, returns `false` after `close`, and gives each frame a tag. `draw` replaces `bitmap`, and hands out the frame with
-  its tag. (#149)
+  its tag. `withFrame` does the same for a shader input. (#149)
 - The test kit has `TestPattern.formats`, `TestPattern.createShapes`, a `createPadded` that takes the offset and the padding,
   and `largestDifference`. (#150)
+- `SurfaceClient` has no type parameter any more. Its functions take a `PlatformSurface` and a `SurfaceSize`, which holds the
+  size in pixels and the scale of the display. A change of the scale alone is a resize. (#160)
+- `SurfaceClient.onSurfaceRedrawNeeded` tells a client that the system cleared its surface. OpenGL and pixel clients draw
+  their newest frame again. (#159)
+- Every host uses one life cycle. A client that throws no longer keeps the surface, and a client can change the client of
+  its host inside a call. (#156)
+- `GlSurfaceClient.onContextGone(surface, isCurrent)` replaces `onContextLost`, and `onContextFailed(cause)` is new. The host
+  makes a new context after a loss. (#153)
+- A GL client on two surfaces keeps one context. The newest surface gets it, and late calls about the old one do
+  nothing. (#152)
+- `GlOptions` asks for a depth buffer and a stencil buffer. The macOS hosts no longer make a depth buffer that nobody asked
+  for. (#172)
+- On macOS, a GL client that asks for a frame in each draw follows the display. It used to draw without a limit. (#157)
+- On a Mac, a desktop GL canvas shows its picture on the canvas in every layout. `MacLayerHost` keeps the layer of the caller
+  in place too. (#151)
+- The desktop GL code no longer replaces the X11 error handler of AWT, and it no longer leaves a dangling layer in
+  the JDK. (#170)
+- The native library goes to a cache folder and is unpacked once. It loads in a JDK that has not loaded `jawt` yet, and it
+  must have the version of the Kotlin code. (#171)
+- `SurfaceCanvas` is an AWT canvas for a view that draws by itself. `KiteSurfaceCanvas` is final again and has no
+  `release()`: set `client` to `null`. (#173)
+- At a scale such as 150 percent, the size of a desktop surface follows the rule of AWT. It could be one pixel too
+  large. (#176)
+- On Android, a GL or decoder client gets a new surface after a client that draws with a canvas. (#154)
+- On Android, the first frame after a resize has the new size. (#158)
+- On Android, `zOrder`, `secure` and `setBufferSize` throw on a `SurfaceKind.Texture` view. They used to do nothing. (#175)
+- `EglOffscreenGl.close` can run twice. The second call used to hang. (#155)
+- `KiteGlUIView` makes no GL call when it appears or goes while the app is in the background. (#162)
+- `KiteGlNSView` is freed when nothing holds it. (#165)
+- The JVM and Android hosts print the stack of the render thread when the main thread waits for it for two seconds, and the
+  KDoc of `GlSurfaceClient` says not to wait for the main thread. (#174)
+- In a browser, each client gets a canvas of its own, and a CSS transform of a parent does not change the size of the
+  surface. (#167, #168)
+- `PixelSurfaceClient` is one class for all platforms, so common code can pass it to `KiteSurface`. On Apple platforms
+  it works on a Metal layer too. (#161)
+- On Apple platforms, `PixelSurfaceClient` keeps one waiting frame while the main thread is busy. (#164)
+- `KiteSurface` and `KiteGlSurface` take one `SurfaceOptions` in place of the Android overloads. The `overlay` works on every
+  platform. (#178)
+- On the JVM, the overlay sees the composition locals of the caller, and a text field in it gets the keyboard. (#180)
+- On iOS, Compose gets every touch over a hosted surface. (#169)
+- `rememberGpuImage` and `rememberGpuImagePainter` replace `GpuImageView`, `newestFrame` and `ReleaseGpuImageFrames`. `GpuImage`
+  needs `ExperimentalSurfaceApi`. (#179)
+- A `GpuImage` keeps drawing inside a `Dialog` and a `Popup`. (#163)
+- `GpuImage.close` and `resize` can run at the same time, a request before the context is ready gives a frame, and a wrong
+  size leaves no thread behind. (#166)
+- `SurfaceBinding` is gone. (#177)
+- The guide has a page for paths and strokes, and the API site covers every module. (#181)
 
 ## 0.3.0 - 2026-12-21
 

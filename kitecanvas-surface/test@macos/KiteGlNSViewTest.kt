@@ -2,13 +2,20 @@
 
 package io.github.yuroyami.kitecanvas.surface
 
+import kotlinx.cinterop.BetaInteropApi
 import kotlinx.cinterop.ExperimentalForeignApi
+import kotlinx.cinterop.FloatVar
 import kotlinx.cinterop.UByteVar
+import kotlinx.cinterop.alloc
+import kotlinx.cinterop.autoreleasepool
 import kotlinx.cinterop.get
+import kotlinx.cinterop.memScoped
 import kotlinx.cinterop.objcPtr
+import kotlinx.cinterop.ptr
 import kotlinx.cinterop.reinterpret
 import kotlinx.cinterop.interpretCPointer
 import kotlinx.cinterop.useContents
+import kotlinx.cinterop.value
 import platform.AppKit.NSApplication
 import platform.AppKit.NSBackingStoreBuffered
 import platform.AppKit.NSWindow
@@ -27,23 +34,34 @@ import platform.IOSurface.IOSurfaceRef
 import platform.IOSurface.IOSurfaceUnlock
 import platform.IOSurface.kIOSurfaceLockReadOnly
 import platform.OpenGL3.GL_COLOR_BUFFER_BIT
+import platform.OpenGL3.GL_DEPTH_BUFFER_BIT
+import platform.OpenGL3.GL_DEPTH_COMPONENT
+import platform.OpenGL3.GL_FLOAT
 import platform.OpenGL3.GL_FRAMEBUFFER
 import platform.OpenGL3.GL_SCISSOR_TEST
 import platform.OpenGL3.glBindFramebuffer
 import platform.OpenGL3.glClear
 import platform.OpenGL3.glClearColor
+import platform.OpenGL3.glClearDepth
 import platform.OpenGL3.glDisable
 import platform.OpenGL3.glEnable
+import platform.OpenGL3.glReadPixels
 import platform.OpenGL3.glScissor
 import platform.OpenGL3.glViewport
+import platform.posix.usleep
 import kotlin.concurrent.AtomicInt
+import kotlin.experimental.ExperimentalNativeApi
 import kotlin.math.roundToInt
+import kotlin.native.ref.WeakReference
+import kotlin.native.runtime.GC
+import kotlin.native.runtime.NativeRuntimeApi
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /** The AppKit GL host in an offscreen window. */
-@OptIn(ExperimentalForeignApi::class)
+@OptIn(ExperimentalForeignApi::class, ExperimentalNativeApi::class, NativeRuntimeApi::class, BetaInteropApi::class)
 class KiteGlNSViewTest {
 
     /** Clears the top half red and the bottom half blue, in GL coordinates. */
@@ -72,8 +90,8 @@ class KiteGlNSViewTest {
             draws.incrementAndGet()
             return true
         }
-        override fun onContextLost() {
-            events += "lost"
+        override fun onContextGone(surface: GlSurface, isCurrent: Boolean) {
+            events += "gone"
         }
     }
 
@@ -123,10 +141,11 @@ class KiteGlNSViewTest {
         view.client = client
         window.contentView = view
         val scale = window.backingScaleFactor
-        runUntil { view.frameLayerForTest.contents != null }
+        runUntil { view.frameLayerForTest?.contents != null }
         if (hasNoGl(client, window)) return
 
-        val contents = view.frameLayerForTest.contents
+        val frameLayer = view.frameLayerForTest!!
+        val contents = frameLayer.contents
         assertTrue(contents != null, "a frame shows in the layer")
         val surface: IOSurfaceRef = interpretCPointer(contents.objcPtr())!!
         val height = IOSurfaceGetHeight(surface).toInt()
@@ -134,10 +153,10 @@ class KiteGlNSViewTest {
         // GL row 0 is the bottom, and it is memory row 0. The layer flips the image to show it upright.
         assertEquals(listOf(255, 0, 0, 255), pixel(surface, 1), "memory row 1 is the bottom: blue")
         assertEquals(listOf(0, 0, 255, 255), pixel(surface, height - 2), "the last memory row is the top: red")
-        assertEquals(-1.0, view.frameLayerForTest.affineTransform().useContents { d })
+        assertEquals(-1.0, frameLayer.affineTransform().useContents { d })
 
         window.close()
-        assertEquals(listOf("ready ${(100 * scale).roundToInt()}x${(60 * scale).roundToInt()} OpenGl ${client.events.first().split(' ')[3]}", "lost"), client.events)
+        assertEquals(listOf("ready ${(100 * scale).roundToInt()}x${(60 * scale).roundToInt()} OpenGl ${client.events.first().split(' ')[3]}", "gone"), client.events)
     }
 
     @Test
@@ -157,6 +176,96 @@ class KiteGlNSViewTest {
 
         val resizes = client.events.filter { it.startsWith("resized") }
         assertEquals(listOf("resized ${(180 * scale).roundToInt()}x${(90 * scale).roundToInt()}"), resizes)
-        assertEquals("lost", client.events.last())
+        assertEquals("gone", client.events.last())
+    }
+
+    @Test
+    fun aViewThatNobodyHoldsGoesAway() {
+        val weak = shownAndDropped()
+        runUntil {
+            GC.collect()
+            weak.get() == null
+        }
+        assertNull(weak.get(), "the view stays in memory")
+    }
+
+    // A function of its own, so no local variable keeps the view.
+    private fun shownAndDropped(): WeakReference<KiteGlNSView> = autoreleasepool {
+        val window = offscreenWindow()
+        val view = KiteGlNSView()
+        view.client = HalfClient()
+        window.contentView = view
+        window.contentView = null
+        window.close()
+        WeakReference(view)
+    }
+
+    @Test
+    fun aClientThatAsksForAFrameInEachDrawWaitsForTheLayer() {
+        val window = offscreenWindow()
+        val view = KiteGlNSView()
+        val client = HalfClient()
+        view.client = object : GlSurfaceClient by client {
+            override fun onDrawFrame(surface: GlSurface): Boolean = client.onDrawFrame(surface).also { surface.requestFrame() }
+        }
+        window.contentView = view
+        runUntil { client.draws.value >= 1 }
+        if (hasNoGl(client, window)) return
+        val before = client.draws.value
+        // The main thread shows no frame now, so the client must stop after the one that waits.
+        usleep(500_000u)
+        val whileBlocked = client.draws.value - before
+        window.close()
+        assertTrue(whileBlocked <= 2, "$whileBlocked draws while the main thread was busy")
+    }
+
+    /** Writes two depth values and reads them back. */
+    private class DepthClient : GlSurfaceClient {
+        var bits = 0 to 0
+        val draws = AtomicInt(0)
+        override fun onContextReady(surface: GlSurface) {
+            bits = surface.depthBits to surface.stencilBits
+            surface.requestFrame()
+        }
+        override fun onSurfaceResized(surface: GlSurface) = Unit
+        override fun onDrawFrame(surface: GlSurface): Boolean {
+            glBindFramebuffer(GL_FRAMEBUFFER.toUInt(), surface.framebuffer.toUInt())
+            glViewport(0, 0, surface.widthPx, surface.heightPx)
+            glClearDepth(1.0)
+            glClear((GL_COLOR_BUFFER_BIT or GL_DEPTH_BUFFER_BIT).toUInt())
+            glEnable(GL_SCISSOR_TEST.toUInt())
+            // The depth buffer keeps a value of its own for the bottom half.
+            glScissor(0, 0, surface.widthPx, surface.heightPx / 2)
+            glClearDepth(0.25)
+            glClear(GL_DEPTH_BUFFER_BIT.toUInt())
+            glDisable(GL_SCISSOR_TEST.toUInt())
+            memScoped {
+                val value = alloc<FloatVar>()
+                glReadPixels(1, 1, 1, 1, GL_DEPTH_COMPONENT.toUInt(), GL_FLOAT.toUInt(), value.ptr)
+                near = value.value
+                glReadPixels(1, surface.heightPx - 2, 1, 1, GL_DEPTH_COMPONENT.toUInt(), GL_FLOAT.toUInt(), value.ptr)
+                far = value.value
+            }
+            draws.incrementAndGet()
+            return true
+        }
+        var near = -1f
+        var far = -1f
+        override fun onContextGone(surface: GlSurface, isCurrent: Boolean) = Unit
+    }
+
+    @Test
+    fun theDepthBufferThatTheClientAsksForKeepsItsValues() {
+        val window = offscreenWindow()
+        val view = KiteGlNSView(GlOptions(depthBits = 24, stencilBits = 8))
+        val client = DepthClient()
+        view.client = client
+        window.contentView = view
+        runUntil { client.draws.value >= 1 }
+        window.close()
+        if (client.draws.value == 0) return println("skipped: no OpenGL context on this machine")
+        assertEquals(24 to 8, client.bits)
+        assertTrue(client.near in 0.24f..0.26f, "the near value is ${client.near}")
+        assertTrue(client.far > 0.99f, "the far value is ${client.far}")
     }
 }
