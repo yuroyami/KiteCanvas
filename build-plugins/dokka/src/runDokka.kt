@@ -80,9 +80,10 @@ fun runDokka(
             displayName = platform,
             analysisPlatform = analysisPlatform,
             sourceRoots = listOf(dir.absolutePathString()),
-            dependentSourceSets = listOf(commonId),
+            dependentSourceSets = listOf(commonId) + parentFolder(platform, settings.platformSourceDirs)
+                .map { SourceSetId(scopeId = settings.moduleName, sourceSetName = "${it}Main") },
             classpath = when {
-                platform == "android" -> jvmClasspath + androidJar()
+                platform == "android" -> jvmClasspath.map(::androidJarOf) + androidJar()
                 analysisPlatform == "jvm" -> jvmClasspath
                 else -> platformLibraries(platform, analysisPlatform, kotlinVersion) +
                     dependencyKlibs(jvmClasspath, platform, analysisPlatform, moduleSourceDir.parent.fileName.toString())
@@ -206,9 +207,29 @@ private fun sourceLinks(settings: DokkaSettings, dir: Path): List<SourceLink> {
     return listOf(SourceLink(localDirectory = dir.absolutePathString(), remoteUrl = remote, remoteLineSuffix = "#L"))
 }
 
+/** The shared folder that the code of [platform] uses, such as `apple` for `macos`, when [folders] has it. */
+private fun parentFolder(platform: String, folders: List<String>): List<String> {
+    val parent = when (platform) {
+        "jvm", "android" -> "jvmAndAndroid"
+        "macos", "uikit", "ios", "tvos", "watchos" -> "apple"
+        "js", "wasmJs" -> "web"
+        else -> return emptyList()
+    }
+    return listOf(parent).filter { "src@$it" in folders }
+}
+
+/** The Kotlin/Native target whose platform libraries stand in for the folder [platform]. */
+private fun nativeTarget(platform: String): String = when {
+    platform == "uikit" || platform.startsWith("ios") -> "ios_arm64"
+    listOf("apple", "darwin", "macos", "tvos", "watchos").any { platform.startsWith(it) } -> "macos_arm64"
+    platform.startsWith("mingw") -> "mingw_x64"
+    platform.startsWith("androidNative") -> "android_arm64"
+    else -> "linux_x64"
+}
+
 private fun analysisPlatform(platform: String): String = when {
     platform in setOf("jvm", "android", "jvmAndAndroid") -> "jvm"
-    platform == "js" -> "js"
+    platform == "js" || platform == "web" -> "js"
     platform.startsWith("wasm") -> "wasm"
     else -> "native"
 }
@@ -223,6 +244,19 @@ private fun androidJar(): String {
     val newest = jars.maxByOrNull { it.parent.fileName.toString().removePrefix("android-").toDoubleOrNull() ?: 0.0 }
         ?: error("No platforms/android-*/android.jar in $sdk")
     return newest.absolutePathString()
+}
+
+/**
+ * The Android jar of the module of this project that [jvmJar] comes from, so that `src@android` code resolves the
+ * Android types of that module. Any other jar stays. Run `./kotlin build -p android` first.
+ */
+private fun androidJarOf(jvmJar: String): String {
+    val jar = Regex("""(.*/build/tasks/_.+)_jarJvm(/[^/]+\.jar)""").matchEntire(jvmJar) ?: return jvmJar
+    val (task, file) = jar.destructured
+    val android = Path.of("${task}_jarAndroidDebug$file")
+    if (android.exists()) return android.absolutePathString()
+    println("Dokka: no Android jar for ${jvmJar.substringAfterLast('/')}. Run `./kotlin build -p android` first.")
+    return jvmJar
 }
 
 /** Toolchain download folder. The `kotlin` script uses the same places. */
@@ -244,19 +278,14 @@ private fun platformLibraries(platform: String, analysisPlatform: String, kotlin
             .firstOrNull { it.isDirectory() }
             ?: error("No Kotlin/Native $kotlinVersion in $cache. Build a native platform first.")
         // The libraries of one target stand in for the whole folder. They declare the same API for the docs.
-        val target = when {
-            listOf("apple", "darwin", "ios", "macos", "tvos", "watchos").any { platform.startsWith(it) } -> "macos_arm64"
-            platform.startsWith("mingw") -> "mingw_x64"
-            platform.startsWith("androidNative") -> "android_arm64"
-            else -> "linux_x64"
-        }
+        val target = nativeTarget(platform)
         val platformLibs = distribution.resolve("klib/platform/$target")
         check(platformLibs.isDirectory()) { "No $target platform libraries in $distribution" }
         return listOf(distribution.resolve("klib/common/stdlib").absolutePathString()) +
             platformLibs.listDirectoryEntries().sorted().map { it.absolutePathString() }
     }
     val artifact = when (platform) {
-        "js" -> "kotlin-stdlib-js"
+        "js", "web" -> "kotlin-stdlib-js"
         "wasmWasi" -> "kotlin-stdlib-wasm-wasi"
         else -> "kotlin-stdlib-wasm-js"
     }
@@ -265,7 +294,7 @@ private fun platformLibraries(platform: String, analysisPlatform: String, kotlin
     // The browser API (kotlinx.browser, org.w3c.dom), which Gradle gave every JS source set. Any build of a JS
     // module that depends on it puts it in the cache.
     val domApi = cache.resolve(".m2.cache/org/jetbrains/kotlin/kotlin-dom-api-compat/$kotlinVersion/kotlin-dom-api-compat-$kotlinVersion.klib")
-    return listOf(klib.absolutePathString()) + listOf(domApi).filter { platform == "js" && it.exists() }.map { it.absolutePathString() }
+    return listOf(klib.absolutePathString()) + listOf(domApi).filter { analysisPlatform == "js" && it.exists() }.map { it.absolutePathString() }
 }
 
 /**
@@ -274,11 +303,11 @@ private fun platformLibraries(platform: String, analysisPlatform: String, kotlin
  * `<artifact>-jvm` jars in the toolchain cache. Run `./kotlin build -p <platform>` first, or a klib is missing.
  */
 private fun dependencyKlibs(jvmClasspath: List<String>, platform: String, analysisPlatform: String, self: String): List<String> {
-    val target = when {
-        analysisPlatform != "native" -> platform
-        listOf("apple", "darwin", "ios", "macos", "tvos", "watchos").any { platform.startsWith(it) } -> "macosArm64"
-        platform.startsWith("mingw") -> "mingwX64"
-        platform.startsWith("androidNative") -> "androidNativeArm64"
+    val target = if (analysisPlatform == "js") "js" else if (analysisPlatform != "native") platform else when (nativeTarget(platform)) {
+        "ios_arm64" -> "iosSimulatorArm64"
+        "macos_arm64" -> "macosArm64"
+        "mingw_x64" -> "mingwX64"
+        "android_arm64" -> "androidNativeArm64"
         else -> "linuxX64"
     }
     val task = "compile" + target.replaceFirstChar { it.uppercase() } + if (analysisPlatform == "native") "Debug" else ""

@@ -1,6 +1,6 @@
 site_name: KiteCanvas
 site_url: https://yuroyami.github.io/KiteCanvas/
-site_description: Hand pixels to the image type of each platform and back, from Kotlin Multiplatform common code.
+site_description: Pixels, native surfaces and vector drawing for every platform, from Kotlin Multiplatform common code.
 site_author: yuroyami
 copyright: Apache-2.0
 

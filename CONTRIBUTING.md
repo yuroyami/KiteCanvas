@@ -108,7 +108,7 @@ When a change allocates more on purpose, or less, record the baseline again with
 
 ### Build files
 
-A change to a `module.yaml`, `project.yaml`, a template or `libs.versions.toml` can change what a user downloads. Publish the five modules to the local Maven repository, then check the files:
+A change to a `module.yaml`, `project.yaml`, a template or `libs.versions.toml` can change what a user downloads. Publish the changed modules to the local Maven repository, then check the files:
 
 ```sh
 ./kotlin publish mavenLocal --non-transitive -m kitecanvas-pixels -m kitecanvas-pixels-testkit \
@@ -126,7 +126,7 @@ The release zip may hold only the files that `scripts/central-files.txt` lists. 
 python3 scripts/check-published.py --central-list
 ```
 
-`integration-tests/consumer` is a Gradle project that resolves the five modules by coordinates for the JVM, Android, iOS and wasmJs, as an app does. Build it after the local publish:
+`integration-tests/consumer` is a Gradle project that resolves the published modules by coordinates for the JVM, Android, iOS and wasmJs, as an app does. Build it after the local publish:
 
 ```sh
 cd integration-tests/consumer
@@ -149,7 +149,7 @@ cd integration-tests/android-device
 
 Publish `kitecanvas-pixels-testkit`, `kitecanvas-pixels-skia` and `kitecanvas-pixels-compose` the same way. A publish compiles every platform of the module, so compile each native platform first, one for each call.
 
-The surface modules are not published yet. The modules `surface`, `surface-compose` and `surface-pixels` compile the sources of the surface modules directly. The module `surface-pixels` also reads `kitecanvas-pixels` and `kitecanvas-pixels-testkit` from the local Maven repository, so publish those two first:
+The modules `surface`, `surface-compose` and `surface-pixels` compile the sources of the surface modules directly, because their tests use internal code. The module `surface-pixels` also reads `kitecanvas-pixels` and `kitecanvas-pixels-testkit` from the local Maven repository, so publish those two first:
 
 ```sh
 cd integration-tests/android-device

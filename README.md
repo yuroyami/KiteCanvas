@@ -1,8 +1,11 @@
 # KiteCanvas
 
-A Kotlin Multiplatform library that hands pixels to the image type of each platform and back.
-Keep your pixels in your own array, and show them as a `BufferedImage`, an Android `Bitmap`, a `CGImage`,
-a Skia `Bitmap`, a Compose `ImageBitmap` or a browser `ImageData`.
+A Kotlin Multiplatform library that puts pixels and drawings on the screen of every platform. It has three layers:
+
+- **Pixels**: keep your pixels in your own array, and show them as a `BufferedImage`, an Android `Bitmap`, a `CGImage`,
+  a Skia `Bitmap`, a Compose `ImageBitmap` or a browser `ImageData`.
+- **Surface**: host a video player or a GPU renderer in a view of the platform or in Compose.
+- **Vector**: fill and stroke paths in plain Kotlin, with no platform canvas.
 
 <sub>AI tools wrote much of the code, tests and documentation in this project, under the
 direction and review of its author.</sub>
@@ -12,7 +15,7 @@ direction and review of its author.</sub>
 [![Compose Multiplatform](https://img.shields.io/badge/Compose_Multiplatform-1.13.0-4285F4)](https://www.jetbrains.com/compose-multiplatform/)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
 
-**[Documentation](docs/index.md)**: guide pages for each hand-off. The API reference builds with `./kotlin do dokkaSite`.
+**[Documentation](docs/index.md)**: guide pages for each layer. The API reference builds with `./kotlin do dokkaSite`.
 
 A library that makes pixels needs its own code for each platform image type: `Bitmap.setPixels` on
 Android, `CGImageCreate` on Apple, `Raster` on the JVM, `installPixels` on Skia. KiteCanvas puts that code in one
@@ -58,10 +61,11 @@ dependencies:
   - io.github.yuroyami:kitecanvas-pixels-compose:0.3.0
 ```
 
-The vector layer is its own module. Add it in the same way:
+The surface and vector layers are modules of their own. Add them in the same way:
 
 ```kotlin
 commonMain.dependencies {
+    implementation("io.github.yuroyami:kitecanvas-surface-compose:0.3.0")
     implementation("io.github.yuroyami:kitecanvas-vector:0.3.0")
 }
 ```
@@ -74,7 +78,7 @@ KiteCanvas has three layers. A library gives its result to the layer that fits. 
 |---|---|---|---|
 | Pixels | `kitecanvas-pixels`, `kitecanvas-pixels-testkit`, `kitecanvas-pixels-skia`, `kitecanvas-pixels-compose`, `kitecanvas-pixels-browser` | Turn a pixel buffer into a platform image, and back. | Published. `LiveImage` and the `ImageData` hand-off are experimental. |
 | Surface | `kitecanvas-surface`, `kitecanvas-surface-compose`, `kitecanvas-surface-pixels` | Host a native video or GPU surface in a platform view or in Compose. | Published since 0.2.0. See [Native surfaces](docs/surface.md). |
-| Vector | `kitecanvas-vector` | Draw paths and strokes in plain Kotlin, the same on every target. | Published since 0.3.0, for 21 targets. |
+| Vector | `kitecanvas-vector` | Draw paths and strokes in plain Kotlin, the same on every target. | Published since 0.3.0, for 21 targets. See [Paths and strokes](docs/vector.md). |
 
 The pixel modules, with the group `io.github.yuroyami`:
 
@@ -85,6 +89,16 @@ The pixel modules, with the group `io.github.yuroyami`:
 | `kitecanvas-pixels-skia` | Hands a buffer to a Skia `Bitmap` or `Image`, and back from a `Bitmap`. | 11: JVM, iOS, macOS, tvOS, Linux, JS, wasmJs |
 | `kitecanvas-pixels-browser` | Hands a buffer to a browser `ImageData`, and back. Experimental. | JS, wasmJs |
 | `kitecanvas-pixels-testkit` | The test pattern and the pixel checks for a library that writes its own hand-off. | The same 21 as `kitecanvas-pixels` |
+
+The modules of the other two layers:
+
+| Module | What it does | Targets |
+|---|---|---|
+| `kitecanvas-surface` | Hosts a native surface or an OpenGL context in a view of the platform. | 10: JVM, Android, iOS, tvOS, `macosArm64`, JS, wasmJs |
+| `kitecanvas-surface-compose` | Hosts a surface in Compose, with Compose content over it. | 7: JVM, Android, `iosArm64`, `iosSimulatorArm64`, `macosArm64`, JS, wasmJs |
+| `kitecanvas-surface-pixels` | Shows `PixelBuffer` frames on a surface. | The same 10 as `kitecanvas-surface` |
+| `kitecanvas-surface-natives-<platform>` | The JNI library that OpenGL and native window handles need on the JVM. | One artifact for each of six desktop systems |
+| `kitecanvas-vector` | Fills and strokes paths into a `PixelBuffer`. | The same 21 as `kitecanvas-pixels` |
 
 [Targets and versions](docs/targets-and-versions.md) lists every target by name.
 
@@ -123,6 +137,38 @@ Image(painter = live.painter, contentDescription = null)
 ```
 
 `LiveImage` needs `@OptIn(ExperimentalKiteCanvasApi::class)`. See [LiveImage](docs/live-image.md).
+
+### Host a native surface in Compose
+
+A video player or a 3D engine draws into a native surface by itself. `KiteSurface` shows that surface, and Compose content over it:
+
+```kotlin
+class Renderer : SurfaceClient {
+    override fun onSurfaceReady(surface: PlatformSurface, size: SurfaceSize) = start(surface, size.widthPx, size.heightPx)
+    override fun onSurfaceResized(surface: PlatformSurface, size: SurfaceSize) = resize(size.widthPx, size.heightPx)
+    override fun onSurfaceGone(surface: PlatformSurface) = stop()
+}
+
+@Composable
+fun Video(renderer: Renderer) {
+    KiteSurface(renderer, Modifier.fillMaxSize()) {
+        PlayerControls()
+    }
+}
+```
+
+See [Native surfaces](docs/surface.md).
+
+### Draw paths
+
+```kotlin
+val surface = RasterSurface(width = 48, height = 48)
+val dot = KitePath.Builder().apply { arc(24.0, 24.0, 20.0, 0.0, 360.0); close() }.build()
+surface.fill(dot, Paint.Solid(KiteColor.argb(0xFF2060C0.toInt())))
+val image = surface.asPixelBuffer().toImageBitmap()
+```
+
+The same drawing gives the same pixels on every target. See [Paths and strokes](docs/vector.md).
 
 ## Limits
 

@@ -56,7 +56,7 @@ settings:
     pom:
       name: KiteCanvas Pixels
       description: >-
-        The pixel buffer type of KiteCanvas, in plain Kotlin for 17 targets. Depends on kotlin-stdlib only.
+        The pixel buffer type of KiteCanvas, in plain Kotlin for 21 targets. Depends on kotlin-stdlib only.
 
 # Pin the klib name to "io.github.yuroyami:kitecanvas-pixels", the group and artifact name.
 # Set it per platform: on @native, it also renames the klibs of shared native code,
@@ -240,9 +240,13 @@ plugins:
     webKlibs: [ "//kitecanvas-pixels", "$libs.kotlinx.browser" ]
     # `./kotlin do dokkaSite` merges the pages of these modules into build/dokka/html.
     siteName: KiteCanvas
-    siteModules: [ kitecanvas-pixels, kitecanvas-pixels-compose, kitecanvas-pixels-skia, kitecanvas-pixels-browser, kitecanvas-pixels-testkit ]
+    siteModules: [ kitecanvas-pixels, kitecanvas-pixels-compose, kitecanvas-pixels-skia, kitecanvas-pixels-browser, kitecanvas-pixels-testkit, kitecanvas-surface, kitecanvas-surface-compose, kitecanvas-surface-pixels, kitecanvas-vector ]
     siteIncludes:
       - ../kitecanvas-pixels-compose/Module.md
       - ../kitecanvas-pixels-browser/Module.md
       - ../kitecanvas-pixels-skia/Module.md
       - ../kitecanvas-pixels-testkit/Module.md
+      - ../kitecanvas-surface/Module.md
+      - ../kitecanvas-surface-compose/Module.md
+      - ../kitecanvas-surface-pixels/Module.md
+      - ../kitecanvas-vector/Module.md
