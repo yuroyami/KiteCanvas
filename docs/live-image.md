@@ -47,6 +47,9 @@ Canvas(Modifier.fillMaxSize()) {
 - `draw` returns `false`, and does not call the block, when there is no frame.
 - Use `image` in the block only. No write changes it while the block runs.
 
+A shader takes the frame as an input, with no draw scope. `live.withFrame { image, tag -> }` gives the frame to such code
+and returns the result of the block, or `null` when there is no frame. Call it while you draw.
+
 ## Render into the frame buffer
 
 `write(width, height) { }` lets a producer render straight into the next frame buffer of the image. It saves the copy

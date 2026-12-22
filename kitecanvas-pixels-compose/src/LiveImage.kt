@@ -152,8 +152,13 @@ public class LiveImage(
         }
     }
 
-    /** Runs [block] with the installed newest frame under the lock. Null when there is no frame. */
-    internal fun <T : Any> withFrame(block: (image: ImageBitmap, tag: Long) -> T): T? {
+    /**
+     * Runs [block] with the newest frame and its tag, and returns its result. Returns null when there is no frame.
+     *
+     * It is [draw] for code that has no draw scope at hand, for example code that sets the frame as the input of a
+     * shader. The rules of [draw] apply: call it while you draw, on the thread that draws.
+     */
+    public fun <T : Any> withFrame(block: (image: ImageBitmap, tag: Long) -> T): T? {
         // Reading the state makes the draw scope of the caller draw again.
         versionState.intValue
         closedState.value
